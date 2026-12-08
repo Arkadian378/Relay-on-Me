@@ -1,0 +1,681 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern,microtype,amsmath,amssymb,mathtools,booktabs,tabularx,array,enumitem,xcolor,geometry,fancyhdr,hyperref,tikz,listings}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric}
+\geometry{top=25mm,bottom=24mm,left=22mm,right=22mm}
+\definecolor{navy}{HTML}{142B3A}\definecolor{teal}{HTML}{087F78}\definecolor{blue}{HTML}{24649B}\definecolor{amber}{HTML}{A16B20}\definecolor{pale}{HTML}{EEF5F4}\definecolor{muted}{HTML}{526570}
+\hypersetup{colorlinks=true,linkcolor=teal,urlcolor=blue,citecolor=teal,pdftitle={Relay on Me -- Technical Project Proposal},pdfauthor={Gabriele}}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\bfseries\color{teal} RELAY ON ME}\fancyhead[R]{\small\color{muted} Proposta tecnica | v1.0}\fancyfoot[L]{\small\color{muted} Cyberwave Builders Program -- Concept progettuale}\fancyfoot[R]{\small\thepage}\setlength{\headheight}{15pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}\setlist{nosep,leftmargin=*,topsep=4pt,itemsep=3pt}
+\renewcommand{\arraystretch}{1.2}\newcolumntype{Y}{>{\raggedright\arraybackslash}X}\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\sect}[1]{\clearpage\section{#1}}\newcommand{\key}[1]{\textbf{\color{teal}#1}}\newcommand{\note}[1]{\par\smallskip\noindent\colorbox{pale}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\small #1}}\par\smallskip}
+\newcommand{\R}{\mathbb R}\newcommand{\E}{\mathbb E}\newcommand{\ind}{\mathbb 1}\newcommand{\clip}{\operatorname{clip}}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,backgroundcolor=\color{pale},frame=none,showstringspaces=false,aboveskip=6pt,belowskip=6pt}
+\tikzset{nodebox/.style={draw=teal,rounded corners=3pt,fill=pale,align=center,minimum height=12mm,text width=39mm,font=\small},flow/.style={-{Stealth[length=2.5mm]},thick,draw=teal},radio/.style={thick,dashed,draw=teal}}
+\begin{document}
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{12mm}
+{\color{teal}\large\bfseries PROJECT DESIGN / PHYSICAL AI / MARL}\par
+\vspace{13mm}
+{\fontsize{48}{52}\selectfont\bfseries\color{navy} Relay on Me}\par
+\vspace{3mm}
+{\Large\color{teal}\itshape Learning to cooperate, staying connected.}\par
+\vspace{10mm}
+{\LARGE\bfseries Infrastruttura wireless mobile autonoma\par per missioni robotiche cooperative}\par
+\vspace{10mm}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\draw[rounded corners=5pt,fill=pale,draw=none] (-.7,-1.7) rectangle (15.0,3.8);
+\node[nodebox,draw=blue,fill=white,text width=30mm] (b) at (1.3,1.4) {\textbf{BASE}\\Operatore};
+\node[nodebox,text width=33mm] (r) at (7.0,.2) {\textbf{RELAY}\\UGV Beast};
+\node[nodebox,draw=amber,fill=white,text width=32mm] (s) at (13.0,2.4) {\textbf{SCOUT}\\Micro-rover};
+\draw[radio] (b) -- node[above,sloped,font=\footnotesize]{Hop 1} (r);
+\draw[radio] (r) -- node[above,sloped,font=\footnotesize]{Hop 2} (s);
+\draw[gray!65,line width=5pt] (9.5,3.6)--(9.5,1.6);
+\draw[gray!65,line width=5pt] (4.4,-1.4)--(4.4,-.3);
+\draw[blue,dotted,thick] (b) -- (s);
+\node[fill=pale,font=\footnotesize,text=muted] at (7.0,2.5) {collegamento diretto degradato};
+\node[font=\small,text=teal] at (7.0,-1.05) {Due robot reali, una missione comune, una rete adattiva.};
+\end{tikzpicture}
+\end{center}
+\vfill
+{\large\bfseries Documento di progetto e piano sperimentale}\par
+{\color{muted} Gabriele \quad | \quad Cyberwave Builders Program \quad | \quad 7 dicembre 2026}\par
+\vspace{3mm}
+\rule{\linewidth}{.6pt}\par
+{\small Versione 1.0 -- proposta non ancora implementata. Specifiche, soglie, budget e risultati attesi sono ipotesi progettuali da verificare.}
+\end{titlepage}
+\section*{Sintesi esecutiva}
+\addcontentsline{toc}{section}{Sintesi esecutiva}
+Relay on Me propone due rover fisici che cooperano per consentire ispezioni in ambienti con copertura radio insufficiente. Lo scout raccoglie immagini e dati; il relay trasporta un nodo di rete e modifica la propria posizione per mantenere il collegamento verso una base operativa. La rete trasmette pacchetti reali: non si tratta di una flotta virtuale o di una visualizzazione del segnale.
+
+Il progetto nasce dall'intersezione tra robotica mobile, reti wireless e Multi-Agent Reinforcement Learning (MARL). L'ipotesi da verificare è che due policy decentralizzate, addestrate congiuntamente, possano ottenere un compromesso migliore tra avanzamento della missione, qualità della comunicazione e costo del movimento rispetto a controller convenzionali. L'apprendimento non è indispensabile per il prodotto; è la variante da testare sperimentalmente.
+\note{\textbf{Decisione di design:} un UGV Beast richiesto a Cyberwave, un piccolo rover Linux fornito separatamente, una base fissa e un ambiente indoor controllato. Nessun drone, nessun addestramento end-to-end da immagini e nessuna flotta virtuale durante la demo.}
+
+\noindent\begin{tabularx}{\linewidth}{L{32mm}Y}
+\toprule
+\textbf{Elemento} & \textbf{Risultato previsto}\\\midrule
+MVP & Trasmissione reale via due hop, relay mobile autonomo con controller reattivo, scout a waypoint.\\
+Target & Due actor MARL a bordo, missione di ispezione, monitoraggio dei link e recupero autonomo.\\
+Ricerca & Valutazione quantitativa contro un relay fisso, un controller classico congiunto e un agente DRL singolo.\\
+Prodotto & Modulo di connettività robotica adattiva con console missione e integrazione Cyberwave.\\
+Vincoli & Quattro settimane come ipotesi di pianificazione; hardware, autorizzazioni e accesso amministrativo da confermare.\\\bottomrule
+\end{tabularx}
+
+\subsection*{Criterio di successo}
+La dimostrazione deve rendere visibile il nesso causale: lo scout raggiunge un'area con link degradato, il relay si riposiziona, i pacchetti ricominciano ad arrivare e lo scout completa l'ispezione. Il confronto con le baseline deve usare misure reali e non valori ipotetici mostrati in una dashboard. Una baseline classica migliore del MARL sarebbe comunque un risultato informativo.
+\subsection*{Come leggere il documento}
+Le sezioni 1--5 descrivono il sistema fisico e la rete; le sezioni 6--10 formalizzano il metodo di apprendimento; le sezioni successive definiscono deployment, esperimenti, prodotto, costi e piano di implementazione. La bibliografia distingue fonti tecniche e precedenti scientifici.
+\clearpage
+\setcounter{tocdepth}{1}
+\begingroup\small\setlength{\parskip}{0pt}\tableofcontents\endgroup
+\sect{Missione, requisiti e perimetro del prodotto}
+\subsection{Scenario di riferimento}
+Un operatore deve ispezionare tre punti di interesse (POI) in un ambiente indoor con corridoi e ostacoli. Lo scout deve raggiungerli, acquisire una fotografia identificabile e consegnarla alla base. Il relay si muove per sostenere il flusso di dati. Una missione è completa solo quando tutti i POI sono visitati e i rispettivi file sono stati ricevuti e confermati dalla base.
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[pale,rounded corners=3pt] (0,0) rectangle (15,5.2);
+\draw[gray!65,line width=5pt] (4,5.2)--(4,2.0) --(7,2.0);
+\draw[gray!65,line width=5pt] (10,0)--(10,2.7);
+\node[draw=blue,fill=white,rounded corners] (b) at (1.2,.9) {B};
+\node[draw=teal,fill=white,rounded corners] (r) at (6.2,.9) {R};
+\node[draw=amber,fill=white,rounded corners] (s) at (11.4,3.4) {S};
+\draw[radio] (b)--(r)--(s);
+\draw[blue,dashed,-{Stealth}] (1.8,1.3)--(3,1.3)--(3,.9)--(8.7,.9)--(8.7,3.4)--(s);
+\foreach \x/\y/\n in {5.4/1.1/A,11.4/3.9/B,13.8/4.5/C}{\draw[amber,thick] (\x,\y) circle (.20);\node[above right,font=\scriptsize,text=amber] at (\x,\y) {POI \n};}
+\node[font=\scriptsize,text=muted] at (7.5,4.7) {Layout indicativo, non in scala};
+\end{tikzpicture}
+\end{center}
+\subsection{Requisiti misurabili}
+
+\noindent\begin{tabularx}{\linewidth}{L{19mm}Y L{43mm}}
+\toprule ID & Requisito funzionale & Verifica\\\midrule
+F1 & Entrambi i rover si muovono senza teleoperazione durante la missione. & Log dei comandi locali.\\
+F2 & Il relay inoltra realmente il traffico scout--base. & Cattura pacchetti sulle due interfacce.\\
+F3 & Il sistema si adatta a link degradati e registra le interruzioni. & Test ripetuti in condizioni RF diverse.\\
+F4 & Il robot si arresta in caso di pericolo o perdita di localizzazione. & Prove a bassa velocità con supervisione.\\
+F5 & La base mostra immagini, stato missione e statistiche di rete. & Demo live e log esportabile.\\\bottomrule
+\end{tabularx}
+
+\subsection{Cosa non è incluso}
+Niente certificazione per emergenze, accesso a strutture pericolose, SLAM multi-robot avanzato, mappatura RF perfetta o garanzie di connessione. Il soccorso è un caso d'uso futuro, non una promessa operativa del prototipo.
+\sect{Hardware e integrazione fisica}
+\subsection{Configurazione proposta}
+L'UGV Beast è una piattaforma cingolata con varianti Raspberry Pi e supporto ROS 2 documentato dal produttore \cite{waveshare,cyberugv}. Il kit esatto, la presenza di sensori e l'accesso alla configurazione del sistema dipendono da ciò che Cyberwave approva. La pagina del programma dichiara hardware per i builder idonei, ma non garantisce due robot o l'uso di qualsiasi componente esterno \cite{builders}.
+
+\noindent\begin{tabularx}{\linewidth}{L{29mm}Y Y}
+\toprule\textbf{Parte} & \textbf{Relay R} & \textbf{Scout S}\\\midrule
+Piattaforma & UGV Beast, preferibilmente con SBC Linux & Chassis differenziale con encoder, SBC Linux (es. Raspberry Pi Zero 2 W o Pi 4)\\
+Radio & Due interfacce Wi-Fi indipendenti, compatibili con Linux & Una interfaccia Wi-Fi per rete relay; eventuale seconda per test diretti\\
+Percezione & Encoder, IMU, distanza frontale; LiDAR se incluso & Camera, encoder, IMU e sensore di prossimità\\
+Calcolo & Actor locale, monitor radio, forwarding IP & Actor locale, driver motori, encoder video\\
+Energia & Batteria del rover e alimentazione stabile per radio & Batteria, regolatore e fusibile adatti al carico\\\bottomrule
+\end{tabularx}
+
+\subsection{Base operativa e ambiente}
+Un laptop Linux o equivalente, un access point dedicato e spazio indoor autorizzato. La base ospita il server video, la ricezione delle telemetrie, il logger e la console. L'addestramento può avvenire su workstation separata: nessuna GPU necessaria sui robot per piccoli actor MLP/GRU, salvo verifica delle latenze di inferenza.
+\subsection{Localizzazione minima praticabile}
+Mappa nota, calibrazione odometrica e fiducial AprilTag con posa nota \cite{apriltag}. Lo scout e il relay stimano la propria posa localmente; se si usa una camera overhead per ground truth, i suoi dati servono solo alla valutazione e non agli actor. Per il primo test può bastare un percorso noto discretizzato in waypoint. Stabilire prima del training quale stima sarà realmente disponibile su entrambi i rover.
+\note{\textbf{Gate hardware:} prima di acquistare lo scout, verificare driver motori, controllo locale, alimentazione, encoder, camera, supporto Linux delle radio, modalità AP/STA e possibilità di eseguire software personalizzato. Un ESP32 isolato non è il sostituto diretto di un nodo Linux con forwarding e inferenza Python.}
+\sect{Rete wireless: implementazione concreta}
+\subsection{Topologia e piano di indirizzamento}
+Per l'MVP si usa routing IPv4 tra due sottoreti private. La base è collegata all'AP A (via Ethernet oppure Wi-Fi); il relay si associa ad A con la radio A e crea un AP B con la radio B. Lo scout si associa a B. I canali saranno scelti dopo verifica delle radio, delle interferenze e delle regole locali. Il relay non necessita di un collegamento Internet per inoltrare i pacchetti.
+\begin{center}
+\begin{tikzpicture}[node distance=7mm]
+\node[nodebox,draw=blue] (b) {Base + AP A\\10.10.1.1/24};
+\node[nodebox,right=of b,text width=47mm] (r) {Relay (Linux)\\wlanA: 10.10.1.2\\wlanB: 10.10.2.1};
+\node[nodebox,right=of r,draw=amber] (s) {Scout\\10.10.2.2/24};
+\draw[flow,<->] (b)--(r);\draw[flow,<->] (r)--(s);
+\end{tikzpicture}
+\end{center}
+\begin{lstlisting}[language=bash]
+# Schema di configurazione; nomi interfacce da adattare.
+# Sul relay (dopo configurazione IP e AP/STA):
+sudo sysctl -w net.ipv4.ip_forward=1
+# Sulla base: rotta verso la subnet dello scout
+sudo ip route replace 10.10.2.0/24 via 10.10.1.2
+# Sullo scout: rotta verso la subnet della base
+sudo ip route replace 10.10.1.0/24 via 10.10.2.1
+# Dallo scout: verifica del percorso verso la base
+ping -c 10 10.10.1.1
+\end{lstlisting}
+Il kernel Linux documenta il forwarding IP \cite{linux}. Configurare inoltre il firewall per consentire esclusivamente il traffico sperimentale necessario tra le due interfacce; evitare NAT se le route statiche sono sufficienti. I comandi sono indicativi, da applicare su una rete di laboratorio isolata, non uno script universale di provisioning.
+\subsection{Piano dati e piano di controllo}
+Il video usa un flusso UDP/RTP o protocollo equivalente con numeri di sequenza e timestamps; i file di ispezione usano trasferimento affidabile, checksum e ACK applicativo. I messaggi di coordinamento sono piccoli datagrammi periodici. Nessun collegamento cloud o management deve instradare il video o i messaggi di cooperazione al posto del relay.
+\subsection{Test preliminare obbligatorio}
+Con robot fermi, verificare ping e trasferimento dati nei due sensi, catturare pacchetti sulle due radio del relay, spegnere una radio e verificare che il traffico end-to-end si interrompa. Solo dopo si attiva il movimento. L'autonomia del relay non può compensare una rete configurata erroneamente.
+\sect{Misure radio, traffico e caratterizzazione}
+\subsection{Definizioni operative}
+Per una finestra di durata $\Delta_w$, siano $N_{tx}$ i pacchetti originati e $N_{rx}$ i pacchetti unici ricevuti entro la relativa deadline. Si definiscono:
+\begin{align}
+\mathrm{PDR}_t&=N_{rx}/N_{tx},\quad N_{tx}>0,\\
+G_t&=8B_{\mathrm{useful}}/\Delta_w\quad [\mathrm{bit/s}],\\
+\mathrm{RTT}_k&=t_{\mathrm{ack},k}-t_{\mathrm{send},k}.
+\end{align}
+I pacchetti duplicati non contano due volte. Una finestra senza campioni non è equivalente a PDR pari a zero; mantenere un flag di validità. RTT si misura sullo stesso clock; la latenza one-way richiede sincronizzazione temporale verificata. RSSI in dBm è una misura del link locale, non una misura diretta del goodput end-to-end.
+\subsection{Probing e traffico di missione}
+Usare heartbeat da 10 Hz (valore iniziale), sequenza monotona e ACK per hop e end-to-end. Una finestra mobile di 2 s alimenta PDR e RTT robusto; registrare anche l'età dell'ultimo ACK e lo stato di associazione. Un test separato con \texttt{iperf3} caratterizza throughput, jitter e perdita UDP \cite{iperf}. Il traffico di probing durante la missione deve restare leggero.
+\begin{lstlisting}[language=bash]
+# Base: server di test in una rete isolata
+iperf3 -s -B 10.10.1.1
+# Scout: test UDP a 1 Mbit/s, 30 secondi
+iperf3 -c 10.10.1.1 -u -b 1M -t 30 -J
+# Statistiche radio locali: nome interfaccia da verificare
+ iw dev wlan0 link
+\end{lstlisting}
+\subsection{Campagna di calibrazione}
+Misurare ciascuna coppia di radio a distanze diverse, con e senza ostacoli, in più orientamenti e ripetizioni. Registrare posizione, distanza, pareti attraversate, RSSI, PDR, goodput, RTT e configurazione del canale. Usare un sottoinsieme per il fit del modello, un altro per validarlo; non usare i layout finali di test per calibrare la policy.
+\note{\textbf{Rischio sperimentale:} in una stanza piccola il Wi-Fi può funzionare ovunque. Prima di addestrare verificare che esista davvero una zona in cui il link diretto non soddisfa il requisito e almeno una configurazione relay lo soddisfa. Usare ostacoli passivi, geometrie adeguate e potenza configurabile entro i limiti consentiti. Non generare interferenze radio intenzionali.}
+\sect{Modello cinematico e wireless}
+\subsection{Dinamica mobile}
+Per $i\in\{S,R\}$, stato $x_i=(p_{x,i},p_{y,i},\psi_i)$ e comando $u_i=(v_i,\omega_i)$. A passo $\delta$:
+\begin{align}
+p_{i,k+1}&=p_{i,k}+\delta v_{i,k}[\cos\psi_{i,k},\sin\psi_{i,k}]^T+\epsilon_{p,i},\\
+\psi_{i,k+1}&=\psi_{i,k}+\delta\omega_{i,k}+\epsilon_{\psi,i}.
+\end{align}
+Includere saturazioni, accelerazione massima e footprint. Lo slittamento del cingolato è rappresentato inizialmente con rumore e parametri calibrati; non si assume che l'unicycle riproduca esattamente il veicolo reale.
+\subsection{Propagazione e consegna}
+Un modello iniziale per l'RSSI è
+\begin{equation}
+P_{ij}=P_0-10n\log_{10}\!\left(\frac{\max(d_{ij},d_0)}{d_0}\right)
+-\sum_{k=1}^{K} L_k I_{ij,k}+X_{ij},
+\end{equation}
+con $P_0$ potenza ricevuta di riferimento, $n$ esponente di perdita, $I_{ij,k}$ indicatore di attraversamento dell'ostacolo $k$, $L_k$ sua attenuazione e $X_{ij}$ shadowing. Per introdurre memoria temporale: $X_{t+1}=\rho X_t+\sigma\sqrt{1-\rho^2}\epsilon_t$, con $\epsilon_t\sim\mathcal N(0,1)$ e $|\rho|<1$.
+Una funzione logistica calibrabile traduce potenza e condizioni del link in probabilità di consegna:
+\begin{equation}
+p_{ij}^{\mathrm{del}}=\left[1+\exp\left(-\frac{P_{ij}-P_{50}}{\kappa}\right)\right]^{-1},\quad\kappa>0.
+\end{equation}
+Il modello è fenomenologico, non una simulazione fedele dello standard Wi-Fi. Per il percorso $S\to R\to B$, con perdite indipendenti e senza ritrasmissioni, $p_{SB}^{\mathrm{path}}\approx p_{SR}^{\mathrm{del}}p_{RB}^{\mathrm{del}}$. In presenza di ritrasmissioni, contesa e perdite correlate, la stima non è esatta. La capacità end-to-end è limitata superiormente dal link più lento, ma il goodput reale deve essere misurato.
+\subsection{Modello delle code}
+Per simulare congestione, usare una coda per hop con capacità finita $K_q$, arrivi $A_t$ e servizio $D_t\leq Q_t$:
+\[Q_{t+1}=\min\{K_q,Q_t-D_t+A_t\}.\]
+I pacchetti in eccesso sono scartati. La versione iniziale può partire da Bernoulli per pacchetto e aggiungere code e burst loss solo se migliorano la corrispondenza ai dati reali.
+\sect{Formalizzazione: cooperative Dec-POMDP}
+\subsection{Agenti e stato globale}
+Siano $\mathcal I=\{S,R\}$ gli agenti decisionali e $B$ una base passiva. Definiamo un Dec-POMDP a orizzonte finito:
+\[\mathcal M=\langle\mathcal I,\mathcal S,\{\mathcal A_i\},P,R,\{\mathcal O_i\},Z,\gamma,H\rangle.\]
+Lo stato Markoviano globale include pose, velocità, batteria, mappa $M$, POI ancora da visitare, file in attesa di ACK, stato del canale e delle code, memoria necessaria del processo di messaggistica e tempo residuo:
+\[s_t=(x_{S,t},x_{R,t},M,\mathcal T_t,\mathcal F_t,\xi_t,Q_t,\mathcal B_t,t).\]
+$\xi_t$ contiene i parametri e lo stato latente della propagazione, $\mathcal B_t$ i buffer dei messaggi. Se alcuni parametri rimangono fissi per episodio ma sconosciuti agli actor, il problema conserva osservabilità parziale. Il simulatore campiona $s_{t+1}\sim P(\cdot|s_t,a_{S,t},a_{R,t})$ e produce le osservazioni locali con kernel $Z$.
+\subsection{Politiche e informazione}
+La storia disponibile a ciascun agente è $\tau_{i,t}=(o_{i,0},a_{i,0},\ldots,o_{i,t})$. Assumendo campionamento indipendente delle azioni dato il proprio storico:
+\[\pi_{\boldsymbol\theta}(\mathbf a_t|\boldsymbol\tau_t)=
+\prod_{i\in\mathcal I}\pi_{\theta_i}(a_{i,t}|\tau_{i,t}).\]
+Le due policy hanno parametri separati perché i ruoli sono eterogenei. L'obiettivo comune è
+\[J(\boldsymbol\theta)=\E_{\pi,P}\left[\sum_{t=0}^{H-1}\gamma^t r_t\right].\]
+Durante il training il critic può utilizzare lo stato globale, compresi elementi non osservabili in esecuzione. Gli actor non devono ricevere informazioni privilegiate, neppure implicitamente tramite normalizzazioni, maschere di azione o aggiornamenti di posizione provenienti da un canale alternativo.
+\subsection{Grafo di comunicazione dinamico}
+Sia $\mathcal G_t=(\{B,R,S\},\mathcal E_t,W_t)$ con $w_{ij,t}\in[0,1]$ qualità stimata del collegamento diretto $i\to j$. Il grafo può essere diretto e non simmetrico. Le azioni modificano le pose e quindi le transizioni della rete; la rete modifica a sua volta la distribuzione delle future osservazioni. Questa dipendenza bidirezionale rende il coordinamento non banale.
+\note{\textbf{Tesi centrale:} la comunicazione è contemporaneamente una risorsa necessaria per la cooperazione e una variabile controllata dagli agenti mediante il loro movimento.}
+\sect{Interfacce locali: osservazioni e messaggi}
+\subsection{Vettori di osservazione}
+Per evitare incompatibilità tra simulatori e robot, definire uno schema numerico fisso e normalizzato. Le quantità assenti sono codificate con valore di default, flag di validità e age, non sostituite con lo stato globale.
+
+\noindent\begin{tabularx}{\linewidth}{L{38mm}L{19mm}L{19mm}Y}
+\toprule\textbf{Feature} & Scout & Relay & Fonte / normalizzazione\\\midrule
+Posa propria & 4 & 4 & $x,y,\sin\psi,\cos\psi$; coordinate scalate alla mappa\\
+Velocità propria & 2 & 2 & $v,\omega$ divisi per limiti\\
+Sensori distanza & 3 & 3 & sinistra, fronte, destra; range scalato\\
+Batteria & 1 & 1 & frazione stimata\\
+Target o base relativa & 2 & 2 & vettore locale verso POI per S, base per R\\
+Link locale & 3 & 6 & PDR, RSSI, age; S verso R, R verso B e S\\
+Ultimo peer message & 5 & 5 & posizione relativa stimata, intent, age, validità\\
+ACK base / stato task & 3 & 3 & ultimo esito noto, age, flag\\
+\midrule
+Totale proposto & 23 & 26 & più eventuali flag espliciti per ogni misura mancante\\\bottomrule
+\end{tabularx}
+
+Il conteggio è uno schema iniziale; fissare la dimensione definitiva dopo aver definito i flag di validità e la codifica categoriale dell'intent. Le scale dei sensori sono determinate dal training set e salvate col checkpoint.
+\subsection{Protocollo di cooperazione}
+\begin{lstlisting}
+PeerState = { robot_id, seq, timestamp, pose_xy_yaw,
+              pose_valid, intent, local_link_summary,
+              last_base_ack_seq, mission_progress }
+\end{lstlisting}
+Ogni nodo emette un messaggio a frequenza iniziale 2 Hz; il ricevente scarta sequenze obsolete e conserva l'ultimo messaggio valido. L'age si calcola sul clock locale dalla ricezione; timestamps remoti richiedono clock sincronizzati. Se age supera la soglia configurata, l'intent del peer è marcato stale. Non stimare una posizione relativa affidabile da dati obsoleti senza indicarne l'incertezza.
+\subsection{Simulazione della perdita di comunicazione}
+Il simulatore mantiene una coda di consegna dei messaggi con ritardo, drop e possibile riordino. La stessa funzione di decoding, masking e normalizzazione viene usata nell'ambiente e nei robot. Un test unitario forza la perdita totale dei messaggi: nessuna osservazione del peer deve aggiornarsi fintanto che i pacchetti non tornano a essere consegnati.
+\sect{Spazio d'azione e controllo gerarchico}
+\subsection{Scelta per l'MVP}
+Usare azioni discrete a 1 Hz, convertite in piccoli waypoint locali. Una mappa nota e un planner locale garantiscono la realizzabilità dei riferimenti. Il significato di ciascuna azione è deterministico dato lo stato locale, senza richiedere il vero stato degli altri agenti.
+
+\noindent\begin{tabularx}{\linewidth}{L{10mm}Y Y}
+\toprule ID & Scout & Relay\\\midrule
+0 & HOLD: mantieni posizione & HOLD: mantieni posizione\\
+1 & ADVANCE: waypoint sul percorso al POI & TOWARD\_SCOUT: passo verso ultima posa valida\\
+2 & SLOW: mezzo passo lungo il percorso & TOWARD\_BASE: passo verso B\\
+3 & RETREAT: ultimo waypoint con ACK valido & LEFT: candidato laterale al peer/base axis\\
+4 & ALTERNATE: candidato alternativo libero & RIGHT: candidato laterale opposto\\\bottomrule
+\end{tabularx}
+
+Passo nominale $d_{step}=0.20$ m, da calibrare. Se il riferimento è irraggiungibile, usare HOLD e registrare il motivo. In caso di peer stale, escludere TOWARD\_SCOUT mediante maschera locale o usare un fallback esplicito, identico in training e deployment. Le azioni sono comandi strategici, non garanzie di raggiungere il waypoint in un secondo.
+\begin{center}
+\begin{tikzpicture}[node distance=4mm]
+\node[nodebox,text width=116mm] (a) {Actor locale (MLP/GRU): azione discreta, 1 Hz};
+\node[nodebox,below=of a,text width=116mm] (b) {Action decoder: waypoint e validazione del riferimento};
+\node[nodebox,below=of b,text width=116mm] (c) {Planner + safety supervisor: ostacoli, limiti, watchdog};
+\node[nodebox,below=of c,text width=116mm] (d) {Controllore di velocità / driver motori: 20--50 Hz (target)};
+\draw[flow](a)--(b);\draw[flow](b)--(c);\draw[flow](c)--(d);
+\end{tikzpicture}
+\end{center}
+\subsection{Controllore e sicurezza}
+Un semplice waypoint tracker può usare $v=\clip(k_\rho\rho,0,v_{max})$, $\omega=\clip(k_\alpha\alpha,-\omega_{max},\omega_{max})$, con $\rho$ distanza e $\alpha$ errore angolare. Ridurre $v$ durante rotazioni e vicino agli ostacoli. Il safety layer prevale sempre sull'actor. Usare stop locale per sensore di distanza sotto soglia, posa non valida o watchdog scaduto; prevedere arresto di emergenza indipendente dalla rete.
+\note{Non addestrare il controllo diretto delle ruote per il primo prototipo. Il contributo MARL riguarda la strategia di movimento e la connettività, non il controllo motorio.}
+\sect{Reward, vincoli e prevenzione del reward hacking}
+\subsection{Reward cooperativa iniziale}
+Sia $D_t$ la distanza geodetica dello scout verso il POI corrente, $\Delta D_t=D_t-D_{t+1}$ calcolata rispetto allo stesso POI (prima di aggiornare l'indice). Definiamo $A_t$ numero di nuovi file unici confermati dalla base, $q_t$ PDR end-to-end stimato su una finestra valida, $m_t$ distanza totale percorsa normalizzata, $c_t$ evento di collisione e $z_t$ evento di link insufficiente. Una reward per step è:
+\begin{align}
+r_t={}&w_p\clip(\Delta D_t/d_{step},-1,1)+w_a A_t\\
+&-w_o z_t-w_m m_t-w_c c_t-w_\tau +w_f F_t,
+\end{align}
+dove $F_t=1$ solo alla prima transizione di completamento di tutta la missione. Il termine di progresso non salta artificialmente al cambio del POI. Inizialmente non premiare direttamente l'RSSI: mantenere una connessione ottima senza compiere la missione non è un successo.
+
+\noindent\begin{tabularx}{\linewidth}{L{30mm}L{20mm}Y}
+\toprule Peso & Start & Interpretazione\\\midrule
+$w_p$ & 0.3 & Progresso denso verso il target\\
+$w_a,w_f$ & 5, 10 & Consegna dati e successo finale\\
+$w_o$ & 0.4 & Penalità per QoS insufficiente\\
+$w_m,w_\tau$ & 0.03, 0.03 & Movimento e tempo\\
+$w_c$ & 5 & Collisione; eventuale termine di episodio\\\bottomrule
+\end{tabularx}
+
+Questi pesi sono un punto di partenza, non un optimum. Definire $z_t=1$ se heartbeat scaduto o QoS misurata sotto soglia, includendo il caso di assenza di ACK atteso; distinguere il warm-up da una disconnessione. Il reward è calcolato dal simulatore usando consegne effettive simulate, non osservazioni inesistenti degli actor.
+\subsection{Estensione constrained MARL}
+Un'alternativa più pulita consiste nel massimizzare la reward di missione soggetta a un budget di outage. Per episodio $e$ di durata $T_e$, definire $C_e=T_e^{-1}\sum_{t=0}^{T_e-1}z_t$. Imporre $\E[C_e]\leq\varepsilon$, con $\varepsilon=0.05$ come target iniziale. Si può usare un moltiplicatore duale:
+\[\mathcal L(\theta,\lambda)=J_{mission}(\theta)-\lambda(\E[C_e]-\varepsilon),\quad
+\lambda\leftarrow[\lambda+\eta_\lambda(\widehat C-\varepsilon)]_+.\]
+Usare un cost critic e una stima coerente del costo episodico; per l'MVP basta la reward pesata. Il vincolo in aspettativa non assicura uptime in ogni missione e non costituisce garanzia di sicurezza.
+\sect{Metodo di apprendimento: Recurrent MAPPO}
+\subsection{Architettura CTDE}
+MAPPO estende PPO alla cooperazione multi-agente con un critic centralizzato durante il training \cite{mappo}. Per Relay on Me propongo due actor distinti, uno per ruolo, e un value network comune per la reward di squadra. La componente ricorrente è una scelta progettuale da confrontare con actor feed-forward.
+\begin{center}
+\begin{tikzpicture}[node distance=8mm]
+\node[nodebox,text width=80mm] (v) {Critic centralizzato $V_\phi(s_t)$\\Stato globale, solo in training};
+\node[nodebox,below left=10mm and -9mm of v] (s) {Actor Scout\\$\pi_{\theta_S}(a_S|o_S,h_S)$};
+\node[nodebox,below right=10mm and -9mm of v] (r) {Actor Relay\\$\pi_{\theta_R}(a_R|o_R,h_R)$};
+\draw[flow,dashed] (v)--node[left,font=\scriptsize]{GAE} (s);
+\draw[flow,dashed] (v)--node[right,font=\scriptsize]{GAE} (r);
+\node[nodebox,below=of s,draw=blue,fill=white] (sd) {Scout fisico\\Inferenza locale};
+\node[nodebox,below=of r,draw=amber,fill=white] (rd) {Relay fisico\\Inferenza locale};
+\draw[flow] (s)--(sd);\draw[flow] (r)--(rd);\draw[radio,<->] (sd)--(rd);
+\end{tikzpicture}
+\end{center}
+Per ciascun actor, encoder MLP (64 unità), GRU (64 unità), head categorica a 5 logits. Si aggiorna $h_{i,t}=\operatorname{GRU}_{\theta_i}(f_{\theta_i}(o_{i,t}),h_{i,t-1})$. Il critic usa un MLP a due strati da 128 unità sullo stato globale vettorializzato. Nessun aggiornamento dei pesi durante i primi test fisici.
+\subsection{Generalized Advantage Estimation}
+Con $d_t$ indicatore di vera terminazione e $b_t$ indicatore di confine episodio (incluso timeout):
+\begin{align}
+\delta_t &= r_t+\gamma(1-d_t)V_\phi(s_{t+1})-V_\phi(s_t),\\
+\widehat A_t &= \delta_t+\gamma\lambda_{\mathrm{GAE}}(1-b_t)\widehat A_{t+1}.
+\end{align}
+Ai timeout amministrativi fare bootstrap dalla final observation; al termine reale di missione non fare bootstrap. Non propagare GAE tra episodi diversi. Per un orizzonte finito esplicitamente parte del task, il raggiungimento del limite è una terminazione reale. Target del critic: $\widehat V_t=\widehat A_t+V_{\phi_{old}}(s_t)$.
+\subsection{Obiettivo PPO per agente}
+Per $i\in\{S,R\}$ e $\varrho_{i,t}=\pi_{\theta_i}(a_{i,t}|\tau_{i,t})/\pi_{\theta_i^{old}}(a_{i,t}|\tau_{i,t})$:
+\[L_i^{clip}=\E_t[\min(\varrho_{i,t}\widehat A_t,\clip(\varrho_{i,t},1-\epsilon,1+\epsilon)\widehat A_t)].\]
+Si massimizza la somma (o media) degli obiettivi degli actor con bonus entropico, minimizzando separatamente il MSE del critic. Il rapporto è per agente, non il prodotto dei rapporti della joint policy. Le maschere di azione legale devono coincidere in raccolta e aggiornamento; HOLD deve essere sempre disponibile.
+\sect{Training loop e configurazione riproducibile}
+\subsection{Algoritmo operativo}
+\begin{lstlisting}[language=Python]
+# Pseudocodice: non e' una API eseguibile.
+for iteration in range(num_updates):
+    batch = collect_rollout(envs, actor_s, actor_r, critic)
+    # Salva osservazioni locali, stati globali, azioni, logp,
+    # hidden state iniziale, maschere, reward, done e timeout.
+    advantage, returns = compute_gae(batch)
+    for epoch in range(ppo_epochs):
+        for seq in recurrent_minibatches(batch, chunk_len=16):
+            # Unroll temporale con reset/mask ai confini.
+            update_actor_s(seq, advantage)
+            update_actor_r(seq, advantage)
+            update_critic(seq, returns)
+    evaluate_on_fixed_validation_scenarios()
+    save_checkpoint_and_config()
+\end{lstlisting}
+Non mescolare casualmente singoli timestep per la GRU. Usare sequenze contigue, stato iniziale salvato o burn-in, padding mascherato e reset alle terminazioni. Calcolare log-probability con la stessa maschera delle azioni. Normalizzare advantage sul batch; non usare un normalizzatore online diverso sui robot.
+
+\noindent\begin{tabularx}{\linewidth}{L{45mm}L{32mm}Y}
+\toprule Parametro & Valore iniziale & Nota\\\midrule
+Ambienti paralleli & 64--128 & In funzione della memoria\\
+Rollout per ambiente & 128 step & 8192--16384 team step/update\\
+Learning rate & $3\cdot10^{-4}$ & Adam; tuning su validation\\
+$\gamma$, $\lambda_{GAE}$ & 0.99, 0.95 & A 1 Hz, orizzonte effettivo circa 100 s\\
+PPO clip & 0.2 & Monitorare KL e clip fraction\\
+Entropy coefficient & 0.01 & Valore iniziale\\
+PPO epochs & 4--8 & Minibatch di sequenze\\
+Gradient norm max & 0.5 & Per stabilità\\
+Episode horizon & 180 step & 180 s nominali\\
+Budget training & 1--3 M team step & Pilota, poi aumentare se necessario\\
+Seed & 5 & Risultati aggregati, non best seed\\\bottomrule
+\end{tabularx}
+
+I valori non sono ottimizzati. Usare budget di interazioni e ricerca iperparametri comparabili per PPO, IPPO e MAPPO; registrare anche compute e tempo di training. TorchRL offre tutorial per MAPPO/IPPO con VMAS \cite{torchrl,vmas}. Versionare dipendenze, seed, parametri radio, hash del checkpoint, feature schema e normalizzatori.
+\sect{Simulatore e trasferimento sim-to-real}
+\subsection{Ambiente custom}
+VMAS è un simulatore vettorizzato 2D in PyTorch \cite{vmas}; aggiungere un ambiente custom con footprint, waypoint, collisioni, traffico e wireless. Non assume un modello RF nativo già pronto. Simulare lo stesso controller gerarchico e lo stesso action decoder dei robot. Il ciclo strategico è a 1 Hz, con sottopassi fisici da 0.05 s come ipotesi iniziale.
+\begin{lstlisting}[language=Python]
+# Contratto concettuale dell'ambiente parallelo
+obs, info = env.reset(seed=seed)
+while not episode_over:
+    actions = {i: actors[i](obs[i]) for i in agents}
+    # Decodifica, safety, fisica, rete, ACK, reward
+    obs, rewards, terminated, truncated, info = env.step(actions)
+    # info['global_state']: critic / logger, mai agli actor
+\end{lstlisting}
+\subsection{Curriculum e domain randomization}
+
+\noindent\begin{tabularx}{\linewidth}{L{26mm}Y Y}
+\toprule Livello & Variazioni & Criterio di passaggio (indicativo)\\\midrule
+L0 & Spazio libero, link deterministico, un POI & Successo $\geq90\%$ su validation L0\\
+L1 & Ostacoli e tre POI, attenuazione variabile & Successo $\geq80\%$, niente collisioni nei test pilota\\
+L2 & Shadowing correlato, perdita pacchetti, ritardi & Miglioramento rispetto a baseline reattiva o diagnosi\\
+L3 & Layout, dinamica e parametri RF non visti & Valutazione separata; nessun tuning sul test\\\bottomrule
+\end{tabularx}
+
+Campionare per episodio $P_0,n,L_k,\sigma,\rho$, velocità massime, slittamento e rumore sensoriale; variare congestione e traffico all'interno dell'episodio. I range devono provenire dalle misure reali, non da distribuzioni arbitrarie. Se si dispone di poche misure, riportare esplicitamente l'incertezza e usare range conservativi. Separare seed e mappe train/validation/test.
+\subsection{Transfer a stadi}
+\begin{enumerate}
+\item Software-in-the-loop: policy e decoder con simulatore, test di messaggi mancanti.
+\item Replay di log radio reali: verificare normalizzazione e risposta dell'actor senza azionare motori.
+\item Shadow mode sui robot: log delle azioni proposte e dei veto del safety layer.
+\item Test di movimento in area libera, poi uno scout e un relay in scenario controllato.
+\item Congelare checkpoint e parametri prima della valutazione finale.
+\end{enumerate}
+Il sim-to-real non richiede training online sui robot. Eventuale ricalibrazione va effettuata su un set di calibrazione separato e documentata come variante distinta dalla policy zero-shot.
+\sect{Baseline: dimostrare il valore del MARL}
+\subsection{Metodi da confrontare}
+
+\noindent\begin{tabularx}{\linewidth}{L{34mm}Y}
+\toprule Metodo & Implementazione concreta\\\midrule
+B0 Direct link & Scout segue waypoint; usa connessione diretta alla base. Nessun relay.\\
+B1 Static relay & Relay collocato nel miglior punto fisso su calibrazione. Scout ha la stessa missione.\\
+B2 Reactive cooperative & Scout rallenta/attende su QoS bassa; relay valuta candidati locali con stima del link bottleneck. Nessun RL.\\
+B3 Single-agent DRL & Scout con la medesima logica reattiva di B2; relay PPO con osservazioni locali.\\
+B4 IPPO & Entrambi gli actor apprendono, ciascuno con critic locale.\\
+B5 MAPPO & Entrambi gli actor apprendono, critic centralizzato. Variante MLP e GRU.\\\bottomrule
+\end{tabularx}
+
+B0 e B1 misurano il valore del relay; B2 e B3 il valore dell'apprendimento; B3 e B5 il valore della cooperazione appresa. IPPO vs MAPPO isola il ruolo del critic centralizzato (a parità di capacità e training budget). Tutti i metodi usano gli stessi limiti di velocità, condizioni iniziali, safety layer e task.
+\subsection{Controller classico congiunto (baseline forte)}
+Per un insieme di waypoint candidati $\mathcal C_R$ accessibili localmente, il relay sceglie:
+\[p_R^*=\arg\max_{p\in\mathcal C_R}\left[\min\{\hat q_{BR}(p),\hat q_{RS}(p)\}-\eta\|p-p_R\|\right].\]
+$\hat q$ è una stima costruita dalle misure passate (ad esempio modello log-distance calibrato), non la vera mappa RF sconosciuta. Lo scout prosegue se $q_{SB}\geq q_{high}$ e si ferma o torna indietro se $q_{SB}<q_{low}$ per una finestra definita. L'isteresi riduce oscillazioni. In assenza di stima spaziale affidabile, il relay sonda piccole variazioni di posizione ammesse dal planner. Il confronto non deve essere costruito contro un controller volutamente debole.
+\subsection{Ipotesi sperimentali falsificabili}
+H1: un relay mobile migliora l'area o i POI raggiungibili con QoS sufficiente rispetto al relay fisso. H2: MAPPO migliora il successo di missione o riduce outage rispetto a B2 e B3 a parità di sicurezza. H3: la memoria ricorrente migliora il comportamento con messaggi intermittenti rispetto a MAPPO feed-forward. H4: calibrazione RF e domain randomization riducono la degradazione sim-to-real. Nessuna ipotesi viene considerata confermata senza dati.
+\sect{Deployment edge e integrazione Cyberwave}
+\subsection{Separazione dei piani}
+Cyberwave documenta SDK, edge agent e ROS 2 bridge \cite{cybersdk,cyberugv}. Il progetto usa la piattaforma per gemelli digitali, telemetria, visualizzazione e gestione, mentre le policy operano a bordo e la rete locale svolge il forwarding reale. L'esecuzione di una missione non deve dipendere dal cloud. L'adapter per lo scout va implementato e verificato; non si assume che esista già un driver compatibile.
+\begin{center}
+\begin{tikzpicture}[node distance=5mm]
+\node[nodebox,text width=110mm,draw=blue] (cloud) {Cyberwave: twin, mission metadata, telemetry};
+\node[nodebox,below=of cloud,text width=110mm] (base) {Base: console, video receiver, logger, edge gateway};
+\node[nodebox,below left=9mm and -30mm of base] (relay) {Relay\\Actor + radio monitor\\ROS 2 / driver};
+\node[nodebox,below right=9mm and -30mm of base] (scout) {Scout\\Actor + camera\\Driver locale};
+\draw[flow,<->] (cloud)--(base);\draw[radio,<->] (base)--(relay);\draw[radio,<->] (relay)--(scout);
+\node[below=1mm of base,font=\scriptsize,text=muted]{Nessun bypass cloud verso lo scout};
+\end{tikzpicture}
+\end{center}
+\subsection{Processi a bordo}
+
+\noindent\begin{tabularx}{\linewidth}{L{42mm}Y}
+\toprule Modulo & Responsabilità\\\midrule
+\texttt{state\_estimator} & Posa, velocità, qualità e timestamp locali.\\
+\texttt{link\_monitor} & RSSI, probing, PDR, RTT, ACK, età dei messaggi.\\
+\texttt{policy\_runner} & Carica checkpoint, normalizza, inferenza 1 Hz, stato GRU.\\
+\texttt{motion\_supervisor} & Decoder, validazione, collision avoidance, watchdog e stop.\\
+\texttt{mission\_agent} & POI, acquisizione, buffer file e ACK applicativo.\\
+\texttt{edge\_adapter} & Aggiorna twin, stato e metriche, quando disponibile.\\\bottomrule
+\end{tabularx}
+
+Usare un solo proprietario del driver motori per evitare conflitti tra ROS 2, software del produttore e comandi Cyberwave. Il software di bordo deve partire in stato disarmato, con arming manuale e limiti configurati. I container o virtualenv devono condividere l'accesso a camera e seriale solo quando necessario. La documentazione UGV Cyberwave descrive possibili conflitti con il launcher del produttore \cite{cyberugv}.
+\sect{Protocollo operativo e gestione dei guasti}
+\subsection{Macchina a stati di sicurezza}
+La policy MARL opera nello stato RUN e, con limiti più restrittivi, in DEGRADED; in RECOVERY prevale il fallback deterministico. Una macchina a stati indipendente protegge il sistema in situazioni anomale; il fallback è parte di tutte le baseline.
+
+\noindent\begin{tabularx}{\linewidth}{L{31mm}Y Y}
+\toprule Stato & Condizione & Azione\\\midrule
+DISARMED & Boot / fine missione & Motori fermi, verifica sensori e rete\\
+RUN & Posa valida, sistema armato & Esegui azione filtrata della policy\\
+DEGRADED & ACK assente o QoS bassa & Scout rallenta/attende; relay riposiziona se sicuro\\
+RECOVERY & Outage prolungato & Torna a waypoint noto se localizzazione affidabile; altrimenti stop\\
+SAFE STOP & Ostacolo vicino, watchdog, posa persa & Arresto locale; riarmo supervisionato\\\bottomrule
+\end{tabularx}
+
+Soglie iniziali: DEGRADED dopo 2 s senza ACK, RECOVERY dopo 5 s; calibrare entrambe. Priorità: stop, recovery, policy. Verificare che un driver cloud non sovrascriva i comandi locali durante un outage.
+\subsection{Pseudocodice runtime}
+\begin{lstlisting}[language=Python]
+# Pseudocodice del ciclo su ciascun robot
+while armed:
+    obs = build_local_observation(sensor_cache, packet_cache)
+    if critical_fault(obs) or watchdog_expired():
+        motor_stop()
+        disarm()
+        break
+    mode = update_supervisor_state(obs)
+    action, hidden = actor(obs, hidden, local_action_mask(obs))
+    command = decode_action(action, obs)
+    if mode == "RECOVERY":
+        command = local_recovery_or_stop(obs)
+    elif mode == "DEGRADED":
+        command = restrict_degraded_motion(command, obs)
+    command = safety_filter(command, obs)
+    dispatch_to_local_controller(command)
+    publish_peer_state_if_possible()
+    log_locally(obs, action, command, hidden_status)
+    wait_until_next_tick()
+\end{lstlisting}
+\subsection{Affidabilità dei dati}
+Ogni foto ha ID unico (run, POI, sequence) e checksum; lo scout la conserva fino all’ACK. La base deduplica. Senza consegna entro deadline la missione fallisce. Conservare log locali e unirli offline per run ID e tempo; un log cloud mancante non implica assenza di movimento.
+\sect{Piano sperimentale e KPI}
+\subsection{Disegno degli esperimenti}
+Preparare tre famiglie di layout: corridoio con svolta, ambiente con percorso alternativo, ostacolo radio passivo in posizione variabile. Usare layout di calibrazione separati dai layout di test. Valutare dapprima simulazione con almeno cinque seed e 50 episodi/seed/layout come target; sul fisico iniziare con cinque run per metodo/layout, estendendo se possibile. Randomizzare ordine dei metodi entro blocchi omogenei, posizione iniziale e condizioni del traffico, registrando batteria e condizioni RF. Congelare le policy e le soglie prima del test. I numeri sono un piano, non una garanzia di potenza statistica.
+
+\noindent\begin{tabularx}{\linewidth}{L{38mm}Y}
+\toprule KPI & Definizione\\\midrule
+Success rate & Missioni con tre POI e tre ACK entro deadline / missioni totali.\\
+Uptime & $1-T^{-1}\sum_t z_t$, su finestre uguali; includere missing heartbeat.\\
+Max outage & Durata del più lungo intervallo consecutivo sotto requisito.\\
+Goodput & Byte applicativi utili ricevuti / tempo, in bit/s.\\
+Connected progress & Distanza verso POI o POI completati durante QoS adeguata.\\
+Completion time & Tempo fino all'ultimo ACK; riportare fallimenti separatamente.\\
+Motion cost & Distanza totale dei due rover; energia in Wh se misurabile.\\
+Safety & Collisioni, stop, interventi del filtro, clearance minima.\\\bottomrule
+\end{tabularx}
+
+\subsection{Soglie iniziali per l'MVP}
+
+\noindent\begin{tabularx}{\linewidth}{L{40mm}Y}
+\toprule Obiettivo & Target di progetto, da calibrare\\\midrule
+Video & Stream nominale 1 Mbit/s; misurare goodput e frame ricevuti.\\
+QoS & PDR heartbeat $\geq0.95$, RTT mediano $\leq200$ ms, age $\leq2$ s.\\
+Uptime & $\geq95\%$ durante la missione; nessuna garanzia a priori.\\
+Missione & Tre immagini con ACK entro 180 s nominali.\\
+Safety & Zero collisioni nei run supervisionati; non prova sicurezza generale.\\\bottomrule
+\end{tabularx}
+
+Riportare anche tempi di setup e intervento umano. Per il confronto B0, consentire allo scout un link diretto realmente configurato verso la base, senza route attraverso il relay. Per il confronto delle architetture relay mantenere stesso traffico, radio, canali e sensori dove possibile. Definire la QoS di rete separatamente dalla qualità video applicativa.
+\sect{Analisi dei risultati e ablation study}
+\subsection{Come giudicare l'esperimento}
+Usare come endpoint primario il successo di missione; endpoint secondari: uptime, goodput, max outage e costo del movimento. Riportare media, mediana, dispersione, intervalli di confidenza bootstrap (a livello di run o blocco, non di singolo pacchetto) e risultati individuali. Nella simulazione aggregare anche per seed. Se gli stessi scenari sono eseguiti per metodi diversi, usare differenze appaiate. Con pochi run fisici presentare evidenze preliminari, non conclusioni forti.
+\subsection{Tabella risultati da compilare}
+
+\noindent\begin{tabularx}{\linewidth}{L{29mm}*{5}{Y}}
+\toprule Metodo & Successo (\%) & Uptime (\%) & Max outage (s) & Tempo (s) & Moto (m)\\\midrule
+B0 diretto & -- & -- & -- & -- & --\\
+B1 statico & -- & -- & -- & -- & --\\
+B2 reattivo & -- & -- & -- & -- & --\\
+B3 PPO & -- & -- & -- & -- & --\\
+B4 IPPO & -- & -- & -- & -- & --\\
+B5 MAPPO & -- & -- & -- & -- & --\\\bottomrule
+\end{tabularx}
+
+\textit{Nessun dato sperimentale è ancora disponibile. La tabella è intenzionalmente vuota.}
+\subsection{Ablation e analisi di causalità}
+\begin{itemize}
+\item MLP vs GRU: valutare la memoria quando aumentano drop e ritardo.
+\item Senza age/validità: ablation in simulazione per quantificare il valore dell'informazione sulla freschezza (non introdurre volutamente rischio fisico).
+\item Con e senza calibrazione RF: quantificare il contributo del modello del canale.
+\item Policy scout fissa vs appresa: verificare il contributo della cooperazione bidirezionale.
+\item Reward senza costo di outage: visualizzare il trade-off missione/rete; test in simulazione prima di ogni deployment.
+\end{itemize}
+\subsection{Limiti della valutazione}
+Il test a due robot non dimostra scalabilità a una flotta. Un ambiente indoor noto non dimostra generalizzazione a miniere o macerie. Il modello radio non riproduce necessariamente multipath, rate adaptation, interferenze o capacità MAC. L'uso di una stima accurata della posa può nascondere la difficoltà del deployment in ambienti sconosciuti. Un confronto con il controller classico può risultare nullo o sfavorevole al MARL; in tal caso preservare il prodotto classico e identificare il regime in cui l'apprendimento potrebbe offrire vantaggi.
+\sect{Prodotto, demo e potenziale di ricerca}
+\subsection{Una proposta di prodotto concreta}
+Relay on Me è un modulo di connettività mobile che estende il raggio operativo di un robot di ispezione. Un integratore può aggiungere un relay autonomo alla piattaforma scout, una rete configurata e un controller di coordinamento. Il valore per il cliente sarebbe ridurre il lavoro manuale di posizionamento dei relay e completare missioni oltre la copertura diretta. Non è stato verificato che il mercato sia disposto a pagare o che il costo sia competitivo con ripetitori fissi e cavi.
+\subsection{Console missione (wireframe)}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[navy,rounded corners=5pt] (0,0) rectangle (15.8,5.7);
+\node[anchor=west,text=white,font=\bfseries] at (.4,5.25) {Relay on Me / Mission Control};
+\foreach \x/\lab in {.4/Uptime,5.5/Goodput,10.6/POI}{\fill[white,opacity=.12,rounded corners] (\x,4.0) rectangle +(4.8,.85);\node[anchor=west,text=white,font=\small] at (\x+.15,4.55) {\lab};\node[anchor=west,text=white,font=\footnotesize] at (\x+.15,4.22) {-- live metric --};}
+\fill[white,opacity=.08,rounded corners] (.4,.6) rectangle (9.6,3.8);
+\draw[white!40,line width=3pt] (3.4,.8)--(3.4,2.4) (6.6,2)--(6.6,3.7);
+\draw[teal!50!white,dashed,thick] (1.3,1.3)--(4.5,2.0)--(8.7,3.2);
+\foreach \x/\y/\n in {1.3/1.3/B,4.5/2.0/R,8.7/3.2/S}{\node[fill=white,rounded corners,font=\small] at (\x,\y) {\n};}
+\fill[white,opacity=.08,rounded corners] (9.8,1.8) rectangle (15.4,3.8);
+\node[text=white,font=\small] at (12.6,2.8) {Scout camera / live frame};
+\fill[white,opacity=.08,rounded corners] (9.8,.6) rectangle (15.4,1.6);
+\node[text=white,font=\scriptsize] at (12.6,1.1) {Event log: state / link / ACK};
+\node[text=white!65,font=\scriptsize,anchor=west] at (.4,.25) {Concept UI -- nessuna misura reale disponibile};
+\end{tikzpicture}
+\end{center}
+\subsection{Demo Day: sequenza di 2--3 minuti}
+\begin{enumerate}
+\item Mostrare i due robot e il percorso, con video e statistiche live.
+\item Eseguire il caso diretto: dimostrare la degradazione reale del flusso.
+\item Attivare il relay autonomo: osservare il riposizionamento e la ricezione del file/stream.
+\item Mostrare una variante MARL e il confronto con baseline su run precedenti, chiaramente identificati.
+\end{enumerate}
+Preparare una registrazione di backup chiaramente etichettata, senza presentarla come live. Il video di demo deve mostrare il sistema fisico, non solo il digital twin. Futuri settori: ispezione industriale, tunnel e cantieri; il soccorso richiede validazione e requisiti di sicurezza molto più severi.
+\sect{Ricerca: posizionamento rispetto alla letteratura}
+\subsection{Precedenti scientifici}
+Il lavoro di Mox et al. propone infrastruttura wireless mobile riconfigurabile e ottimizzazione congiunta di routing e posizioni dei relay \cite{mox}. CARA studia il posizionamento dinamico dei relay senza una conoscenza preventiva completa dell'ambiente \cite{cara}. MAPPO è una baseline consolidata per cooperative MARL \cite{mappo}; VMAS consente esperimenti multi-robot vettorizzati \cite{vmas}. La semplice combinazione di due robot e un relay mobile non è pertanto una novità scientifica dimostrata.
+\subsection{Research question proposta}
+\begin{quote}\itshape Can decentralized multi-agent policies jointly optimize robotic mission progress and wireless connectivity under partial observability and uncertain radio propagation, outperforming conventional relay positioning strategies on physical robots?\end{quote}
+Tre direzioni scientifiche da valutare dopo l'MVP:
+\begin{itemize}
+\item \textbf{Cooperazione sotto disconnessione endogena.} La topologia di comunicazione dipende dalle azioni, e l'assenza di messaggi altera direttamente la belief degli agenti. Studiare policy ricorrenti e gestione esplicita dell'incertezza.
+\item \textbf{Connettività come vincolo.} Ottimizzare progresso e affidabilità attraverso constrained MARL e confrontare il fronte di Pareto con reward shaping.
+\item \textbf{Wireless sim-to-real.} Calibrare distribuzioni di propagazione da misure e confrontare trasferimento zero-shot, domain randomization e ricalibrazione.
+\end{itemize}
+\subsection{Possibile contributo futuro}
+Un ambiente benchmark con dinamica robotica e radio calibrabile, protocolli riproducibili di misurazione e confronto empirico tra controller classici e MARL. Un paper potrebbe essere giustificato da un contributo metodologico originale e risultati robusti, non dal semplice utilizzo di MAPPO. Prima di rivendicare novità fare una revisione sistematica con parole chiave come \textit{connectivity-constrained multi-robot exploration}, \textit{mobile relay placement}, \textit{communication-aware MARL}, \textit{wireless sim-to-real}, \textit{networked multi-agent systems}. Le fonti raccolte qui sono una base iniziale, non una survey esaustiva.
+\note{\textbf{Decisione di ricerca:} non usare GNN per il primo prototipo a due agenti. La generalizzazione a grafi variabili e più relay è una estensione naturale solo dopo una demo fisica affidabile.}
+\sect{Roadmap, milestone e fallback}
+
+\noindent\begin{tabularx}{\linewidth}{L{21mm}Y Y}
+\toprule Periodo & Attività & Gate / deliverable\\\midrule
+Pre-coorte & Confermare kit, accessi, robot esterno e ambiente; scegliere scout & Compatibilità driver, radio e budget verificata\\
+W1 & Rete fissa, iperf3, cattura video, localizzazione, controllo manuale e safety & Due hop reali; robot autonomamente arrestabili; zona RF utile\\
+W2 & Controller reattivo, simulatore custom, fit del modello radio, training PPO/MAPPO & MVP classico e policy simulata; test unitari di dropout\\
+W3 & Shadow mode, trasferimento, integrazione edge e telemetria & Missione reale a due robot con actor locali, se valida\\
+W4 & Run comparativi, dashboard minima, video, documentazione & Repository, dati, demo, limiti espliciti\\\bottomrule
+\end{tabularx}
+
+\subsection{Registro dei rischi}
+
+\noindent\begin{tabularx}{\linewidth}{L{39mm}Y}
+\toprule Rischio & Mitigazione\\\midrule
+Secondo rover non consentito & Chiedere prima; fallback: nodo client fisso o trasportato manualmente, relay single-agent. Non chiamarlo MARL.\\
+Radio non compatibile & Test AP/STA e driver prima del montaggio, due radio dedicate; ridurre il perimetro se necessario.\\
+Nessuna zona RF degradata & Cambiare layout o struttura passiva; non falsificare le metriche.\\
+Localizzazione instabile & Percorso discreto, tag, riduzione velocità, stop locale.\\
+MARL non trasferibile & Demo classica funzionante, log shadow mode; riportare gap e risultati simulati separatamente.\\
+Cyberwave offline & Continuare inferenza e logger locali; sincronizzare dopo il ripristino.\\
+Tempo insufficiente & Priorità: networking, safety, relay reattivo, MARL, dashboard.\\\bottomrule
+\end{tabularx}
+
+\subsection{Definizione di done}
+MVP: comunicazione multi-hop verificata, relay in movimento autonomo, almeno una missione fisica completata, stop locale e log. Target: due actor appresi effettivamente a bordo, confronto preliminare con B2/B3 e documentazione riproducibile. Stretch: constrained MAPPO, scalabilità, paper. Non promettere il target come risultato già ottenuto.
+\sect{Budget e checklist di implementazione}
+\subsection{Budget indicativo aggiuntivo}
+
+\noindent\begin{tabularx}{\linewidth}{Y L{33mm}Y}
+\toprule Voce & Stima (EUR) & Note\\\midrule
+UGV Beast & Da confermare & Richiesta a Cyberwave, nessun prezzo d'acquisto assunto\\
+Chassis scout, motori, encoder & 30--80 & Kit da selezionare\\
+SBC Linux + storage & 35--95 & Se non già disponibile\\
+Camera, sensori e cablaggi & 20--55 & Verificare driver e compatibilità\\
+Batteria e alimentazione & 25--60 & Componenti dimensionati al carico\\
+Radio Wi-Fi aggiuntive & 25--70 & Due interfacce relay, eventuale scout\\
+Access point, tag, supporti & 15--60 & Riutilizzare hardware disponibile\\\midrule
+Totale aggiuntivo & 150--420 & Stima progettuale non basata su preventivi live\\\bottomrule
+\end{tabularx}
+
+Esclude laptop, UGV fornito, GPU/cloud, spedizione e attrezzi. Il costo può variare in base al kit, alle radio e ai sensori inclusi. Non acquistare componenti prima della verifica delle interfacce e delle regole della coorte.
+\subsection{Domande da porre a Cyberwave}
+\begin{enumerate}
+\item È possibile richiedere un UGV Beast con SBC Linux, accesso SSH e configurazione delle radio? Quale variante viene fornita?
+\item Posso integrare uno scout di mia proprietà nella stessa workspace e creare un adapter personalizzato?
+\item È consentito installare driver, configurare routing e aggiungere adattatori Wi-Fi senza compromettere il supporto?
+\item Il runtime edge può eseguire un actor PyTorch/ONNX senza dipendenza cloud continua? Come gestisce perdita di collegamento e comandi concorrenti?
+\item Quali sono durata del prestito, crediti, requisiti di demo, condizioni di pubblicazione del codice e dei risultati?
+\end{enumerate}
+\subsection{Prime tre attività pratiche}
+(1) Selezionare l'hardware solo dopo la risposta del team. (2) Configurare il testbed Linux a tre nodi anche con computer fermi, prima della robotica. (3) Misurare un layout in cui il relay migliora realmente la consegna e solo allora implementare il modello radio e l'ambiente MARL. Questa sequenza riduce il rischio di addestrare una policy per un problema fisico che il testbed non riproduce.
+\sect{Repository, test e deliverable}
+\begin{lstlisting}
+relay-on-me/
+  configs/           # hardware, radio, scenarios, train
+  simulation/        # VMAS scenario, dynamics, channel, queues
+  common/            # schemas, obs builder, action decoder
+  policies/          # reactive, PPO, IPPO, MAPPO, checkpoints
+  networking/        # probe, link metrics, video and file ACK
+  robots/            # drivers, actor runtime, safety supervisor
+  cyberwave/         # twin adapter, telemetry gateway
+  dashboard/         # mission control and metrics
+  experiments/       # run scripts, analysis, metadata
+  tests/             # simulator and deployment contracts
+  docs/              # setup, bill of materials, demo protocol
+  README.md
+\end{lstlisting}
+\subsection{Contratti e test minimi}
+
+\noindent\begin{tabularx}{\linewidth}{L{39mm}Y}
+\toprule Test & Asserzione\\\midrule
+Observation parity & Stesso log genera identico tensore in sim e runtime.\\
+Packet loss & Nessuna informazione peer aggiornata durante drop totale.\\
+Terminal semantics & Reward finale e ACK unici; bootstrap corretto ai confini.\\
+Safety / mask & Azioni invalide escluse; HOLD sempre valido; stop prevalente.\\
+Route isolation & Disabilitando un hop il traffico scout--base non passa su Internet.\\
+Reproducibility & Seed, config e checkpoint identificano ogni run.\\\bottomrule
+\end{tabularx}
+
+\subsection{Schema minimo dei log}
+\begin{lstlisting}
+run_id, method, layout_id, robot_id, t_monotonic,
+pose, pose_valid, action, command, safety_override,
+peer_seq, peer_age, rssi_dbm, pdr, rtt_ms,
+bytes_tx, bytes_rx, file_id, ack_id, mission_state
+\end{lstlisting}
+Salvare inoltre versione firmware, commit, checkpoint, parametri di rete, frequenze reali, batterie e note sulle anomalie. Il deliverable comprende codice, istruzioni di setup, diagramma rete, policy/config, dati grezzi, script di analisi e video. Non includere credenziali, indirizzi di rete privati di terzi o riprese non autorizzate.
+\sect{Proposta per la candidatura}
+\subsection*{Testo breve in inglese}
+\begin{quote}
+\textbf{Relay on Me.} I'd like to use a UGV Beast as a mobile Wi-Fi relay and pair it with a smaller rover of my own. The smaller robot would inspect areas with poor wireless coverage and send images or video to a base station, while the UGV would move to maintain the connection.
+
+Since I work on Multi-Agent Reinforcement Learning and Deep RL, I'm interested in whether both robots can learn to coordinate their movements instead of following fixed rules. I'd start by getting the real wireless relay working, measuring packet loss and signal quality, and building a simple rule-based controller. Then I'd train the cooperative policies in simulation and test them on the physical robots, comparing whether they actually improve connectivity and mission success. I'd use Cyberwave for the digital twins and monitoring, while keeping the robot decisions local.
+\end{quote}
+\subsection*{Elevator pitch}
+\textit{Two robots, one mission: one explores, the other keeps it connected.}
+\subsection*{Sintesi delle scelte progettuali}
+La priorità è un risultato fisico utile indipendente dall'algoritmo. La rete usa forwarding reale, non simulazione durante la demo. L'UGV è relay, lo scout è un secondo rover Linux; i due actor sono distinti e decentralizzati. La policy decide waypoint, non tensioni dei motori. L'MVP è classico, MAPPO è la variante da validare. Il progetto può diventare una soluzione di connettività mobile o un banco di ricerca, ma nessuna delle due direzioni è ancora dimostrata.
+\note{Questo documento è un design preliminare: non include un repository funzionante, hardware ordinato, risultati di addestramento o una verifica esaustiva della novità. La fase di fattibilità è deliberatamente prima del training.}
+\clearpage
+\begin{thebibliography}{99}
+\bibitem{builders} Cyberwave, \emph{Builders Program}. \url{https://cyberwave.com/builders}. Consultato il 7 dicembre 2026.
+\bibitem{cyberugv} Cyberwave, \emph{UGV Beast}. \url{https://cyberwave.com/waveshare/ugv-beast}. Consultato il 7 dicembre 2026.
+\bibitem{cybersdk} Cyberwave Learn, \emph{SDK overview}. \url{https://cyberwave.com/learn/introduction-to-cyberwave/sdk}.
+\bibitem{waveshare} Waveshare, \emph{UGV Beast PI ROS2 -- Wiki}. \url{https://www.waveshare.com/wiki/UGV_Beast_PI_ROS2}.
+\bibitem{linux} Linux Kernel Documentation, \emph{IP Sysctl}. \url{https://www.kernel.org/doc/html/latest/networking/ip-sysctl.html}.
+\bibitem{iperf} ESnet, \emph{Invoking iperf3}. \url{https://software.es.net/iperf/invoking.html}.
+\bibitem{apriltag} AprilRobotics, \emph{AprilTag 3 repository}. \url{https://github.com/AprilRobotics/apriltag}.
+\bibitem{mappo} C. Yu et al., \emph{The Surprising Effectiveness of PPO in Cooperative Multi-Agent Games}, NeurIPS, 2022. \url{https://arxiv.org/abs/2103.01955}.
+\bibitem{vmas} \emph{VMAS: A Vectorized Multi-Agent Simulator for Collective Robot Learning}, 2022. \url{https://arxiv.org/abs/2207.03530}.
+\bibitem{torchrl} PyTorch, \emph{Multi-Agent Reinforcement Learning (PPO) with TorchRL Tutorial}. \url{https://docs.pytorch.org/rl/stable/tutorials/multiagent_ppo.html}.
+\bibitem{mox} D. Mox et al., \emph{Mobile Wireless Network Infrastructure on Demand}, 2020 (preprint). \url{https://arxiv.org/abs/2002.03026}.
+\bibitem{cara} \emph{CARA: Connectivity-Aware Relay Algorithm for Multi-Robot Expeditions}, Sensors, 2022. \url{https://pmc.ncbi.nlm.nih.gov/articles/PMC9737801/}.
+\end{thebibliography}
+\end{document}
