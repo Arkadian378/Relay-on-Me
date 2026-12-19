@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay on Me · Ispezione 01</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f3f5;color:#142c3c;font:15px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1070px;margin:auto;padding:30px 20px}header,.row,.controls,.head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+h1,h2,p{margin:0}h1{font-size:30px;letter-spacing:-1px}h2{font-size:17px}small,.kicker{color:#5d7180;font-size:13px}
+.kicker{text-transform:uppercase;letter-spacing:1.6px;font-weight:700;font-size:11px;color:#007469}
+.grid{display:grid;grid-template-columns:1.22fr 1fr;gap:16px;margin-top:16px}
+.card{background:white;border:1px solid #d5dfe6;border-radius:14px;overflow:hidden}
+.head{padding:16px 20px;border-bottom:1px solid #e3eaee}aside{display:flex;flex-direction:column;gap:16px}
+svg{display:block;width:100%;max-height:490px}button{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid #c8d6dd;border-radius:8px;padding:8px 14px}
+button:hover{border-color:#008b80}button[aria-pressed=true],#play{background:#12384b;color:white;border-color:#12384b}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:15px;font-size:13px;padding:4px 10px 18px}
+.legend b:before{content:"";display:inline-block;width:10px;height:10px;background:var(--ink);border-radius:50%;margin-right:6px}
+.stats{padding:14px 20px}.row{padding:6px 0}.row b{font-weight:600}.track{background:#e5ecee;height:7px;border-radius:6px;overflow:hidden;margin:6px 0 10px}
+#fill{height:100%;background:#008979}.screen{background:#102936;min-height:180px;flex:1;display:grid;place-items:center;position:relative;color:#c6d9df}
+.screen img{width:100%;height:100%;object-fit:contain;position:absolute}.camera{display:flex;flex:1;flex-direction:column}
+#status{color:#006d65;font-weight:600}footer{margin-top:14px;color:#516674;font-size:13px}.controls{padding:14px 18px;margin:16px 0}
+input{flex:1;min-width:50px;accent-color:#008979}#play{min-width:94px}#time{min-width:110px;text-align:right}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:10px 15px;border-bottom:1px solid #e4eaed}th:first-child,td:first-child{text-align:left}
+th{color:#536a77;font-size:12px}tr.selected{background:#e1f4ef}tr:last-child td{border-bottom:0}
+@media(max-width:720px){.grid{grid-template-columns:1fr}main{padding:15px 10px}header{flex-wrap:wrap}.screen{min-height:245px}th,td{font-size:12px;padding:8px 5px}.controls{gap:6px;padding:12px 8px}#time{font-size:12px;min-width:90px}button{padding:7px 10px}}
+</style>
+<main>
+ <header><div><div class="kicker">Relay on Me &nbsp; / &nbsp; Ispezione 01</div><h1>Oltre la svolta</h1></div>
+ <div><b>Replay della simulazione</b><br><small id="source"></small></div></header>
+ <nav id="choices" aria-label="Metodo"></nav>
+ <div class="grid">
+  <section class="card"><div class="head"><h2>Magazzino</h2><small>Vista dall’alto · griglia 1 m</small></div>
+   <svg viewBox="0 0 550 505" role="img" aria-label="Percorso dei robot, base e collegamenti radio" id="map"></svg>
+   <div class="legend"><b style="--ink:#163951">Base</b><b style="--ink:#007c72">Relay</b><b style="--ink:#c26510">Scout</b><b style="--ink:#c34a4c">Link debole</b></div>
+  </section>
+  <aside>
+   <section class="card"><div class="head"><h2 id="status"></h2><small id="clock"></small></div>
+    <div class="stats"><div class="row"><span>Frammenti alla base</span><b id="received"></b></div>
+     <div class="track"><div id="fill"></div></div><div id="links"></div>
+     <small>Potenza simulata · tratteggio rosso sotto −72 dBm</small>
+    </div>
+   </section>
+   <section class="card camera"><div class="head"><h2>Foto alla base</h2><small id="size"></small></div>
+    <div class="screen"><span id="empty">In attesa della foto</span><img hidden id="picture" alt="Pannello di ispezione con tre indicatori"></div>
+   </section>
+  </aside>
+ </div>
+ <div class="card controls"><button id="play">Riproduci</button><input id="seek" aria-label="Tempo di missione" type="range" min="0" step="1"><span id="time"></span><b>2×</b></div>
+ <section class="card"><div class="head"><h2>Confronto delle prove</h2><small>Limite 65 s</small></div>
+ <table><thead><tr><th>Metodo</th><th>Scatto</th><th>Foto ricevuta</th><th>ACK finale</th><th>Moto relay</th></tr></thead><tbody id="results"></tbody></table></section>
+ <footer>Tempi simulati dall’avvio. Il relay fisso alla svolta parte già in posizione. La distanza esclude il posizionamento iniziale. La rete usa parametri sintetici e le ruote sono approssimate. Una sola mappa, un solo punto di ispezione.</footer>
+</main>
+<script>
+const data=/*DATA*/null;
+const $=id=>document.getElementById(id);
+const labels={direct:"Diretto",parked:"Fisso alla partenza",corner:"Fisso alla svolta",reactive:"Reattivo"};
+const X=x=>55+(x+1.5)*63,Y=y=>452-(y+1.7)*63,pt=a=>X(a[0])+','+Y(a[1]);
+const seconds=t=>t==null?"—":t.toFixed(1).replace('.',',')+" s";
+let method,run,index,timer;
+const rect=(x,y,w,d,color)=>'<rect x="'+X(x-w/2)+'" y="'+Y(y+d/2)+'" width="'+w*63+'" height="'+d*63+'" rx="2" fill="'+color+'"/>';
+let bg='<defs><pattern id="grid" width="63" height="63" patternUnits="userSpaceOnUse"><path d="M63 0H0V63" fill="none" stroke="#dbe4e9"/></pattern></defs>';
+bg+=rect(1.95,1.55,6.85,6.5,"#f5f8fa")+rect(1.95,1.55,6.85,6.5,"url(#grid)");
+for(const w of data.walls)bg+=rect(...w.slice(0,4),"#52697c");
+for(const y of [1.98,3.58]){
+ bg+=rect(.83,y,3.765,.85,"#a8bdca");
+ for(let i=0;i<6;i++)bg+=rect(-.7+i*.61,y,.54,.67,"#dae3e8");
+}
+bg+=rect(4.25,4.49,.85,.28,"#ee971e")+'<text x="284" y="46" font-size="13" fill="#627887">Pannello A</text>';
+function robot(a,c,letter){
+ const arrow=a.length==3?'<path d="M12 -5L22 0L12 5Z" fill="'+c+'" transform="rotate('+(-a[2]*180/Math.PI)+')"/>':'';
+ return '<g transform="translate('+pt(a)+')">'+arrow+'<circle r="13" fill="'+c+'" stroke="white" stroke-width="2"/><text y="4.5" text-anchor="middle" fill="white" font-size="12" font-weight="700">'+letter+'</text></g>';
+}
+function draw(i){
+ index=i;const s=run.samples[i],t=s[0],sc=s.slice(1,4),re=s.slice(4,7),e=run.events;
+ const direct=method=="direct", atBase=t>=e.received, ok=t>=e.confirmed;
+ const links=direct?[[data.base,sc,s[7],"Scout → base"]]:[[sc,re,s[8],"Scout → relay"],[re,data.base,s[9],"Relay → base"]];
+ let svg=bg,html="";
+ for(const [a,b,p,title] of links){
+  const weak=p<run.radio.midpoint_dbm,c=weak?"#c34a4c":"#008779";
+  svg+='<polyline points="'+pt(a)+' '+pt(b)+'" stroke="'+c+'" stroke-width="3" stroke-dasharray="'+(weak?"6 5":"none")+'"/>';
+  html+='<div class="row"><span>'+title+'</span><b style="color:'+c+'">'+p.toFixed(1)+' dBm</b></div>';
+ }
+ for(const [j,color] of [[1,"#c26510"],[4,"#007c72"]]){
+  if(j==4&&direct)continue;
+  const pts=run.samples.slice(0,i+1).map(a=>pt(a.slice(j,j+2))).join(" ");
+  svg+='<polyline points="'+pts+'" stroke="'+color+'" opacity=".65" fill="none" stroke-width="2.5"/>';
+ }
+ $("map").innerHTML=svg+robot(data.base,"#163951","B")+(direct?"":robot(re,"#007c72","R"))+robot(sc,"#c26510","S");
+ $("links").innerHTML=html;
+ $("status").textContent=ok?"Ricezione confermata":i==run.samples.length-1?"Tempo scaduto":atBase?"ACK in viaggio":t>=e.capture?(s[10]?"Trasferimento in corso":"Foto in attesa"):t>=e.relay_started?"Relay in movimento":"Scout in viaggio";
+ $("clock").textContent=seconds(t);$("received").textContent=s[10]+" / "+run.chunks;
+ $("fill").style.width=(100*s[10]/(run.chunks||1))+"%";
+ $("picture").hidden=!atBase;$("empty").hidden=atBase;
+ $("size").textContent=atBase?run.bytes_at_base.toLocaleString("it-IT")+" byte":"";
+ $("seek").value=i;$("time").textContent=seconds(t)+" / "+seconds(run.elapsed_s);
+}
+function pause(){clearInterval(timer);timer=null;$("play").textContent="Riproduci"}
+function select(k){
+ pause();method=k;run=data.runs[k];$("seek").max=run.samples.length-1;
+ $("source").textContent="Cyberwave · MuJoCo locale · seed "+run.seed;
+ if(run.image)$("picture").src="data:image/jpeg;base64,"+run.image;else $("picture").removeAttribute("src");
+ for(const key in data.runs){$(key).setAttribute("aria-pressed",key===k);$("row"+key).classList.toggle("selected",key===k)}
+ draw(run.samples.length-1);
+}
+for(const [k,name] of Object.entries(labels)){
+ const r=data.runs[k];if(!r)continue;
+ const b=document.createElement("button");b.id=k;b.textContent=name;b.onclick=()=>select(k);$("choices").append(b);
+ $("results").insertAdjacentHTML("beforeend",'<tr id="row'+k+'"><td>'+name+'</td><td>'+seconds(r.events.capture)+'</td><td>'+seconds(r.events.received)+'</td><td>'+(r.success?seconds(r.events.confirmed):"Scaduto")+'</td><td>'+(k==="direct"?"—":r.distance_m.Relay.toFixed(2)+" m")+'</td></tr>');
+}
+$("play").onclick=()=>{if(timer)return pause();if(index>=run.samples.length-1)draw(0);$("play").textContent="Pausa";timer=setInterval(()=>{draw(index+1);if(index>=run.samples.length-1)pause()},500/run.hz)};
+$("seek").oninput=()=>{pause();draw(+$("seek").value)};
+select(data.runs.reactive?"reactive":Object.keys(data.runs)[0]);
+</script>
+</html>

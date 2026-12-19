@@ -32,12 +32,12 @@ def resolve(items, name, create=None, **params):
     return create(name=name, **params)
 
 
-def prepare(cw, workspace, beast, setup):
+def prepare(cw, workspace, beast, setup, scene_name=SCENE):
     projects = cw.projects.list(workspace_id=workspace.uuid)
     project = resolve(projects, PROJECT, cw.projects.create if setup else None,
                       workspace_id=workspace.uuid)
     scenes = cw.environments.list(project_id=project.uuid)
-    scene = resolve(scenes, SCENE, cw.environments.create if setup else None,
+    scene = resolve(scenes, scene_name, cw.environments.create if setup else None,
                     project_id=project.uuid)
     if scene.project_uuid != project.uuid or scene.has_running_simulation:
         raise SystemExit("Unexpected project or active cloud simulation.")
@@ -193,6 +193,17 @@ def probe(cw, pair, drive):
         raise SystemExit("Motion not confirmed. Check Playground and pose feedback.")
 
 
+def playground_client():
+    key = os.getenv("CYBERWAVE_API_KEY") or dotenv_values(
+        ROOT / ".env", encoding="utf-8-sig", interpolate=False
+    ).get("CYBERWAVE_API_KEY")
+    if not key:
+        raise SystemExit("Set CYBERWAVE_API_KEY in .env or your environment.")
+    cw = Cyberwave(api_key=key)
+    cw.affect("playground")
+    return cw
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--setup", action="store_true", help="Create missing scene resources.")
@@ -201,14 +212,8 @@ def main():
     parser.add_argument("--inspect", action="store_true", help="Inspect simulation channels.")
     parser.add_argument("--export", action="store_true", help="Export scene for local MuJoCo.")
     args = parser.parse_args()
-    key = os.getenv("CYBERWAVE_API_KEY") or dotenv_values(
-        ROOT / ".env", encoding="utf-8-sig", interpolate=False
-    ).get("CYBERWAVE_API_KEY")
-    if not key:
-        raise SystemExit("Set CYBERWAVE_API_KEY in .env or your environment.")
-    cw = Cyberwave(api_key=key)
+    cw = playground_client()
     try:
-        cw.affect("playground")
         spaces = cw.workspaces.list()
         print("Workspaces:", len(spaces))
         if len(spaces) != 1:
