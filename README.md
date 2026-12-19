@@ -1,6 +1,17 @@
 # Relay on Me
 
-Two UGV Beast twins inspect a warehouse in a Cyberwave environment. The first mission uses a reactive relay, an actual RGB frame from the simulated camera, and a synthetic radio model. Learning policies and real Wi-Fi measurements are future work.
+Two UGV Beast twins inspect a warehouse in a Cyberwave environment. Local MuJoCo runs use RGB frames from the Scout's simulated camera and a synthetic radio model. Learning policies and real Wi-Fi measurements are future work.
+
+## Inspection 02
+
+Start with the [three-panel mission, replay and results](INSPECTION02.md). Compare a direct connection, a Scout that returns to coverage, two fixed relay setups and a reactive relay. Success requires three different photos and their acknowledgements within 180 simulated seconds. The five strategies share the same scene and radio settings.
+
+After installing the local dependencies and setting the Cyberwave key as described below, download the existing scene and run the offline comparison. In a new workspace use `--build` once in place of `--export`.
+
+```powershell
+.\.venv\Scripts\python.exe sync_inspection02.py --export
+.\.venv\Scripts\python.exe inspection02.py --seed 7
+```
 
 ## Inspection 01
 
@@ -59,6 +70,8 @@ The first command reads pose feedback. The second commands Scout and then Relay 
 Check the console and the local JSONL files under `.dist/runs/`. The saved scene coordinates are separate from the simulation readings. Missing readings leave movement unconfirmed. Reset the scene in Playground before repeating the test.
 
 Use `--inspect` to check the available simulation metrics. MQTT command counts show broker traffic only. A successful automated Playground check requires fresh position readings for both twins.
+
+For an independent check, run `.\.venv\Scripts\python.exe pose_probe.py --seconds 45 --history-hours 4` in a second terminal and start `demo_minimal.py --drive` when the listener is ready. This passive monitor counts MQTT traffic and reports the arrival rate and maximum XY displacement for each simulation position stream. It separates retained packets, old timestamps and commands. The optional history query counts stored events. On the two Beast twins tested with SDK 0.7.8, the browser showed movement with Playground physics active, but neither position stream returned a sample. An empty `sim_positions` means the displacement is unknown.
 
 ## Repeat the experiment locally
 

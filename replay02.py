@@ -1,0 +1,38 @@
+"""Package only recorded poses, link levels, progress and images received at base."""
+import base64
+import json
+from pathlib import Path
+
+from warehouse02 import BASE, PANELS, WALLS
+
+
+def build_replay(folder):
+    runs = {}
+    for path in sorted(folder.glob("*/summary.json")):
+        run = json.loads(path.read_text(encoding="utf-8"))
+        rows = []
+        with (path.parent/"trace.jsonl").open(encoding="utf-8") as file:
+            for line in file:
+                row = json.loads(line)
+                rows.append([row["t"], *[round(v, 4) for v in (*row["scout"], *row["relay"])],
+                             *[row["links"][k]["dbm"] for k in ("sb", "sr", "rb")],
+                             row["progress"]])
+        run["samples"] = rows
+        for key, event in run["events"].items():
+            if "received" in event:
+                image = (path.parent/f"base_{key}.jpg").read_bytes()
+                event["image"] = base64.b64encode(image).decode("ascii")
+        runs[run["method"]] = run
+    if not runs:
+        raise ValueError(f"No recorded runs in {folder}")
+    data = dict(runs=runs, walls=list(WALLS.values()), base=BASE, panels=PANELS)
+    template = Path(__file__).with_name("replay02.html").read_text(encoding="utf-8")
+    output = folder / "inspection02.html"
+    output.write_text(template.replace("/*DATA*/null", json.dumps(data, allow_nan=False)
+                                      .replace("<", "\\u003c")), encoding="utf-8")
+    print("Replay:", output)
+
+
+if __name__ == "__main__":
+    import sys
+    build_replay(Path(sys.argv[1]))
