@@ -178,9 +178,10 @@ def probe(cw, pair, drive):
     valid = True
     for role, twin in robots.items():
         try:
-            twin.locomotion.move_forward(0.2, duration=1.0)
-        finally:
+            twin.locomotion.move_forward(0.2, duration=1.0)  # SDK sends stop at burst end
+        except BaseException:
             twin.locomotion.stop()
+            raise
         time.sleep(1.5)
         after = snapshot(f"after {role}")
         for name in robots:
