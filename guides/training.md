@@ -14,7 +14,7 @@ A receiver accepts increasing sequence numbers. Elapsed time since acceptance us
 
 ## MAPPO-State v1
 
-[Policy inputs](../relay_on_me/inspection02/policy.py) and [training rewards](../relay_on_me/inspection02/rewards.py) run in the [multi-agent environment](#multi-agent-environment) for generated V2 maps. The dashboard still runs the five baseline controllers. The networks use separate 256 × 256 Tanh MLPs and a centralized critic with a value per rover. No trained weights exist yet.
+[Policy inputs](../relay_on_me/inspection02/policy.py) and [training rewards](../relay_on_me/inspection02/rewards.py) run in the [multi-agent environment](#multi-agent-environment) for generated V2 maps. The dashboard runs the five baseline controllers and monitors training launched from Python. The networks use separate 256 × 256 Tanh MLPs and a centralized critic with a value per rover.
 
 | Consumer | Float32 inputs | Outputs |
 |---|---:|---|
@@ -196,11 +196,38 @@ The [optimizer check](../relay_on_me/diagnostics/check_networks.py) collects a s
 
 On 20 December 2026 both CPU networks passed the optimizer check on 64 transitions each. With six workers on custom Warehouse U seeds 7–12 and 160 measured steps per worker, the inference benchmark recorded 117.5 joint steps/s for State and 127.9 for Vision. A shorter 64-step run measured 88.2 and 118.0 respectively. The randomly initialized models choose different actions and the workload varies. Treat these numbers as local throughput estimates. The scripted benchmark above uses the same actions for a controlled comparison.
 
+## Train and resume
+
+Use the local MuJoCo export and [training dependencies](#neural-networks). Launch the [trainer](../relay_on_me/learning/trainer.py) from the project root. Each run gets a new directory in `.dist/training/`. Omit `--name` for a timestamp. An existing name is rejected to protect its logs.
+
+```powershell
+python -m relay_on_me.learning.train --name state-demo --mode state --workers 3 --updates 2 --save-every 1 --eval-episodes 2
+python -m relay_on_me.learning.train --name state-next --resume .dist/training/state-demo/checkpoints/update-000002.pt --updates 3
+python -m relay_on_me.learning.train --name vision-demo --mode vision --workers 2 --minibatch 64 --updates 1
+```
+
+Each update collects one complete mission per worker. Finished workers stop while the remaining missions finish. The simulator loads new maps in the same processes at the next reset. The trainer samples masked actions using each rover's local inputs and stores the original masks, log probabilities and centralized states. The [optimizer](../relay_on_me/learning/ppo.py) computes generalized advantage estimates separately for each trajectory and role. A success, collision or 180 s timeout ends the recurrence with zero bootstrap. Advantages are standardized per role over the batch. Returns and old log probabilities stay fixed during all PPO epochs. RGB stays on the CPU until minibatching.
+
+| Default | Value |
+|---|---|
+| Mode, device and seed | State, CPU, 7 |
+| Workers and additional updates | 6 and 10 |
+| PPO epochs and minibatch | 4 and 128 joint steps |
+| Adam learning rate | 0.0003 |
+| Discount and GAE lambda | 0.99 and 0.95 |
+| Ratio clip and entropy coefficient | 0.2 and 0.01 |
+| Critic MSE coefficient and per-network gradient norm limit | 0.5 and 0.5 |
+| Save interval and validation episodes | Every 5 updates and the final update, 2 episodes per save |
+
+Use `--help` to see the options. A checkpoint stores both actors, the critic, Adam state, configuration, completed steps and episodes, update index and PyTorch random states. Resume branches into a new directory. It restores the training configuration and continues the episode schedule. Set the number of additional updates, save frequency, evaluation count and device separately. Use the same software, scene and device when checking exact reproduction.
+
+Training cycles through seeded permutations of the 100 V2 train maps. Radio seeds occupy the lower half of the 31-bit range for training and the upper half for validation. Each mission uses either 12 or 38 dB wall attenuation. At each save the trainer selects the most probable legal action on a fixed set of up to 20 V2 eval layouts. Use `--eval-episodes 0` to disable these evaluations. The test and OOD splits are excluded. The policy controls departure, so the monitor displays these validation results separately from fixed-rule baseline comparisons.
+
 ## Training logs
 
-[Training](http://127.0.0.1:8765/#training) is a read-only local monitor. It shows the latest benchmark before a policy exists. Training and evaluation are separate processes. The monitor polls every five seconds while visible. Curves and the metrics CSV cover the most recent 2,000 logged updates. Checkpoints remain listed across the full log.
+[Training](http://127.0.0.1:8765/#training) is a read-only local monitor. It polls every five seconds while visible. Curves and the metrics CSV cover the most recent 2,000 logged updates. Checkpoints remain listed across the full log. The checkpoint table includes validation success and mean ACK count when available.
 
-Use one unique experiment directory per run. A single trainer process appends one update with increasing step count. Log reward and success over the same documented episode window. The success rate is a fraction. The future trainer can write its measured values with the following interface.
+`metrics.jsonl` contains cumulative joint steps and episodes, mean team return and success over the current update, plus sample-weighted losses. These rollout metrics describe the policy before the update. Validation evaluates the saved weights after the update. `config.json` records settings and checkpoint ancestry. `episodes.jsonl` stores training scenarios, events, failures, distances and throughput excluding checkpoint and validation time. `validation.jsonl` holds the corresponding held-out missions. A single trainer writes each run using the following interface.
 
 ```python
 from relay_on_me import ROOT
@@ -217,4 +244,4 @@ Omit the optional checkpoint argument on ordinary updates. For a saved policy, f
 
 Once a saved policy has completed a real evaluation mission, use `log.evaluate(checkpoint_name, summary)` with its generated-map mission summary. The monitor matches results on the complete layout specification including split, geometry and radio profile, the radio seed, a 180 s deadline and the departure rule. The latest evaluation per checkpoint and configuration replaces earlier duplicates in the comparison. Use the same task, wheel model and camera settings for valid comparisons. Do not select checkpoints on test or OOD data.
 
-The trainer writes `metrics.jsonl` and `evaluations.jsonl` under `.dist/training/<experiment>/`. Existing benchmark reports stay under `.dist/environments/batches/`. The comparison panel distinguishes the full baseline sample from the matched subset, counts timeouts as failures and averages completion time over successes.
+The optional paired evaluation interface writes `evaluations.jsonl` under `.dist/training/<experiment>/`. Existing benchmark reports stay under `.dist/environments/batches/`. The comparison panel distinguishes the full baseline sample from the matched subset, counts timeouts as failures and averages completion time over successes.

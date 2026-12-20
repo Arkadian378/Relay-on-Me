@@ -49,7 +49,7 @@ def result(row):
 
 
 class TrainingLog:
-    """Append one completed update or evaluation at a time from the future trainer."""
+    """Append one completed update or evaluation at a time from the trainer."""
     def __init__(self, root, name):
         self.folder = Path(root)/safe_name(name)
         self.checkpoints = self.folder/"checkpoints"
@@ -170,6 +170,17 @@ def monitor(root, params):
             except (KeyError, ValueError, TypeError, OverflowError):
                 skipped += 1
     checkpoint = choose("checkpoint", list(reversed(checkpoints)))
+    if name:
+        # Adaptive departure on held-out maps is separate from fixed-rule comparisons.
+        for row in rows(folder/"validation.jsonl"):
+            try:
+                target = checkpoints[safe_name(row["checkpoint"])]
+                count, success, acks = row["count"], measured(row["success_rate"]), measured(row["acks"])
+                if type(count) is not int or count < 1 or not 0 <= success <= 1 or not 0 <= acks <= 3:
+                    raise ValueError("Invalid validation summary")
+                target["validation"] = dict(count=count, success_rate=success, acks=acks)
+            except (KeyError, ValueError, TypeError, OverflowError):
+                skipped += 1
     if checkpoint:
         for row in rows(folder/"evaluations.jsonl"):
             if row.get("checkpoint") != checkpoint:

@@ -1,5 +1,6 @@
 """Persistent local simulators, one MuJoCo model and graphics context per process."""
 import multiprocessing as mp
+from contextlib import ExitStack
 from multiprocessing.connection import wait
 import sys
 from traceback import format_exc
@@ -11,14 +12,20 @@ from .peer import ROLES
 
 def _worker(pipe, spec, mode):
     try:
-        with MultiAgentEnv(build(spec), mode) as env:
+        with ExitStack() as stack:
+            env = stack.enter_context(MultiAgentEnv(build(spec), mode))
             pipe.send((True, None))
             while True:
                 command, payload = pipe.recv()
                 if command == "close":
                     break
                 if command == "reset":
-                    result = env.reset(seed=payload)
+                    seed, replacement = payload
+                    if replacement is not None and replacement != spec:
+                        stack.close()
+                        spec = replacement
+                        env = stack.enter_context(MultiAgentEnv(build(spec), mode))
+                    result = env.reset(seed=seed)
                 elif command == "step":
                     result = env.step(payload)
                 else:
@@ -89,11 +96,14 @@ class ParallelEnv:
             self.close()
             raise
 
-    def reset(self, seeds=None):
-        """Map slot index to seed. Omit seeds to reset every slot to its map default."""
+    def reset(self, seeds=None, *, specs=None):
+        """Reset selected slots, optionally loading a new map in the existing worker."""
         if seeds is None:
             seeds = dict.fromkeys(range(len(self.workers)))
-        return self._batch("reset", seeds)
+        specs = {} if specs is None else specs
+        if not set(specs) <= set(seeds):
+            raise ValueError("Only reset slots can change maps")
+        return self._batch("reset", {i: (seed, specs.get(i)) for i, seed in seeds.items()})
 
     def step(self, actions):
         """Map slot to joint action. Validate the entire batch before moving any rover."""

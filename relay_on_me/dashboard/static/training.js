@@ -76,8 +76,10 @@ export function trainingMonitor({request,table,methods,viewBatch}){
       ['Mean reward',fmt(latest.reward)],['Training success',pct(latest.success_rate)]].map(([label,v])=>
         `<div><small>${label}</small><strong>${v}</strong></div>`).join('')
     curves(d.history)
-    $('checkpointTable').innerHTML=d.checkpoints.length?table(['File','Step','Training success','Local file',''],
+    $('checkpointTable').innerHTML=d.checkpoints.length?table(['File','Step','Training success','Validation success','Mean ACKs','Local file',''],
       d.checkpoints.map((c,i)=>`<tr><td>${c.name}</td><td>${c.step}</td><td>${pct(c.success_rate)}</td>
+        <td>${c.validation?pct(c.validation.success_rate)+' ('+c.validation.count+' runs)':'—'}</td>
+        <td>${fmt(c.validation?.acks,1)}</td>
         <td>${c.available?'Available':'Missing'}</td><td><button data-ckpt="${i}" ${c.name===d.checkpoint?'disabled':''}>
         ${c.name===d.checkpoint?'Selected':'Compare'}</button></td></tr>`)):
         '<p>Saved policies will appear here with their training step and success rate.</p>'

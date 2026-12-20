@@ -31,6 +31,12 @@ class ParallelTest(unittest.TestCase):
             pool.reset({1: 7})
             np.testing.assert_array_equal(old, pool.states[0])
             self.assertEqual(pool.step({1: move})[1][-1]["elapsed_s"], 1.)
+            other = generate("office", 8, version=2, shape="l")
+            pool.reset({1: 19}, specs={1: other.spec})
+            with MultiAgentEnv(other) as changed:
+                changed.reset(seed=19)
+                np.testing.assert_array_equal(changed.state(), pool.states[1])
+            np.testing.assert_array_equal(old, pool.states[0])
         self.assertFalse(pool.workers)
         with self.assertRaises(RuntimeError):
             pool.reset()
