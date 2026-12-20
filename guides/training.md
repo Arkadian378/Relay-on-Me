@@ -14,7 +14,7 @@ A receiver accepts increasing sequence numbers. Elapsed time since acceptance us
 
 ## MAPPO-State v1
 
-[Policy inputs](../relay_on_me/inspection02/policy.py) and [training rewards](../relay_on_me/inspection02/rewards.py) are standalone components for generated V2 maps. The five existing controllers still run the missions. Connecting the components to a multi-agent reset and step loop comes next. The planned networks use separate 256 × 256 Tanh MLPs and a centralized critic with a value per rover. No trained weights exist yet.
+[Policy inputs](../relay_on_me/inspection02/policy.py) and [training rewards](../relay_on_me/inspection02/rewards.py) run in the [multi-agent environment](#multi-agent-environment) for generated V2 maps. The dashboard still runs the five baseline controllers. The planned networks use separate 256 × 256 Tanh MLPs and a centralized critic with a value per rover. No trained weights exist yet.
 
 | Consumer | Float32 inputs | Outputs planned |
 |---|---:|---|
@@ -60,6 +60,36 @@ The known start pose initializes dead reckoning once per episode. At 10 Hz the s
 Action IDs, mask rules, numeric dimensions, rewards, deadline and termination match State. The planned actor joins a 128-feature CNN with a 128-feature numeric encoder, then applies the 256 × 256 MLP. The centralized critic can use simulator poses during training. This comparison changes both sensing and pose quality. To isolate the effect of RGB, also evaluate the same odometry with RGB disabled.
 
 Run `python -m unittest -v tests.test_vision tests.test_policy` to check the observation and reward interfaces.
+
+## Multi-agent environment
+
+[MultiAgentEnv](../relay_on_me/inspection02/multiagent.py) runs offline on the same local export used by the dashboard. Use the local dependencies and a V2 layout. Keep the environment and rendering on one thread. Use a new instance for a different geometry or sensing mode.
+
+This example runs a scripted inspection in State mode. Change the mode to `"vision"` for RGB observations. The Scout captures as soon as possible and otherwise advances or returns. The Relay moves to the first calibrated probe site. The example uses masks only and does not train a policy.
+
+```python
+from relay_on_me.inspection02.environments import generate
+from relay_on_me.inspection02.multiagent import MultiAgentEnv
+
+layout = generate("warehouse", 7, version=2, shape="u", radio={"wall_db": 38})
+with MultiAgentEnv(layout, mode="state") as env:
+    obs, info = env.reset(seed=7)
+    while True:
+        scout = next(i for i in (2, 1, 3, 0) if obs["Scout"].mask[i])
+        relay = 3 if obs["Relay"].mask[3] else 0
+        obs, rewards, terminated, truncated, info = env.step({"Scout": scout, "Relay": relay})
+        if terminated or truncated:
+            print(info, env.events)
+            break
+```
+
+- `reset(seed=...)` clears the physics state, goals, odometers, inboxes, in-flight packets, images, ACKs and reward history. The seed controls radio, transfers and odometry noise. Omitting it uses the map's radio seed. The map seed stays fixed.
+- Each observation dictionary holds a `Decision` per role. Give each actor only its own numeric `observation`, action `mask` and optional `rgb`. Keep `env.state()`, the joint rewards, event log and diagnostic `info` on the training side. The critic sees true poses and live link probabilities in both modes.
+- Both action indices are checked against the previous decision before anything moves. One step advances up to ten 100 ms control ticks. The [waypoint controller](../relay_on_me/inspection02/navigation.py) uses simulator poses in both modes. A goal change can retrace or finish the current leg. The Relay stops pursuing a peer whose message expires. Hold pauses travel without cancelling file transfers.
+- Capture is explicit. The environment verifies a 10 cm physical tolerance before it queues the Scout JPEG. A missed shot leaves the panel pending. The oldest pending file uses the two-hop path even during return. The base checks image integrity and the Scout waits for the final ACK before the file counts as confirmed.
+- `rewards` holds each rover's total for the step. The first terminal tick stops the step. Success, collision and the observed 180 s deadline set `terminated=True`. This interface imposes no external time limit, so `truncated` stays false. Reset before stepping again.
+
+Run `python -m unittest -v tests.test_multiagent` with the local scene export to exercise the loop.
 
 ## Training logs
 

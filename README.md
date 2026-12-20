@@ -29,6 +29,10 @@ After [setting up Python and the Cyberwave key](#set-up-the-experiment), downloa
 .\.venv\Scripts\python.exe -m unittest -v
 ```
 
+## Multi-agent simulation
+
+Run the [offline Scout and Relay example](guides/training.md#multi-agent-environment) with numeric observations or front-camera RGB and simulated odometry. Both modes support synchronous decisions, masked actions, two-hop photo transfers and individual rewards. The example uses scripted actions. Training and evaluation of learned policies remain future work.
+
 ## Local dashboard
 
 With the local dependencies and scene export above, run

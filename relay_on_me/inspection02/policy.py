@@ -23,7 +23,8 @@ class Decision:
     targets: tuple
 
     def decode(self, index):
-        if not isinstance(index, (int, np.integer)) or not 0 <= index < len(self.actions) or not self.mask[index]:
+        if (isinstance(index, bool) or not isinstance(index, (int, np.integer))
+                or not 0 <= index < len(self.actions) or not self.mask[index]):
             raise ValueError("Invalid or masked action")
         return self.actions[index], self.targets[index]
 

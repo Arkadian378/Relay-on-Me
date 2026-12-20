@@ -1,0 +1,228 @@
+"""Synchronous Scout and Relay environment on an offline MuJoCo V2 map."""
+import hashlib
+import math
+import random
+from dataclasses import replace
+
+import mujoco as mj
+
+from relay_on_me.local_motion import HZ, ROLES, capture, load_scene, pose, steer
+from relay_on_me.radio import Transfer
+from .camera import configure_camera
+from .mission import Radio, verify_scene
+from .navigation import Navigator
+from .peer import LocalState, PeerNetwork
+from .physics import configure_drive
+from .policy import PANELS, critic_state, relay_decision, scout_decision
+from .rewards import MissionRewards
+from .vision import VisionSensors
+
+
+class MultiAgentEnv:
+    """Fixed geometry per instance. Reset the radio, sensor and mission state per episode."""
+    def __init__(self, layout, mode="state"):
+        if layout.spec.get("version") != 2 or mode not in ("state", "vision"):
+            raise ValueError("Expected a V2 layout and state or vision mode")
+        self.layout, self.mode = layout, mode
+        self.model, self.prefixes = load_scene(layout.scene())
+        configure_drive(self.model)
+        configure_camera(self.model, self.prefixes)
+        self.data = mj.MjData(self.model)
+        self.floor = self.model.body("cyberwave_ground_plane").id
+        self.substeps = round(1 / (HZ * self.model.opt.timestep))
+        self.renderer = None
+        self.active = False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+    def close(self):
+        self.data.ctrl[:] = 0
+        self.active = False
+        if self.renderer is not None:
+            self.renderer.close()
+            self.renderer = None
+
+    def _camera(self):
+        if self.renderer is None:
+            self.renderer = mj.Renderer(self.model, height=480, width=640)
+        return self.renderer
+
+    @property
+    def time(self):
+        return self.tick / HZ
+
+    def reset(self, *, seed=None):
+        cfg = self.layout.spec["radio"]
+        seed = cfg["seed"] if seed is None else seed
+        if type(seed) is not int or not 0 <= seed <= 2147483647:
+            raise ValueError("Invalid episode seed")
+        self.active = False
+        self.seed = seed
+        mj.mj_resetData(self.model, self.data)
+        self.layout.place(self.data, self.prefixes)
+        mj.mj_step(self.model, self.data, nstep=self.substeps * HZ)
+        mj.mj_forward(self.model, self.data)
+        verify_scene(self.model, self.data, self.layout)
+        self.tick = 0
+        self.poses = {r: pose(self.data, self.prefixes[r]) for r in ROLES}
+        self.distance = dict.fromkeys(ROLES, 0.)
+        self.intent = dict.fromkeys(ROLES, "hold")
+        self.nav = {r: Navigator(self.layout, r) for r in ROLES}
+        self.sensors = {}
+        if self.mode == "vision":
+            self.sensors = {r: VisionSensors(self.layout, r, self.prefixes, self.poses[r], seed)
+                            for r in ROLES}
+        self.events, self.photos, self.transfers = {}, {}, {}
+        self.score = MissionRewards()
+        self.radio = Radio(self.layout.channel, seed, cfg["sigma"], cfg["loss"], self.layout.base)
+        self.beacons = random.Random(seed)
+        self.scout_beacons = random.Random(f"scout-base/{seed}")
+        self.peers = PeerNetwork(seed, HZ)
+        self._sample()
+        observations = self._observe()
+        self.active = True
+        return observations, self._info()
+
+    def _sample(self):
+        self.links = self.radio.sample(self.poses["Scout"][:2], self.poses["Relay"][:2])
+        self._deliver()
+        # Match the baseline's Scout and base beacon draws at the Relay.
+        self.beacons.random()
+        self.local = {}
+        for role, edge, rng in (("Scout", "sb", self.scout_beacons), ("Relay", "rb", self.beacons)):
+            link = self.links[edge]
+            fields = dict(base_dbm=link["dbm"] if rng.random() < link["p"] else None)
+            if role == "Scout":
+                panel = PANELS[min(len(self.photos), 2)]
+                fields.update(last_base_ack_seq=sum(tr.confirmed for tr in self.transfers.values()),
+                              mission_progress=f"{panel} · {len(self.photos)}/3 captured")
+            if self.sensors:
+                self.local[role] = self.sensors[role].local_state(self.intent[role], **fields)
+            else:
+                self.local[role] = LocalState(self.poses[role], self.intent[role], **fields)
+        self.inboxes = self.peers.advance(self.tick, self.links["sr"],
+                                          self.local["Scout"], self.local["Relay"])
+
+    def _observe(self):
+        progress = dict(captured=tuple(self.photos), confirmed=tuple(self.score.acks))
+        decisions = {}
+        for role in ROLES:
+            args = self.time, self.local[role], self.inboxes[role]
+            if self.sensors:
+                decisions[role] = self.sensors[role].decision(
+                    self._camera(), self.data, *args, **(progress if role == "Scout" else {}))
+            elif role == "Scout":
+                decisions[role] = scout_decision(self.layout, *args, **progress)
+            else:
+                decisions[role] = relay_decision(self.layout, *args)
+            decisions[role].mask.setflags(write=False)
+            decisions[role].observation.setflags(write=False)
+        self.decisions = decisions
+        return decisions.copy()
+
+    def state(self):
+        """Privileged 115-vector for centralized training, separate from observations."""
+        if not hasattr(self, "decisions"):
+            raise RuntimeError("Call reset before requesting state")
+        scout, relay = (self.decisions[r] for r in ROLES)
+        if self.sensors:
+            # Use simulator poses only here. Keep the actual masks used for sampling.
+            actual = {r: replace(self.local[r], pose_xy_yaw=self.poses[r]) for r in ROLES}
+            a = scout_decision(self.layout, self.time, actual["Scout"], self.inboxes["Scout"],
+                               self.photos, self.score.acks)
+            b = relay_decision(self.layout, self.time, actual["Relay"], self.inboxes["Relay"])
+            scout, relay = replace(a, mask=scout.mask), replace(b, mask=relay.mask)
+        return critic_state(scout, relay, self.links)
+
+    def _capture(self):
+        index = len(self.photos)
+        panel = PANELS[index]
+        if math.dist(self.poses["Scout"][:2], self.layout.panels[panel]) > .10:
+            # A noisy estimate alone cannot certify a valid inspection.
+            return
+        # The first render after switching from the Relay can differ by a few
+        # pixels. Settle the camera at this same physics tick before encoding.
+        renderer = self._camera()
+        renderer.update_scene(self.data, camera=self.prefixes["Scout"] + "front_camera")
+        renderer.render()
+        photo = capture(renderer, self.data, self.prefixes["Scout"])
+        if photo in self.photos.values():
+            raise RuntimeError("Repeated inspection image")
+        self.photos[panel] = photo
+        self.events[panel] = dict(capture=self.time, sha256=hashlib.sha256(photo).hexdigest())
+        self.transfers[panel] = Transfer(photo, via_relay=True, seed=self.seed + 1000 + index)
+
+    def _deliver(self):
+        for panel, transfer in self.transfers.items():
+            if transfer.confirmed:
+                continue
+            result = transfer.advance(self.links)
+            event = self.events[panel]
+            if result == "received":
+                if transfer.received != self.photos[panel]:
+                    raise RuntimeError("Corrupt image at base")
+                event["received"] = self.time
+            elif result == "confirmed":
+                onsite = math.dist(self.poses["Scout"][:2], self.layout.panels[panel]) <= .10
+                event.update(confirmed=self.time, latency_s=round(self.time - event["capture"], 1),
+                             ack_at_panel=onsite)
+            break
+
+    def _tick(self, commands):
+        for role, (action, goal) in commands.items():
+            if action == "peer" and not self.inboxes[role]["valid"]:
+                # Resume only after the next policy decision, even if a packet arrives.
+                commands[role] = ("hold", None)
+                goal = None
+            # Both modes share the simulator waypoint controller. Only the high-level
+            # Vision policy and its transmitted state use dead reckoning.
+            intent, speed, turn = self.nav[role].command(self.poses[role], goal)
+            if action == "return" and intent == "approach":
+                intent = "returning"
+            self.intent[role] = intent
+            steer(self.data, role, speed, turn)
+        mj.mj_step(self.model, self.data, nstep=self.substeps)
+        mj.mj_forward(self.model, self.data)
+        self.tick += 1
+        for role in ROLES:
+            current = pose(self.data, self.prefixes[role])
+            self.distance[role] += math.dist(self.poses[role][:2], current[:2])
+            self.poses[role] = current
+            if self.sensors:
+                self.sensors[role].odometry.update(current)
+        self._sample()
+        collision = any(self.floor not in self.model.geom_bodyid[c.geom] for c in self.data.contact)
+        return self.score.advance(self.time, self.events, self.distance, collision=collision)
+
+    def _info(self, team=0.):
+        return dict(elapsed_s=self.time, outcome=self.score.outcome, team_reward=team,
+                    seed=self.seed, confirmed=len(self.score.acks))
+
+    def step(self, actions):
+        """Advance up to one second. A terminal physics tick stops both drives immediately."""
+        if not self.active:
+            raise RuntimeError("Call reset before stepping")
+        if not isinstance(actions, dict) or set(actions) != set(ROLES):
+            raise ValueError("One action required per rover")
+        commands = {r: self.decisions[r].decode(actions[r]) for r in ROLES}
+        if commands["Scout"][0] == "capture":
+            self._capture()
+        rewards = dict.fromkeys(ROLES, 0.)
+        team = 0.
+        try:
+            for _ in range(HZ):
+                result = self._tick(commands)
+                team += result.team
+                rewards["Scout"] += result.scout
+                rewards["Relay"] += result.relay
+                if result.outcome:
+                    self.active = False
+                    break
+        finally:
+            self.data.ctrl[:] = 0
+        # The observed 180 s budget is intrinsic to the task. No external truncation.
+        return self._observe(), rewards, not self.active, False, self._info(team)
