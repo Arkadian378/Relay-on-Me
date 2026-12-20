@@ -3,6 +3,7 @@ import {$,icon,time,chart,edges} from './ui.js'
 import {feedback} from './feedback.js'
 import {initMaps,mapName,sameMap,defaultMap,floorPlan} from './maps.js'
 import {runArchive} from './archive.js'
+import {trainingMonitor} from './training.js'
 
 const methods={direct:'Direct',return:'Return to coverage',fixed:'Fixed relay',deploy:'Deploy relay',reactive:'Reactive relay'}
 const states={cruise:'Cruising',south:'Turning',east:'Turning',approach:'Approaching',reverse:'Reversing',hold:'Holding',parked:'Parked'}
@@ -24,6 +25,7 @@ const selectionKey='relay.environment.v1'
 let drive=null,pending=false,timer,brake=false
 
 all('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
+const training=trainingMonitor({request,table,methods,viewBatch:id=>navigate('runs',id)})
 const maps=initMaps({request,show,methods,table,notice,select:selectEnvironment,
   current:()=>selected.spec,geometry:()=>selected,go:()=>navigate('mission'),viewBatch:id=>navigate('runs',id),
   replay:async id=>{
@@ -176,13 +178,14 @@ function navigate(name,jobId){
     b.classList.toggle('selected',selected)
     b.setAttribute('aria-current',selected?'page':'false')
   }
-  $('title').textContent={mission:mapName(run?.environment?.spec),maps:'Environments',telemetry:'Telemetry',feedback:'Cloud diagnostics',runs:'Run archive'}[tab]
+  $('title').textContent={mission:mapName(run?.environment?.spec),maps:'Environments',telemetry:'Telemetry',feedback:'Cloud diagnostics',runs:'Run archive',training:'Training'}[tab]
   $('meta').hidden=tab!=='mission'
   $('changeMap').hidden=tab!=='mission'
   document.querySelector('.actions').hidden=tab!=='mission'
   maps.visible(tab==='maps')
   document.querySelector('.local').hidden=tab==='feedback'
   feedback(tab==='feedback',request)
+  training(tab==='training')
   if(tab==='runs'){archive(jobId);refreshArchive(jobId)}
   if(tab==='telemetry'&&rows.length)telemetry()
   if(tab==='mission'&&run){missionControls();paint()}
@@ -319,6 +322,12 @@ function paint(){
     shots(row)
   }
   render({rows,index,direct:isDirect(run),limit,acks,geometry:run.environment,planned:ready})
+  $('peerStrip').hidden=!row.peers
+  if(row.peers)$('peerStrip').innerHTML=roles.map((name,i)=>{
+    const p=row.peers[name]
+    return '<span>'+roles[1-i]+' → '+name+' <b class="'+(p.valid?'pass':'blocked')+'">'+
+      escapeHTML(p.status)+(p.age_s==null?'':' · '+number(p.age_s)+' s')+'</b></span>'
+  }).join('')
   $('readings').innerHTML=required().map(k=>`<span style="--color:${edges[k][1]}">${edges[k][0]}<b>${number(row.links[k].dbm)} dBm</b></span>`).join('')
   chart(rows,index,required(),limit,manual||ready||live)
 }
@@ -366,6 +375,23 @@ async function refreshArchive(jobId){
   }catch(err){notice(err.message)}
   finally{if(token===refreshVersion)$('refresh').disabled=false}
 }
+function messages(r){
+  if(!r.peers)return '<p>'+(isDirect(run)?'Direct mode · Peer messages disabled.':
+    ready?'Peer messages start with a relay mission or manual drive.':'This recording predates peer telemetry.')+'</p>'
+  return table(['Sender → receiver','State','Sequence','Age','Last pose · m','Intent','Task','Last ACK','RX signal'],roles.map((role,i)=>{
+    const p=r.peers[role],m=p.message
+    const pose=m?m.pose_xy_yaw.slice(0,2).map(v=>number(v,2)).join(' · '):'—'
+    return '<tr><td>'+roles[1-i]+' → '+role+'</td><td class="'+(p.valid?'pass':'blocked')+'">'+escapeHTML(p.status)+
+      '</td><td>'+(p.seq??'—')+'</td><td>'+(p.age_s==null?'—':number(p.age_s)+' s')+'</td><td>'+pose+'</td><td>'+
+      escapeHTML(m?.intent||'—')+'</td><td>'+escapeHTML(m?.mission_progress||'—')+'</td><td>'+(m?.last_base_ack_seq??'—')+
+      '</td><td>'+(p.valid?number(p.rx_dbm)+' dBm':'—')+'</td></tr>'
+  }))+'<p>Age starts on receipt. Missing, invalid and stale payloads are masked. The reactive controller still uses its original beacons.</p>'+
+  (run.peer_protocol?table(['Receiver · full mission','Sent to peer','Accepted','Dropped','Out of order','In flight','Fresh samples'],roles.map(role=>{
+    const stats=run.peer_protocol.receivers[role]
+    return '<tr><td>'+role+'</td>'+['sent','accepted','dropped','obsolete','pending'].map(k=>'<td>'+stats[k]+'</td>').join('')+
+      '<td>'+number(100*stats.fresh_fraction)+'%</td></tr>'
+  })):'')
+}
 function telemetry(){
   const r=rows[index]
   const source=ready?'Start positions':manual?'Manual drive':live?'Simulation running':'Recorded replay'
@@ -390,7 +416,10 @@ function telemetry(){
       return `<tr><td>${text}</td><td>${number(l.dbm)} dBm</td><td>${number(100*l.p)}%</td><td>${+l.walls}</td><td>${required().includes(k)?(manual?'Monitored':'Active'):'Reference'}</td></tr>`
     }))}
     <p>${+run.radio.midpoint_dbm} dBm threshold · ${+run.radio.sigma} dB shadowing · ${number(100*run.radio.loss)}% independent loss per hop</p>
-  </article>`
+  </article>
+  <article><div class="heading"><h2>${icon('branch')}Peer messages</h2><small>${r.peers?
+    (run.peer_protocol?.hz??2)+' Hz · Stale after '+(run.peer_protocol?.stale_s??1.5)+' s':''}</small></div>
+    ${messages(r)}</article>`
   if(!manual&&!ready&&!live)$('telemetry').innerHTML+=`<article><h2>${icon('camera')}Full mission · ${escapeHTML(run.outcome)} in ${number(run.elapsed_s)} s</h2>
     <p>${setup(run)} camera · ${run.depart_immediately?'Immediate departure':'Wait for ACK'} · ${number(run.coverage.below_threshold_s)} s below threshold · longest interruption ${number(run.coverage.longest_below_threshold_s)} s</p>
     ${table(['Panel','Captured (s)','Received (s)','ACK (s)','Latency (s)','Bytes','Fragments','Attempts','Drops','ACK on site'],panels.map(p=>{
@@ -398,8 +427,11 @@ function telemetry(){
       return '<tr><td>'+p+'</td>'+[e.capture,e.received,e.confirmed,e.latency_s,e.bytes,e.chunks,e.attempts,e.drops].map((n,i)=>'<td>'+number(n,i<4?1:0)+'</td>').join('')+'<td>'+(e.ack_at_panel==null?'—':e.ack_at_panel?'Yes':'No')+'</td></tr>'
     }))}</article>`
   $('export').onclick=()=>{
-    const csv=['time_s,scout_x,scout_y,scout_yaw_rad,relay_x,relay_y,relay_yaw_rad,sr_dbm,rb_dbm,sb_dbm,outage_s',
-      ...rows.map(v=>[v.t,...v.scout,...v.relay,v.links.sr.dbm,v.links.rb.dbm,v.links.sb.dbm,v.outage].map(Number).join(','))]
+    const peerFields=['seq','age_s','valid','rx_dbm']
+    const csv=[['time_s','scout_x','scout_y','scout_yaw_rad','relay_x','relay_y','relay_yaw_rad','sr_dbm','rb_dbm','sb_dbm','outage_s',
+      ...roles.flatMap(name=>peerFields.map(k=>name.toLowerCase()+'_inbox_'+k))].join(','),
+      ...rows.map(v=>[v.t,...v.scout,...v.relay,v.links.sr.dbm,v.links.rb.dbm,v.links.sb.dbm,v.outage,
+        ...roles.flatMap(name=>peerFields.map(k=>v.peers?.[name]?.[k]??''))].join(','))]
     const a=document.createElement('a')
     const s=run.environment?.spec
     a.download=(s?s.family+'-map-'+s.seed+'-'+s.split:'inspection02')+'-radio-'+run.seed+'-'+(run.id?batch(run)+'-':'')+run.method+'.csv'
@@ -518,7 +550,7 @@ async function init(){
   catalog=initial[0];remember(initial[1])
   render=world($('scene'),catalog)
   setupMission()
-  if(['maps','runs','telemetry','feedback'].includes(first))navigate(first)
+  if(['maps','runs','telemetry','feedback','training'].includes(first))navigate(first)
   if(warning||!catalog.control)notice(warning||'Local scene export required to drive or run a mission.')
 }
 init().catch(err=>notice(err.message))

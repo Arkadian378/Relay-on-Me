@@ -14,6 +14,7 @@ from relay_on_me.local_motion import HZ, capture, load_scene, pose, steer
 from relay_on_me.radio import Channel, Transfer
 from relay_on_me.inspection02.camera import LENS_M, NEAR_M, configure_camera
 from relay_on_me.inspection02.physics import WHEEL_TORQUE_NM, configure_drive
+from relay_on_me.inspection02.peer import LocalState, PeerNetwork
 from relay_on_me.inspection02.replay import build_replay
 from relay_on_me.inspection02.warehouse import ARCHIVE, BASE, PANELS, WALLS, boxes, offline_scene
 
@@ -178,6 +179,7 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
     targets = layout.panels if layout else PANELS
     follower = RouteFollower(layout.routes) if layout else None
     probe = Probe()
+    peers = PeerNetwork(args.seed, HZ) if method in VIA_RELAY else None
     folder.mkdir()
     panels = list(targets)
     state, index, wait = "cruise", 0, 0
@@ -247,6 +249,15 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
             row = dict(t=t, scout=scout, relay=relay, state=state, panel=name, links=links,
                        heard=heard, relay_v=relay_v, scout_v=speed, differential=differential,
                        progress=progress)
+            if peers:
+                # Preserve the beacon-only baseline. Coordination datagrams have
+                # their own random stream and never modify photo delivery.
+                confirmed = sum(tr.confirmed for tr in transfers.values())
+                row["peers"] = peers.advance(tick, links["sr"],
+                    LocalState(scout, state, last_base_ack_seq=confirmed or None,
+                               mission_progress=f"{panels[index]} · {len(transfers)}/3 captured"),
+                    LocalState(relay, "advance" if relay_v else "hold",
+                               base_dbm=links["rb"]["dbm"] if heard[1] else None))
             print(json.dumps(row, allow_nan=False), file=log)
             if observe:
                 observe(row, events)
@@ -273,6 +284,8 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
                    source="playground" if args.from_playground else "inspection02")
     if layout:
         summary.update(source="generated", environment=layout.geometry())
+    if peers:
+        summary["peer_protocol"] = peers.summary()
     (folder/"summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(method, outcome, t, {k: [e['capture'], e.get('confirmed')] for k,e in events.items()},
           "distance", distance, flush=True)

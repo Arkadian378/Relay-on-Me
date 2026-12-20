@@ -6,6 +6,7 @@ import mujoco as mj
 from relay_on_me import ROOT
 from relay_on_me.inspection02.camera import configure_camera
 from relay_on_me.inspection02.mission import Radio, verify_scene
+from relay_on_me.inspection02.peer import LocalState, PeerNetwork
 from relay_on_me.inspection02.physics import WHEEL_TORQUE_NM, configure_drive
 from relay_on_me.inspection02.warehouse import ARCHIVE, WALLS, offline_scene
 from relay_on_me.local_motion import HZ, ROLES, capture, load_scene, pose, steer
@@ -53,13 +54,14 @@ class LocalControl:
             self.radio = Radio(self.layout.channel, cfg["seed"], cfg["sigma"], cfg["loss"], self.layout.base)
         else:
             self.radio = Radio(Channel(tuple(WALLS.values())), seed=7, sigma=2, loss=.02)
+        self.network = PeerNetwork(cfg["seed"] if self.layout else 7, HZ)
         self.distance = dict.fromkeys(ROLES, 0.0)
         self.poses = {}
         self.action = "stop"
         self._observe()
         return self.state()
 
-    def _observe(self):
+    def _observe(self, active=None):
         current = {r: pose(self.data, self.prefixes[r]) for r in ROLES}
         for r, point in current.items():
             if not all(map(math.isfinite, point)):
@@ -69,6 +71,11 @@ class LocalControl:
         self.poses = current
         self.sample_time = self.data.time
         self.links = self.radio.sample(current["Scout"][:2], current["Relay"][:2])
+        def local(role):
+            return LocalState(current[role], self.action if role == active else "stop",
+                              pose_valid=self.action != "stale")
+        self.peers = self.network.advance(self.network.tick+1, self.links["sr"],
+                                          local("Scout"), local("Relay"))
 
     def _speed(self, role):
         vx, vy = self.data.joint(self.prefixes[role] + "spawn").qvel[:2]
@@ -80,7 +87,7 @@ class LocalControl:
                     wheel_torque_nm=WHEEL_TORQUE_NM,
                     scout=self.poses["Scout"], relay=self.poses["Relay"],
                     scout_v=self._speed("Scout"), relay_v=self._speed("Relay"),
-                    distance_m=self.distance.copy(), links=self.links,
+                    distance_m=self.distance.copy(), links=self.links, peers=self.peers,
                     state=self.action, collision=self.action == "collision")
 
     def step(self, role, action):
@@ -105,7 +112,7 @@ class LocalControl:
         self.action = action
         if any(self.floor not in self.model.geom_bodyid[c.geom] for c in self.data.contact):
             self.action = "collision"
-        self._observe()
+        self._observe(role)
         return self.state()
 
     def frame(self, role):

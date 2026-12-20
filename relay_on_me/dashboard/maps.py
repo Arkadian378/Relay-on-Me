@@ -52,8 +52,11 @@ def key(spec):
 
 def metrics(summary):
     events = list(summary["events"].values())
+    receivers = summary.get("peer_protocol", {}).get("receivers", {})
     latencies = [e["latency_s"] for e in events if "confirmed" in e]
     return dict(outcome=summary["outcome"], elapsed_s=summary["elapsed_s"],
+                scout_peer_fresh=receivers.get("Scout", {}).get("fresh_fraction"),
+                relay_peer_fresh=receivers.get("Relay", {}).get("fresh_fraction"),
                 acks=len(latencies), on_site=sum(bool(e.get("ack_at_panel")) for e in events),
                 latency_s=round(sum(latencies)/len(latencies),3) if latencies else None,
                 coverage=summary["coverage"]["above_threshold_fraction"],

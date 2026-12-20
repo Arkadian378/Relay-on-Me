@@ -1,0 +1,54 @@
+#training{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);padding-bottom:30px}
+#trainHeader{background:linear-gradient(112deg,#30131f,#17151b 48%,#151519);border-color:#542032}
+.trainHeading,#peerStrip,#peerStrip span,#trainCursor,.trainRate{display:flex;align-items:center;gap:12px}
+.trainHeading{min-width:0}
+.trainHeading small{font-weight:600;letter-spacing:1px;color:#ff7796;text-transform:uppercase;font-size:12px}
+.trainHeading h2{margin-top:5px;font-size:19px;overflow-wrap:anywhere}
+.trainGlyph{display:grid;place-items:center;width:49px;height:49px;border:1px solid #e12e5959;background:#de143c1a;border-radius:12px;color:#ff5376;flex:none}
+.trainGlyph svg{height:25px;width:25px}
+#training select{appearance:auto;padding:0 10px;height:36px;border-radius:8px;background:#0e0f13;border:1px solid #35363e;max-width:min(76vw,310px);font:13px var(--mono)}
+#training button{height:36px;font-size:13px}
+#training p{color:#abaeba;line-height:1.55;margin-top:12px;font-size:13px}
+#trainStats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #ffffff14;margin-top:17px;padding-top:16px;gap:14px}
+#trainStats strong{display:block;font-weight:600;font-size:25px;margin-top:5px}
+#trainPlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.trainChart .heading b{font:14px var(--mono);margin-left:10px}
+.trainChart>svg{width:100%;height:auto;margin-top:12px;max-height:240px}
+.trainChart text{font:11px var(--mono);fill:#acacb9}
+#trainCursor{padding:14px 15px 0}
+#trainCursor span{white-space:nowrap;font:13px var(--mono)}
+#trainBaselines{margin-top:18px}
+.benchLine{display:grid;grid-template-columns:1.15fr 2.45fr 1fr 1fr .85fr;align-items:center;gap:20px;padding:15px 10px;border-top:1px solid var(--line);font-size:14px}
+.benchLine b,.trainRate strong{font-weight:550}
+.benchLabels{border:0;font-size:12px;padding-block:9px;color:var(--muted)}
+.trainRate>span{display:block;flex:1;background:#2c2d35;border-radius:99px;height:9px;overflow:hidden}
+.trainRate i{display:block;height:100%;background:linear-gradient(90deg,#9a0c35,#ff335f);border-radius:inherit}
+.trainRate strong{width:54px;text-align:right}
+.trainRate small{font-family:var(--mono);min-width:40px}
+#trainPairs{border-top:1px solid var(--line);padding-top:6px;margin-top:5px}
+#trainPairs h2{margin-top:14px}
+#trainDetails{border-radius:12px;border:1px solid var(--line);padding:16px 21px;background:#121317}
+#trainDetails summary{color:#dddde4;cursor:pointer;font-weight:550}
+#peerStrip{border-top:1px solid var(--line);margin-top:8px;padding-top:10px;justify-content:space-between;flex-wrap:wrap;font-size:12px;color:#bebfca}
+#peerStrip span{gap:6px}
+#peerStrip b{border-radius:5px;padding:3px 7px;font:12px var(--mono)}
+@media(max-width:1360px){nav{gap:9px;margin-left:12px}nav button{padding-inline:5px;gap:5px}}
+@media(max-width:1170px){nav button svg{display:none}.local{font-size:0;padding:0;border:none}}
+@media(max-width:970px){
+  .bar{flex-wrap:wrap;height:auto;padding-top:12px}
+  nav{order:4;justify-content:space-between;width:100%;margin:0;height:42px;overflow-x:auto}
+  nav button{white-space:nowrap;flex:none}
+  .local{font-size:12px}
+  .benchLine{gap:12px;grid-template-columns:1.2fr 2fr .8fr .8fr .8fr;padding-inline:0}
+}
+@media(max-width:770px){
+  #trainPlots{grid-template-columns:minmax(0,1fr)}
+  #trainStats{grid-template-columns:1fr 1fr}
+  .benchLine{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .benchLine>b,.trainRate{grid-column:1/-1}
+  .benchLabels{display:none}
+  .benchLine>span:before{display:block;content:attr(data-name);font-size:12px;color:var(--muted);margin-bottom:5px}
+  #trainHeader .toolsRow{width:100%}
+  #trainHeader .toolsRow select{width:100%;max-width:100%}
+  .trainGlyph{display:none}
+}

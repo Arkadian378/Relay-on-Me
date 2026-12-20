@@ -17,6 +17,14 @@ class LocalControlTest(unittest.TestCase):
     def setUp(self):
         self.initial = self.control.reset()
 
+    def test_peer_clock_pauses_and_reset_clears_queue(self):
+        self.assertEqual(self.initial["peers"]["Relay"]["status"], "missing")
+        for _ in range(20):
+            sample = self.control.step("Scout", "stop")
+        self.assertTrue(sample["peers"]["Relay"]["valid"])
+        self.assertEqual(sample["peers"], self.control.state()["peers"])
+        self.assertEqual(self.control.reset()["peers"], self.initial["peers"])
+
     def test_selective_motion_brake_and_reset(self):
         for role, parked in (ROLES, ROLES[::-1]):
             with self.subTest(role=role):

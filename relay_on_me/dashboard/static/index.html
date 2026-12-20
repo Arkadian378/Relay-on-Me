@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="maps.css">
   <link rel="stylesheet" href="records.css">
+  <link rel="stylesheet" href="training.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -19,6 +20,7 @@
     <button data-tab="maps"><i data-icon="layers"></i>Environments</button>
     <button data-tab="runs"><i data-icon="archive"></i>Runs</button>
     <button data-tab="telemetry"><i data-icon="wave"></i>Telemetry</button>
+    <button data-tab="training"><i data-icon="branch"></i>Training</button>
     <button data-tab="feedback"><i data-icon="radio"></i>Cloud · SDK v0</button>
   </nav>
   <div class="local"><b class="light"></b>MuJoCo local</div>
@@ -94,6 +96,7 @@
       <article id="signal">
         <div class="heading"><h2><i data-icon="radio"></i>Radio signal</h2><div id="readings"></div></div>
         <canvas id="chart" aria-label="Signal strength in dBm over time. Click to seek."></canvas>
+        <div id="peerStrip" hidden></div>
       </article>
     </div>
     <aside class="column">
@@ -225,6 +228,42 @@
     </section>
   </section>
   <section id="telemetry" hidden></section>
+  <section id="training" hidden>
+    <article id="trainHeader">
+      <div class="heading">
+        <div class="trainHeading"><span class="trainGlyph"><i data-icon="branch"></i></span>
+          <div><small>Multi-agent PPO</small><h2 id="trainStatus">Reading local logs…</h2></div>
+        </div>
+        <div class="toolsRow">
+          <select id="trainRun" aria-label="Training experiment"></select>
+          <button id="trainRefresh"><i data-icon="reset"></i>Refresh</button>
+          <button id="trainExport" disabled><i data-icon="download"></i>Metrics CSV</button>
+        </div>
+      </div>
+      <p id="trainNote" role="status"></p>
+      <div id="trainStats" hidden></div>
+    </article>
+    <div id="trainCharts" hidden></div>
+    <article id="trainCompare">
+      <div class="heading"><h2><i data-icon="target"></i>Policy comparison</h2>
+        <div class="toolsRow"><select id="trainBatch" aria-label="Baseline benchmark"></select>
+          <button id="trainArchive"><i data-icon="archive"></i>View in Runs</button></div>
+      </div>
+      <p id="comparisonNote"></p>
+      <div id="trainBaselines"></div>
+      <div id="trainPairs"></div>
+    </article>
+    <article>
+      <div class="heading"><h2><i data-icon="layers"></i>Checkpoints</h2>
+        <select id="trainCheckpoint" aria-label="Compare checkpoint"></select></div>
+      <div id="checkpointTable"></div>
+    </article>
+    <details id="trainDetails"><summary>About these metrics</summary>
+      <p>Reward and success rate refer to the training window logged by the trainer. The two actor losses and the central critic loss track optimization. Use separate evaluation missions to assess a saved policy.</p>
+      <p>Comparison pairs use the same map, radio profile, radio seed and departure rule. Time is averaged over successful missions. Failures count toward success rate. Direct and Return differ in departure timing.</p>
+      <p>Read-only monitor · .dist/training/&lt;experiment&gt;/metrics.jsonl · Latest 2,000 updates · Refreshes every 5 seconds.</p>
+    </details>
+  </section>
   <section id="feedback" hidden>
     <article class="dataSource remote">
       <div class="sourceIcon"><i data-icon="radio"></i></div>

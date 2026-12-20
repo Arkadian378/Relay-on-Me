@@ -78,6 +78,14 @@ class DashboardTest(unittest.TestCase):
             record = next(r for r in catalog["runs"] if r["id"] == run["replay"])
             self.assertEqual(record["outcome"], run["outcome"])
             self.assertEqual(record["events"], result["events"])
+            protocol = record["peer_protocol"]
+            self.assertEqual(protocol["hz"], 2)
+            for role, counts in protocol["receivers"].items():
+                views = [s["peers"][role] for s in result["samples"]]
+                self.assertEqual(views[0]["status"], "missing")
+                self.assertTrue(any(v["valid"] for v in views))
+                self.assertEqual(counts["fresh_fraction"], sum(v["valid"] for v in views)/len(views))
+                self.assertTrue(all(v["valid"] == (v["message"] is not None) for v in views))
             self.assertEqual(record["seed"], 11 if spec else 7)
             self.assertEqual(record.get("environment", {}).get("spec", {}).get("family"), spec.get("family"))
             self.assertEqual(self.request("/api/trace?id="+run["replay"]), result["samples"])
@@ -140,6 +148,8 @@ class DashboardTest(unittest.TestCase):
         self.control.frame.assert_called_once_with("Relay")
 
     def test_passive_monitor_is_opt_in(self):
+        self.assertEqual(self.request("/api/training")["runs"], [])
+        self.request("/api/training?batch=../x",400)
         self.assertFalse(self.request("/api/v0")["live"])
         self.request("/api/v0/live", 404)
         self.server.monitor = Mock()

@@ -10,6 +10,7 @@ from zipfile import BadZipFile
 from relay_on_me import ROOT
 from relay_on_me.dashboard.feedback import LiveMonitor, latest_recording
 from relay_on_me.dashboard.maps import MapLibrary, initial
+from relay_on_me.dashboard.training import monitor
 from relay_on_me.inspection02.environments import Layout, build
 from relay_on_me.inspection02.warehouse import ARCHIVE, BASE, PANELS, boxes
 
@@ -163,6 +164,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def api(self, path, params):
         server = self.server
+        if path == "/api/training":
+            return self.json(monitor(server.root.parent, params))
         if path == "/api/maps":
             return self.json(server.maps.catalog())
         if path == "/api/maps/batch":
