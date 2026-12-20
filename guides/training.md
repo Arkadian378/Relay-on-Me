@@ -14,15 +14,15 @@ A receiver accepts increasing sequence numbers. Elapsed time since acceptance us
 
 ## MAPPO-State v1
 
-[Policy inputs](../relay_on_me/inspection02/policy.py) and [training rewards](../relay_on_me/inspection02/rewards.py) run in the [multi-agent environment](#multi-agent-environment) for generated V2 maps. The dashboard still runs the five baseline controllers. The planned networks use separate 256 × 256 Tanh MLPs and a centralized critic with a value per rover. No trained weights exist yet.
+[Policy inputs](../relay_on_me/inspection02/policy.py) and [training rewards](../relay_on_me/inspection02/rewards.py) run in the [multi-agent environment](#multi-agent-environment) for generated V2 maps. The dashboard still runs the five baseline controllers. The networks use separate 256 × 256 Tanh MLPs and a centralized critic with a value per rover. No trained weights exist yet.
 
-| Consumer | Float32 inputs | Outputs planned |
+| Consumer | Float32 inputs | Outputs |
 |---|---:|---|
 | Scout | 43 | 4 action logits |
 | Relay | 58 | 7 action logits |
 | Central critic | 115 | 2 values |
 
-Each actor takes its own simulated XY and yaw, local receiver data and known landmarks. Coordinates are normalized by the maximum map side of 16 m. Yaw uses sine and cosine. Received power uses a presence bit and a clipped value centered at −72 dBm with scale 60 dB. The simulator supplies pose directly. RGB remains the inspection payload. Vision-based localization and a vision policy are separate future experiments.
+Each actor takes its own simulated XY and yaw, local receiver data and known landmarks. Coordinates are normalized by the maximum map side of 16 m. Yaw uses sine and cosine. Received power uses a presence bit and a clipped value centered at −72 dBm with scale 60 dB. The simulator supplies pose directly. RGB remains the inspection payload in State mode.
 
 The first 34 values encode time remaining, pose validity, XY from the map's lower left corner, heading, base offset, received base beacon, peer validity, age availability and normalized age, peer RSSI, relative peer pose, reported base beacon, seven intent flags and three panel offsets. Pass a decoded `Inbox.read()` for the receiving rover. Missing, invalid and stale payloads lose all peer features except age metadata. Only supply base RSSI for a beacon the receiver actually heard.
 
@@ -57,7 +57,7 @@ Run `python -m unittest -v tests.test_policy` to check the contract offline.
 
 The known start pose initializes dead reckoning once per episode. At 10 Hz the simulator converts consecutive poses into relative body-frame odometry and yaw increments. Each translation axis receives independent Gaussian noise with standard deviation 1% of the distance travelled. Heading noise has standard deviation 0.2% of the turn angle. These are synthetic assumptions. Both the numeric actor inputs and outgoing peer messages use the integrated estimates. Camera-based localization, real IMU measurements and visual SLAM remain future work.
 
-Action IDs, mask rules, numeric dimensions, rewards, deadline and termination match State. The planned actor joins a 128-feature CNN with a 128-feature numeric encoder, then applies the 256 × 256 MLP. The centralized critic can use simulator poses during training. This comparison changes both sensing and pose quality. To isolate the effect of RGB, also evaluate the same odometry with RGB disabled.
+Action IDs, mask rules, numeric dimensions, rewards, deadline and termination match State. The actor joins a 128-feature CNN with a 128-feature numeric encoder, then applies the 256 × 256 MLP. The centralized critic can use simulator poses during training. This comparison changes both sensing and pose quality. To isolate the effect of RGB, also evaluate the same odometry with RGB disabled.
 
 Run `python -m unittest -v tests.test_vision tests.test_policy` to check the observation and reward interfaces.
 
@@ -159,6 +159,42 @@ On the development PC, Warehouse U seed 7 at 38 dB took 158 joint decisions per 
 | 6 | 177.9 | 90.2 |
 
 The six-worker Vision run overlapped other local work. Repeating it separately yielded 140.3 steps/s. Six workers are a starting point for this PC. Measure again with the actual networks and map mix. Simulated time, rewards, distances, ACKs and inspection JPEG hashes were identical for matching seeds across worker counts. Physics integration remains at 2 ms and the controller still runs at 10 Hz.
+
+## Neural networks
+
+The [PyTorch module](../relay_on_me/learning/networks.py) provides two independent masked categorical actors and a two-output critic. PyTorch is optional for dashboard and simulation use. Install the training dependencies in the project virtual environment. For a CPU-only installation, install the CPU wheel first.
+
+```powershell
+python -m pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements-training.txt
+python -m unittest -v tests.test_networks
+python -m relay_on_me.diagnostics.check_networks --device cpu --steps 64
+python -m relay_on_me.diagnostics.benchmark_networks --device cpu --workers 6 --steps 64
+```
+
+The project also supports `uv pip install` in place of `python -m pip install`. For GPU execution use a matching CUDA build of PyTorch and pass `--device cuda`. Run the multiprocessing benchmark as a module or from a saved script with a main guard. Workers require a Python entry point that can be imported.
+
+| Parameters | Scout | Relay | Critic |
+|---|---:|---:|---:|
+| State | 78,084 | 82,695 | 96,002 |
+| Vision | 615,716 | 618,407 | 96,002 |
+
+Use the following after a single environment reset. The batch keys can also be the integer slots returned by `ParallelEnv`. Log probabilities and values follow batch insertion order, with Scout first and Relay second. Each actor uses its own observation and mask. Calling `act` never requests centralized information.
+
+```python
+import torch
+from relay_on_me.learning.networks import MAPPO
+
+model = MAPPO(env.mode)
+obs, info = env.reset(seed=7)
+actions, log_probs = model.act({0: obs})
+values = model(torch.from_numpy(env.state()).unsqueeze(0))
+obs, rewards, terminated, truncated, info = env.step(actions[0])
+```
+
+The [optimizer check](../relay_on_me/diagnostics/check_networks.py) collects a short rollout with random initial weights. It checks sampled log probabilities against batched evaluation, bootstraps incomplete returns and takes two clipped policy and value updates. It verifies finite gradients and parameter changes in all three modules. The check discards its weights. The [inference benchmark](../relay_on_me/diagnostics/benchmark_networks.py) separately times synchronized MuJoCo steps, sampled actor decisions and critic evaluations after two warmup decisions. Both checks use custom development layouts. They do not measure learned mission success.
+
+On 20 December 2026 both CPU networks passed the optimizer check on 64 transitions each. With six workers on custom Warehouse U seeds 7–12 and 160 measured steps per worker, the inference benchmark recorded 117.5 joint steps/s for State and 127.9 for Vision. A shorter 64-step run measured 88.2 and 118.0 respectively. The randomly initialized models choose different actions and the workload varies. Treat these numbers as local throughput estimates. The scripted benchmark above uses the same actions for a controlled comparison.
 
 ## Training logs
 

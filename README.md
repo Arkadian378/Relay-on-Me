@@ -1,6 +1,6 @@
 # Relay on Me
 
-Two UGV Beast twins inspect a warehouse in a Cyberwave environment. Local MuJoCo runs use RGB frames from the Scout's simulated camera and a synthetic radio model. Learning policies and real Wi-Fi measurements are future work.
+Two UGV Beast twins inspect a warehouse in a Cyberwave environment. Local MuJoCo runs use simulated cameras and a synthetic radio model. State and Vision networks support inference and short optimizer checks. Full policy training and real Wi-Fi measurements are future work.
 
 ## Repository layout
 
@@ -10,6 +10,7 @@ Two UGV Beast twins inspect a warehouse in a Cyberwave environment. Local MuJoCo
 | [inspection01/](relay_on_me/inspection01/) | [Single-panel experiment](guides/inspection01.md), warehouse and replay |
 | [inspection02/](relay_on_me/inspection02/) | [Three-panel experiment](guides/inspection02.md), warehouse, Cyberwave sync and replay |
 | [dashboard/](relay_on_me/dashboard/) | Local mission viewer, manual driving, camera and telemetry |
+| [learning/](relay_on_me/learning/) | Optional PyTorch actors and centralized critic |
 | [diagnostics/](relay_on_me/diagnostics/) | Playground controls, passive pose monitor and optional cloud probe |
 | [tests/](tests/) | Offline tests |
 | `.dist/` | Local exports, logs, images and generated replays, excluded from Git |
@@ -32,6 +33,8 @@ After [setting up Python and the Cyberwave key](#set-up-the-experiment), downloa
 ## Multi-agent simulation
 
 Run the [offline Scout and Relay example](guides/training.md#multi-agent-environment) with numeric observations or front-camera RGB and simulated odometry. Both modes support synchronous decisions, masked actions, two-hop photo transfers and individual rewards. The example uses scripted actions. Training and evaluation of learned policies remain future work.
+
+See the [network checks](guides/training.md#neural-networks) for optional training dependencies, verification on real simulation transitions and parallel inference benchmarks.
 
 ## Local dashboard
 

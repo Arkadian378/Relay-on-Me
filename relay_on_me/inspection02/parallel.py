@@ -1,5 +1,7 @@
 """Persistent local simulators, one MuJoCo model and graphics context per process."""
 import multiprocessing as mp
+from multiprocessing.connection import wait
+import sys
 from traceback import format_exc
 
 from .environments import build
@@ -37,6 +39,8 @@ class ParallelEnv:
     def __init__(self, specs, mode="state"):
         if not specs or mode not in ("state", "vision"):
             raise ValueError("Expected at least one map and state or vision mode")
+        if getattr(sys.modules["__main__"], "__file__", None) == "<stdin>":
+            raise RuntimeError("Run multiprocessing from a saved script or python -m")
         ctx = mp.get_context("spawn")
         self.workers = []
         self.current = {}
@@ -48,14 +52,17 @@ class ParallelEnv:
                 process.start()
                 child.close()
                 self.workers.append((parent, process))
-            for pipe, _ in self.workers:
-                self._receive(pipe)
+            for worker in self.workers:
+                self._receive(worker)
         except BaseException:
             self.close()
             raise
 
     @staticmethod
-    def _receive(pipe):
+    def _receive(worker):
+        pipe, process = worker
+        if pipe not in wait([pipe, process.sentinel], timeout=120):
+            raise RuntimeError(f"Worker {process.pid} exited or timed out")
         ok, value = pipe.recv()
         if not ok:
             raise RuntimeError(value)
@@ -71,7 +78,7 @@ class ParallelEnv:
             for i, payload in payloads.items():
                 self.workers[i][0].send((command, payload))
             for i in payloads:
-                result, self.states[i] = self._receive(self.workers[i][0])
+                result, self.states[i] = self._receive(self.workers[i])
                 if command == "step" and (result[2] or result[3]):
                     self.current.pop(i)
                 else:
