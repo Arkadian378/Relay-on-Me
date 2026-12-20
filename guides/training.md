@@ -130,6 +130,36 @@ Across 36,500 replay samples the physical and transfer checks passed. Of 72 hist
 
 After aligning V2 capture, nine new Warehouse U 38 dB checks covered all five methods in Vision with the standard departure rules and four in State with immediate departure. All 27 replayed JPEG hashes matched across 14,490 samples. The discrete runs again matched the reference outcomes, with five successes and four timeouts. Neither check uses trained policies.
 
+## Parallel episode collection
+
+[ParallelEnv](../relay_on_me/inspection02/parallel.py) keeps a separate MuJoCo simulator, random streams and graphics context in each worker process. Start it inside a Python main guard on Windows. The parent owns any neural networks. Workers only run simulations. Each slot can have its own layout and seed.
+
+```python
+from relay_on_me.inspection02.environments import generate
+from relay_on_me.inspection02.parallel import ParallelEnv
+
+if __name__ == "__main__":
+    specs = [generate("warehouse", i, version=2, shape="u").spec for i in (7, 8)]
+    with ParallelEnv(specs, mode="state") as pool:
+        initial = pool.reset({0: 7, 1: 19})
+        results = pool.step({i: {"Scout": 1, "Relay": 0} for i in initial})
+        critic_inputs = pool.states
+```
+
+Both calls return a dictionary indexed by slot. Each value has the same structure as the corresponding single-environment return. The terminal info also includes the events and distances. Collect terminal observations before resetting individual slots with `pool.reset({slot: next_seed})`. A partial step leaves other slots paused. Keep the pool open over multiple episodes to amortize process startup.
+
+Run `python -m relay_on_me.diagnostics.benchmark_env --workers 1 4 6 --repeats 2` to reproduce the throughput check. Reports under `.dist/runs/speed-*` include setup, cold episode, reset and warm episode timings. Each joint step includes both rover actions, observations and critic input. The scripted controller excludes neural inference and optimizer time.
+
+On the development PC, Warehouse U seed 7 at 38 dB took 158 joint decisions per episode. The first run measured the following aggregate warm throughput across two rounds after warmup.
+
+| Concurrent episodes | State steps/s | Vision steps/s |
+|---:|---:|---:|
+| 1 | 42.8 | 35.5 |
+| 4 | 132.3 | 107.6 |
+| 6 | 177.9 | 90.2 |
+
+The six-worker Vision run overlapped other local work. Repeating it separately yielded 140.3 steps/s. Six workers are a starting point for this PC. Measure again with the actual networks and map mix. Simulated time, rewards, distances, ACKs and inspection JPEG hashes were identical for matching seeds across worker counts. Physics integration remains at 2 ms and the controller still runs at 10 Hz.
+
 ## Training logs
 
 [Training](http://127.0.0.1:8765/#training) is a read-only local monitor. It shows the latest benchmark before a policy exists. Training and evaluation are separate processes. The monitor polls every five seconds while visible. Curves and the metrics CSV cover the most recent 2,000 logged updates. Checkpoints remain listed across the full log.

@@ -6,6 +6,7 @@ from collections import deque
 from dataclasses import replace
 
 import mujoco as mj
+import numpy as np
 
 from relay_on_me.local_motion import HZ, ROLES, load_scene, pose, steer
 from relay_on_me.radio import Transfer
@@ -210,7 +211,9 @@ class MultiAgentEnv:
             if self.sensors:
                 self.sensors[role].odometry.update(current)
         self._sample()
-        collision = any(self.floor not in self.model.geom_bodyid[c.geom] for c in self.data.contact)
+        # Inspect the contact array at once instead of creating a Python wrapper per contact.
+        bodies = self.model.geom_bodyid[self.data.contact.geom]
+        collision = bool(np.any((bodies[:, 0] != self.floor) & (bodies[:, 1] != self.floor)))
         return self.score.advance(self.time, self.events, self.distance, collision=collision)
 
     def _info(self, team=0.):
