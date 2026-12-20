@@ -95,3 +95,11 @@ class DashboardTest(unittest.TestCase):
         self.control.step.assert_called_once_with("Relay", "right")
         self.assertEqual(self.request("/api/frame?role=Relay"), b"jpeg")
         self.control.frame.assert_called_once_with("Relay")
+
+    def test_passive_monitor_is_opt_in(self):
+        self.assertFalse(self.request("/api/v0")["live"])
+        self.request("/api/v0/live", 404)
+        self.server.monitor = Mock()
+        self.server.monitor.sample.return_value = {"stop": True}
+        self.assertTrue(self.request("/api/v0/live")["stop"])
+        self.assertEqual(self.control.mock_calls, [])

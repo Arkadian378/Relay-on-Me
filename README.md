@@ -42,6 +42,7 @@ Open [Mission control](http://127.0.0.1:8765/). The server binds to loopback onl
 - **Mission control** opens a paused replay when available. Drag to orbit, Shift-drag to pan and scroll to zoom. Use the layers button for full wall heights. Click the radio chart or scrub the timeline to inspect a sample. The base shows only photos received by that time.
 - **Drive rovers** uses a separate MuJoCo simulation. Choose Scout or Relay, then hold the on-screen arrows, arrow keys or WASD. Release to brake or use Space to stop. Reset both rovers after a collision. Click the camera to enlarge the latest frame.
 - **Telemetry** shows poses, radio links, transfer statistics and a CSV export. **Runs** lists compatible recordings, including failures. Filter with terms such as `adjusted 7 38 wait` and refresh after running new missions.
+- **SDK v0** replays the latest compatible local cloud probe. It shows the two position streams, their arrival ages, the stop decision and the separate SDK snapshots. See [position feedback](guides/inspection02.md#sdk-v0-position-feedback) for the optional read-only live monitor.
 
 See the [camera checks and controls](guides/inspection02.md#front-camera-and-manual-control) for limitations and the diagnostic command.
 

@@ -207,3 +207,32 @@ body:has(.enlarged){overflow:hidden}
 .filters input{font:inherit;background:#0d0e12;color:white;padding:9px 14px;border:1px solid #3a3b43;border-radius:8px;width:min(290px,75vw);cursor:text}
 .filters small{font-family:var(--mono)}
 #runs tr:hover{background:#ffffff05}
+#feedback{display:grid;gap:16px;padding-bottom:24px}
+#feedback p{font-size:14px;color:#b1b2bd;line-height:1.55;margin:12px 0}
+#feedback .switch button{height:30px}
+#poseCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:17px 0 24px}
+.pose{border:1px solid #34353d;border-radius:10px;background:#0f1014;padding:17px 20px}
+.pose h2,.pose h2 svg{color:var(--role)}
+.pose .heading{margin-bottom:10px}
+.pose .row{font-size:14px;line-height:1.9;flex-wrap:wrap}
+.pose .row span{white-space:pre;font-size:14px}
+#feedback strong{font-size:12px;text-transform:uppercase;letter-spacing:.5px;padding:5px 9px;border-radius:6px}
+.blocked{background:#eb20491b;color:#ff6083}
+.pass{background:#57dab115;color:var(--green)}
+#ages{height:clamp(170px,23vh,320px);margin:10px 0;cursor:crosshair}
+#v0Time{white-space:nowrap;font:14px var(--mono)}
+#v0Player{border:0;padding:8px 0;background:none}
+#v0Play{min-width:80px}
+.vehicle .row{line-height:1.5}
+@media(max-width:820px){
+ nav button{gap:4px;padding:0 4px;font-size:13px}
+ #poseCards{grid-template-columns:1fr}
+ .pose{padding:12px}
+}
+@media(max-width:730px){
+ nav svg{display:none}
+ .bar{flex-wrap:wrap;height:auto;padding-top:12px}
+ nav{order:4;justify-content:space-between;width:100%;margin:0;height:42px}
+ #v0Player{gap:7px}
+ #v0Time{font-size:12px}
+}

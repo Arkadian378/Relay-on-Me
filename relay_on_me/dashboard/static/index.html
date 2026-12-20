@@ -15,6 +15,7 @@
   <nav>
     <button data-tab="mission" class="selected"><i data-icon="grid"></i>Mission control</button>
     <button data-tab="telemetry"><i data-icon="wave"></i>Telemetry</button>
+    <button data-tab="feedback"><i data-icon="radio"></i>SDK v0</button>
     <button data-tab="runs"><i data-icon="archive"></i>Runs</button>
   </nav>
   <div class="local"><b class="light"></b>MuJoCo local</div>
@@ -93,6 +94,30 @@
     </aside>
   </section>
   <section id="telemetry" hidden></section>
+  <section id="feedback" hidden>
+    <article>
+      <div class="heading"><h2><i data-icon="radio"></i>Position feedback</h2>
+        <div class="switch"><button id="recordedV0">Recording</button><button id="liveV0">Live · read only</button></div>
+      </div>
+      <p id="v0Source"></p>
+      <div id="v0Content" hidden>
+        <div id="poseCards"></div>
+        <div class="heading"><h2><i data-icon="clock"></i>Time since last position</h2><strong id="guard"></strong></div>
+        <canvas id="ages" aria-label="Age of the last received position in milliseconds"></canvas>
+        <div class="player" id="v0Player">
+          <button class="primary" id="v0Play">Play</button>
+          <input type="range" min="0" value="0" id="v0Seek" aria-label="Position replay time">
+          <time id="v0Time"></time>
+        </div>
+        <p id="guardNote"></p>
+      </div>
+    </article>
+    <article id="snapshots" hidden>
+      <div class="heading"><h2><i data-icon="target"></i>SDK v0 snapshots</h2><small>motion.jsonl</small></div>
+      <p>XY displacement from baseline. These SDK readings use a separate clock. Rotation updates can also increment their counters.</p>
+      <div class="table"><table><thead><tr><th>Phase</th><th>Time</th><th>Scout</th><th>Updates</th><th>Relay</th><th>Updates</th></tr></thead><tbody id="snapshotRows"></tbody></table></div>
+    </article>
+  </section>
   <section id="runs" hidden></section>
 </main>
 <dialog><div class="heading"><h2 id="modalTitle"></h2><button class="plain" id="close" aria-label="Close"><i data-icon="close"></i></button></div><div id="modalBody"></div></dialog>

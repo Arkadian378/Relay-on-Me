@@ -28,6 +28,16 @@ The [dashboard](../README.md#local-dashboard) projects the shared box geometry a
 
 Manual driving shares one simulation per server. Each request advances at most 100 ms of simulated time. Between requests physics pauses. Stale or future pose timestamps on the simulation clock trigger a brake pulse. A detected collision freezes the simulation until reset. The feed updates with each command. The manual radio monitor uses seed 7 and 38 dB walls. Its coverage and outage counters use samples since entering manual mode or resetting. Manual driving does not run a photo transfer or save a mission. Replay and manual CSVs include time, poses, link levels and cumulative time under threshold.
 
+The rover cards show signed yaw rate in degrees per second, computed from consecutive headings with angle wrapping. A stationary turn can show almost zero linear speed. In the approximate four-wheel model, opposite wheel speeds require lateral slip. With the 0.10 N·m per-wheel torque cap and manual wheel targets of ±0.30 m/s, the first 90° turn took 11.3 s left and 11.2 s right. A separate local experiment at 0.16 N·m took 4.2 and 4.3 s. The higher limit has no hardware calibration. All standard runs retain 0.10 N·m. The autonomous controller also limits the differential wheel target to 0.18 m/s and slows near alignment.
+
+## SDK v0 position feedback
+
+The dashboard defaults to offline playback. **SDK v0** reads the latest compatible `.dist/runs/cloud-<UTC>/poses.json`. Its player samples the two recorded position streams every 50 ms, holding only the last position already received. The timeline starts at the first arrival. The table below reads the four independent `motion.jsonl` snapshots on the SDK probe's own clock. Snapshot counts also include rotation updates and cannot establish the age of a position. The recordings do not establish synchronized headings or radio measurements.
+
+The watchdog checks local receipt age. A missing position, an age outside [0, 300) ms for either rover or a lost MQTT connection gives STOP. This provisional threshold is independent of the simulator's timestep. Arrival age excludes transit time before reception. Identical recorded arrival timestamps can represent different packets. The recorder already filters repeated source timestamps. During live monitoring only non-retained simulation positions with valid XYZ coordinates and increasing source timestamps refresh each rover.
+
+To passively observe an already running Inspection 02 simulation, launch the server with `python -m relay_on_me.dashboard --sdk-v0` and your configured Cyberwave key. This optional mode subscribes to the SDK v0 position topics over MQTT/TLS. It never starts physics, changes the scene or publishes motion commands. STOP on the dashboard reports the watchdog decision. Manual driving remains attached to the local MuJoCo scene. A future remote controller must apply the guard on every control tick and independently stop on loss of contact.
+
 ## Strategies and assumptions
 
 Use `--method reactive` to run a single strategy. The default runs all five. At panels A and B the Scout normally waits for the ACK for up to 16 seconds. It keeps retrying outstanding transfers while driving and serves queued images in capture order. At C it waits for the final ACK until the deadline. The return strategy changes this stopping rule.

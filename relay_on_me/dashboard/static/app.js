@@ -1,5 +1,6 @@
 import {world,portrait,red,blue} from './scene.js'
 import {$,icon,time,chart,edges} from './ui.js'
+import {feedback} from './feedback.js'
 
 const methods={direct:'Direct',return:'Return to coverage',fixed:'Fixed relay',deploy:'Deploy relay',reactive:'Reactive relay'}
 const states={cruise:'Cruising',south:'Turning',east:'Turning',approach:'Approaching',reverse:'Reversing',hold:'Holding',parked:'Parked'}
@@ -50,9 +51,12 @@ function navigate(name){
     b.classList.toggle('selected',selected)
     b.setAttribute('aria-current',selected?'page':'false')
   }
-  $('title').textContent={mission:'Inspection 02',telemetry:'Telemetry',runs:'Run archive'}[tab]
-  $('meta').hidden=tab==='runs'
-  $('strategy').hidden=manual||tab==='runs'
+  $('title').textContent={mission:'Inspection 02',telemetry:'Telemetry',feedback:'Inspection 02 · SDK v0',runs:'Run archive'}[tab]
+  $('meta').hidden=tab==='runs'||tab==='feedback'
+  $('strategy').hidden=manual||tab==='runs'||tab==='feedback'
+  $('mode').hidden=tab==='feedback'
+  document.querySelector('.local').hidden=tab==='feedback'
+  feedback(tab==='feedback',request)
   if(tab==='runs')archive()
   if(tab==='telemetry'&&rows.length)telemetry()
   if(tab==='mission')paint()
@@ -79,7 +83,7 @@ async function openRun(r,position=0){
     rows.forEach(preprocess)
     index=Math.round(position*(rows.length-1))
     configure()
-    navigate(tab==='runs'?'mission':tab)
+    if(tab!=='feedback')navigate(tab==='runs'?'mission':tab)
   }catch(err){notice(err.message)}
 }
 function configure(){
@@ -143,6 +147,7 @@ function vehicleCards(){
     <canvas aria-hidden="true"></canvas><div>
     <div class="name" style="color:${i?blue:red}">${name}<small id="${name}State"></small></div>
     <div class="row">Speed<span id="${name}Speed"></span></div>
+    <div class="row">Yaw rate<span id="${name}Yaw"></span></div>
     <div class="row">Distance<span id="${name}Distance"></span></div>
     </div></div>`).join('')
   all('.vehicle canvas').forEach((el,i)=>new ResizeObserver(()=>portrait(el,i?blue:red)).observe(el))
@@ -164,6 +169,9 @@ function paint(){
     const k=name.toLowerCase(),prev=rows[index-1],v=manual?Math.abs(row[k+'_v']):prev?
       Math.abs(row.distance_m[name]-prev.distance_m[name])/(t-prev.t):0
     $(name+'Speed').textContent=number(v,2)+' m/s'
+    const delta=prev?row[k][2]-prev[k][2]:0
+    const yaw=prev?Math.atan2(Math.sin(delta),Math.cos(delta))*180/Math.PI/(t-prev.t):null
+    $(name+'Yaw').textContent=(Math.abs(yaw??1)<.05?'0.0':number(yaw))+' °/s'
     $(name+'Distance').textContent=number(row.distance_m[name],2)+' m'
     $(name+'State').textContent=manual?(row.collision?'Stopped':name!==role?'Idle':row.state):
       done?'Stopped':name==='Scout'?states[row.state]||row.state:isDirect(run)?'Standby':row.relay_v?'Moving':'Stationary'

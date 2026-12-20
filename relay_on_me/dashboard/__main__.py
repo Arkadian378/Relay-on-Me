@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl, urlsplit
 from zipfile import BadZipFile
 
 from relay_on_me import ROOT
+from relay_on_me.dashboard.feedback import LiveMonitor, latest_recording
 from relay_on_me.inspection02.warehouse import ARCHIVE, BASE, PANELS, boxes
 
 STATIC = Path(__file__).with_name("static")
@@ -75,6 +76,7 @@ class Dashboard(HTTPServer):
         self.root = root.resolve()
         self.runs = None
         self.control = None
+        self.monitor = None
 
     def controller(self):
         if self.control is None:
@@ -84,6 +86,9 @@ class Dashboard(HTTPServer):
 
     def server_close(self):
         super().server_close()
+        if getattr(self, "monitor", None) is not None:
+            self.monitor.client.disconnect()
+            self.monitor = None
         if getattr(self, "control", None) is not None:
             self.control.close()
             self.control = None
@@ -142,6 +147,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def api(self, path, params):
         server = self.server
+        if path == "/api/v0":
+            return self.json(dict(recording=latest_recording(server.root.parent/"runs"),
+                                  live=server.monitor is not None))
+        if path == "/api/v0/live":
+            if server.monitor is None:
+                return self.json({"error": "Passive monitor disabled"}, 404)
+            return self.json(server.monitor.sample())
         if path == "/api/frame":
             role = params["role"]
             if role not in ROLES:
@@ -191,8 +203,15 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--sdk-v0", action="store_true",
+                        help="Listen to existing Inspection 02 position messages in read-only mode")
     args = parser.parse_args()
     with Dashboard(args.port) as server:
+        if args.sdk_v0:
+            try:
+                server.monitor = LiveMonitor.connect()
+            except Exception as exc:
+                raise SystemExit(f"Cannot attach SDK monitor ({type(exc).__name__})") from None
         print(f"Relay on Me · http://127.0.0.1:{server.server_port}/  (Ctrl+C to stop)", flush=True)
         try:
             server.serve_forever()

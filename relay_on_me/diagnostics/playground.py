@@ -32,14 +32,16 @@ def resolve(items, name, create=None, **params):
     return create(name=name, **params)
 
 
-def prepare(cw, workspace, beast, setup, scene_name=SCENE):
+def prepare(cw, workspace, beast, setup, scene_name=SCENE, *, passive=False):
+    if passive and setup:
+        raise ValueError("Passive monitoring cannot create resources")
     projects = cw.projects.list(workspace_id=workspace.uuid)
     project = resolve(projects, PROJECT, cw.projects.create if setup else None,
                       workspace_id=workspace.uuid)
     scenes = cw.environments.list(project_id=project.uuid)
     scene = resolve(scenes, scene_name, cw.environments.create if setup else None,
                     project_id=project.uuid)
-    if scene.project_uuid != project.uuid or scene.has_running_simulation:
+    if scene.project_uuid != project.uuid or (not passive and scene.has_running_simulation):
         raise SystemExit("Unexpected project or active cloud simulation.")
     print(f"https://cyberwave.com/{scene.slug or 'environments/' + scene.uuid}")
     twins = cw.twins.list(environment_id=scene.uuid)
