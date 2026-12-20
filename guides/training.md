@@ -51,6 +51,16 @@ The two actor rewards already include the team term. A collision ends the episod
 
 Run `python -m unittest -v tests.test_policy` to check the contract offline.
 
+## MAPPO-Vision v1
+
+[Vision sensors](../relay_on_me/inspection02/vision.py) provide each actor with its own front camera and local numeric features. The image is a contiguous float32 RGB tensor of shape 3 × 84 × 84, scaled to [0, 1]. A 640 × 480 frame becomes 84 × 63 with black padding. These frames are independent of the full-resolution Scout JPEGs sent over the mission radio.
+
+The known start pose initializes dead reckoning once per episode. At 10 Hz the simulator converts consecutive poses into relative body-frame odometry and yaw increments. Each translation axis receives independent Gaussian noise with standard deviation 1% of the distance travelled. Heading noise has standard deviation 0.2% of the turn angle. These are synthetic assumptions. Both the numeric actor inputs and outgoing peer messages use the integrated estimates. Camera-based localization, real IMU measurements and visual SLAM remain future work.
+
+Action IDs, mask rules, numeric dimensions, rewards, deadline and termination match State. The planned actor joins a 128-feature CNN with a 128-feature numeric encoder, then applies the 256 × 256 MLP. The centralized critic can use simulator poses during training. This comparison changes both sensing and pose quality. To isolate the effect of RGB, also evaluate the same odometry with RGB disabled.
+
+Run `python -m unittest -v tests.test_vision tests.test_policy` to check the observation and reward interfaces.
+
 ## Training logs
 
 [Training](http://127.0.0.1:8765/#training) is a read-only local monitor. It shows the latest benchmark before a policy exists. Training and evaluation are separate processes. The monitor polls every five seconds while visible. Curves and the metrics CSV cover the most recent 2,000 logged updates. Checkpoints remain listed across the full log.
