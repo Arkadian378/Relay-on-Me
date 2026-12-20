@@ -39,7 +39,7 @@ With the local dependencies and scene export above, run
 
 Open [Mission control](http://127.0.0.1:8765/). The server binds to loopback only. No Node installation, external assets or cloud instance is needed. Stop it with Ctrl+C.
 
-- **[Environments](http://127.0.0.1:8765/#maps)** groups the Library, Editor and Benchmarks. Select Inspection 02, a generated family or a favorite. The editor applies each valid layout and radio change to the selection. The browser remembers the full selection across reloads. See [building and comparing maps](guides/environments.md).
+- **[Environments](http://127.0.0.1:8765/#maps)** groups the Library, Editor and Benchmarks. Warehouse seed 7 is the default. Choose a generated family or a favorite. The editor applies each valid layout and radio change to the selection. The browser remembers the full selection across reloads. See [building and comparing maps](guides/environments.md).
 - **Mission control** opens at the selected site's start positions. Pick a strategy, then **Run mission** to follow a single local simulation. Open a matching recording from the replay menu. Drag to orbit, Shift-drag to pan and scroll to zoom. Click the radio chart or scrub the timeline to inspect a sample. During replay the base shows only photos received by that time.
 - **Drive rovers** uses a separate MuJoCo simulation. Choose Scout or Relay, then hold the on-screen arrows, arrow keys or WASD. Release to brake or use Space to stop. Reset both rovers after a collision. Click the camera to enlarge the latest frame.
 - **Telemetry** shows poses, radio links, transfer statistics and a CSV export. **Runs** lists compatible recordings, including failures. Filter with terms such as `adjusted 7 38 wait` and refresh after running new missions.

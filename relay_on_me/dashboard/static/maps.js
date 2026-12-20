@@ -10,7 +10,8 @@ const symbols=[
   'M1 12h8m6 0h10m6 0h8M12 12v16m16-16v16M20 2v5',
   'M9 10h2m17 9h2M16 21h1'
 ]
-export const mapName=s=>s?families[s.family]+' · '+Number(s.seed)+(s.split==='custom'?'':' · '+s.split):'Inspection 02'
+export const defaultMap={family:'warehouse',seed:7}
+export const mapName=s=>s?families[s.family]+' · '+Number(s.seed)+(s.split==='custom'?'':' · '+s.split):'Inspection 02 · Archive'
 const radioKeys=['wall_db','reference_dbm','exponent','midpoint_dbm','sigma','loss','seed']
 const snap=x=>Math.round(x*20)/20
 const all=s=>Array.from(document.querySelectorAll(s))
@@ -62,11 +63,7 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
     tabs()
     if(name==='library')return
     const spec=current()
-    if(!spec&&name==='benchmarks'&&geo){
-      $('scope').value='mix'
-      return load({family:'warehouse',seed:7})
-    }
-    if(!geo||spec&&!sameMap(spec,geo.spec))return load(spec||{family:'warehouse',seed:7})
+    if(!geo||!sameMap(spec,geo.spec))return load(spec)
     if(name==='designer'){select(geo);draw()}
   }
   $('libraryTab').onclick=()=>switchPage('library')
@@ -75,11 +72,10 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
   $('openSelected').onclick=go
   function sites(){
     const spec=current(), saved=Object.entries(library.favorites)
-    if(geometry())$('floorPlan').innerHTML=floorPlan(geometry())
+    $('floorPlan').innerHTML=floorPlan(geometry())
     const favorite=saved.find(([,f])=>sameMap(f.spec,spec))
     $('activeMap').textContent=(favorite?favorite[1].name+' · ':'')+mapName(spec)
-    $('activeInfo').textContent=spec?spec.width+' × '+spec.depth+' m · '+spec.obstacles.length+' obstacles · Radio '+spec.radio.seed+' · '+spec.radio.wall_db+' dB per wall':'Original warehouse · Radio 7 · 38 dB per wall'
-    $('editSelected').hidden=!spec
+    $('activeInfo').textContent=spec.width+' × '+spec.depth+' m · '+spec.obstacles.length+' obstacles · Radio '+spec.radio.seed+' · '+spec.radio.wall_db+' dB per wall'
     $('savedCount').textContent=saved.length+' saved'
     $('savedSites').replaceChildren()
     if(!saved.length)$('savedSites').innerHTML='<p>Save a layout in the editor to keep its geometry and radio settings here.</p>'
@@ -93,7 +89,7 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
       b.onclick=()=>load(f.spec,'new',id)
       $('savedSites').append(b)
     }
-    for(const b of all('[data-template]'))b.classList.toggle('active',spec?spec.family===b.dataset.template:!b.dataset.template)
+    for(const b of all('[data-template]'))b.classList.toggle('active',spec.family===b.dataset.template)
   }
   function draw(){
     if(!geo)return
@@ -178,13 +174,8 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
     '<button data-family="'+id+'"><svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="2">'+
     '<rect x="1" y="2" width="38" height="26" rx="3" opacity=".45"/><path d="'+symbols[i]+'"/></svg>'+label+'</button>').join('')
   for(const b of all('[data-family]'))b.onclick=()=>generate(b.dataset.family,$('dataset').value)
-  $('templates').innerHTML='<button data-template="">Inspection 02<small>Original</small></button>'+
-    $('families').innerHTML.replaceAll('data-family','data-template')
-  for(const b of all('[data-template]'))b.onclick=()=>{
-    const family=b.dataset.template
-    if(!family){select(null);geo=null;undo=[];tabs();return}
-    load({family,seed:7})
-  }
+  $('templates').innerHTML=$('families').innerHTML.replaceAll('data-family','data-template')
+  for(const b of all('[data-template]'))b.onclick=()=>load({...defaultMap,family:b.dataset.template})
   $('dataset').onchange=$('reservedSeed').onchange=()=>generate(geo.spec.family,$('dataset').value)
   $('generate').onclick=()=>generate(geo.spec.family,$('dataset').value,false,true)
   $('randomMap').onclick=()=>generate(geo.spec.family,$('dataset').value,true)

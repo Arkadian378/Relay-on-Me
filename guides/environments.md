@@ -4,7 +4,7 @@ Start the [dashboard](../README.md#local-dashboard) with a local Inspection 02 o
 
 ## Pick or build a map
 
-Open [Environments](http://127.0.0.1:8765/#maps). **Library** shows the selected plan, its dimensions, obstacle count and radio settings. Select a favorite or a starting layout. The five family buttons load custom seed 7. Inspection 02 restores the original warehouse.
+Open [Environments](http://127.0.0.1:8765/#maps). **Library** shows the selected plan, its dimensions, obstacle count and radio settings. Select a favorite or a starting layout. The five family buttons load custom seed 7. The dashboard starts with Warehouse 7 unless you have a saved selection. Earlier Inspection 02 recordings remain in **Runs** with their original geometry. Replaying them preserves the active layout.
 
 **Editor** starts from the selected generated layout. Choose a family, set a map seed and density, then select **Generate layout**. **Random** draws another seed. In 2D drag a wall or block, erase an obstacle, or click to move the base and inspection points. Keep the start lane clear. Panels face north and the Scout approaches from the north. Invalid placements leave the last accepted geometry in place. Edits to a reserved layout produce a custom copy.
 

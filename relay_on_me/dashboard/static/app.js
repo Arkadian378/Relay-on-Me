@@ -1,7 +1,7 @@
 import {world,portrait,red,blue} from './scene.js'
 import {$,icon,time,chart,edges} from './ui.js'
 import {feedback} from './feedback.js'
-import {initMaps,mapName,sameMap} from './maps.js'
+import {initMaps,mapName,sameMap,defaultMap} from './maps.js'
 
 const methods={direct:'Direct',return:'Return to coverage',fixed:'Fixed relay',deploy:'Deploy relay',reactive:'Reactive relay'}
 const states={cruise:'Cruising',south:'Turning',east:'Turning',approach:'Approaching',reverse:'Reversing',hold:'Holding',parked:'Parked'}
@@ -18,13 +18,13 @@ const torque=r=>number(r.wheel_torque_nm ?? 0.10,2)+' N·m'
 const query=r=>new URLSearchParams({id:r.id})
 let catalog,render,run,rows=[],index=0,tab='mission',manual=false,role='Scout'
 let playing=false,origin,offset,revision=0
-let selected=null,original,ready=false,live=false
+let selected,ready=false,live=false
 const selectionKey='relay.environment.v1'
 let drive=null,pending=false,timer,brake=false
 
 all('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
 const maps=initMaps({request,show,methods,table,notice,select:selectEnvironment,
-  current:()=>selected?.spec,geometry:()=>selected||catalog,go:()=>navigate('mission'),
+  current:()=>selected.spec,geometry:()=>selected,go:()=>navigate('mission'),
   replay:async id=>{
     catalog=await request('runs')
     const r=catalog.runs.find(r=>r.id===id)
@@ -42,10 +42,13 @@ async function request(path,options){
   return data
 }
 const post=(path,data)=>request('maps/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
-function selectEnvironment(geometry){
-  if(run&&sameMap(geometry?.spec,selected?.spec))return
+function remember(geometry){
   selected=geometry
-  try{localStorage.setItem(selectionKey,JSON.stringify(selected?.spec||null))}catch{}
+  try{localStorage.setItem(selectionKey,JSON.stringify(selected.spec))}catch{}
+}
+function selectEnvironment(geometry){
+  if(sameMap(geometry.spec,run?.environment?.spec))return
+  remember(geometry)
   setupMission()
 }
 function setupMission(){
@@ -53,7 +56,7 @@ function setupMission(){
   pause();release(false)
   manual=live=false;ready=true
   const method=$('launchMethod').value
-  const initial=selected?.initial||original
+  const initial=selected.initial
   const {radio,wheel_torque_nm}=initial
   run={method,seed:radio.seed,radio,environment:selected,events:{},hz:10,wheel_torque_nm}
   rows=[structuredClone(method==='fixed'?initial.fixed:initial.start)]
@@ -66,23 +69,25 @@ function replayOptions(){
   const picker=$('method')
   picker.replaceChildren(new Option('Replays for this map',''))
   for(const r of catalog.runs){
-    if(!sameMap(r.environment?.spec,selected?.spec))continue
+    if(!sameMap(r.environment?.spec,run.environment?.spec))continue
     const stamp=batch(r).split('-').at(-1)
     const date=stamp.slice(4,6)+'/'+stamp.slice(6,8)+' '+stamp.slice(9,11)+':'+stamp.slice(11,13)
     const label=methods[r.method]+' · '+r.outcome+' · '+date+' UTC'+
-      (selected?'':' · '+r.radio.wall_db+' dB · seed '+r.seed)
+      (run.environment?'':' · '+r.radio.wall_db+' dB · seed '+r.seed)
     picker.add(new Option(label,r.id,false,r.id===run.id))
   }
   picker.hidden=live||manual||picker.length<=1
 }
 function missionControls(){
   $('strategy').hidden=!ready
-  $('mode').hidden=live
+  const archived=!run.environment
+  $('mode').hidden=live||archived
   $('mode').disabled=!manual&&!catalog.control
   $('mode').innerHTML=manual?icon('grid')+'Back to setup':icon('game')+'Drive rovers'
   $('launch').hidden=manual
-  $('launch').disabled=live||!catalog.control
-  $('launch').innerHTML=icon('play')+(live?'Running…':ready?'Run mission':'New mission')
+  $('launch').disabled=live||(ready&&!catalog.control)
+  $('launch').innerHTML=archived?icon('grid')+'Back to '+mapName(selected.spec):
+    icon('play')+(live?'Running…':ready?'Run mission':'New mission')
   $('briefing').hidden=manual
   $('leaveOption').hidden=!ready||['direct','return'].includes(run.method)
   $('missionInfo').textContent=ready?'3 panels · 180 s'+(run.method==='return'?' · Immediate departure':run.method==='direct'?' · Wait for ACK':''):
@@ -104,7 +109,7 @@ $('launch').onclick=async()=>{
   $('shots').replaceChildren()
   missionControls();paint()
   try{
-    const job=await post('mission',{spec:selected?.spec||{},method,depart})
+    const job=await post('mission',{spec:selected.spec,method,depart})
     let count=0
     while(token===revision){
       const state=await request('maps/mission?id='+encodeURIComponent(job.id)+'&offset='+count)
@@ -152,8 +157,10 @@ $('close').onclick=()=>modal.close()
 $('expand').onclick=()=>$('viewer').classList.toggle('enlarged')
 all('[data-tab]').forEach(b=>b.onclick=()=>navigate(b.dataset.tab))
 function navigate(name){
+  if(!selected)return
   pause();release()
   tab=name
+  if(tab==='maps'&&run?.id&&!run.environment)setupMission()
   if(tab!=='mission')$('viewer').classList.remove('enlarged')
   history.replaceState(null,'',tab==='maps'?'#maps':location.pathname)
   for(const b of all('[data-tab]')){
@@ -191,13 +198,14 @@ async function openRun(r,position=0){
   try{
     const spec=r.environment?.spec
     const [trace,geometry]=await Promise.all([request('trace?'+query(r)),
-      sameMap(spec,selected?.spec)?selected:spec?post('preview',spec):null])
+      sameMap(spec,selected.spec)?selected:spec?post('preview',spec):null])
     if(token!==revision)return
-    selected=geometry
-    try{localStorage.setItem(selectionKey,JSON.stringify(spec||null))}catch{}
+    if(geometry)remember(geometry)
     ready=live=manual=false;run=r;rows=trace
-    $('launchMethod').value=r.method
-    $('leaveEarly').checked=r.depart_immediately
+    if(geometry){
+      $('launchMethod').value=r.method
+      $('leaveEarly').checked=r.depart_immediately
+    }
     rows.forEach(preprocess)
     index=Math.round(position*(rows.length-1))
     configure()
@@ -414,7 +422,7 @@ async function toggleMode(){
   $('mode').disabled=true
   const token=++revision
   try{
-    const r=await post('drive',selected?.spec||{})
+    const r=await post('drive',selected.spec)
     if(token!==revision)return
     ready=live=false;manual=true;rows=[r];index=0
     const radio=r.environment?.spec.radio||{seed:7,wall_db:38,midpoint_dbm:-72,sigma:2,loss:.02}
@@ -499,14 +507,16 @@ document.onvisibilitychange=()=>{if(document.hidden){pause();release()}}
 async function init(){
   vehicleCards()
   const mapsFirst=location.hash==='#maps'
-  const initial=await Promise.all([request('runs'),request('maps/original')])
-  catalog=initial[0];original=initial[1]
+  let warning,spec
+  try{spec=JSON.parse(localStorage.getItem(selectionKey))}catch{}
+  const preview=post('preview',spec?.family?spec:defaultMap).catch(error=>{
+    if(!spec?.family)throw error
+    warning='Saved layout unavailable. Warehouse 7 loaded.'
+    return post('preview',defaultMap)
+  })
+  const initial=await Promise.all([request('runs'),preview])
+  catalog=initial[0];remember(initial[1])
   render=world($('scene'),catalog)
-  let warning
-  try{
-    const spec=JSON.parse(localStorage.getItem(selectionKey))
-    if(spec)selected=await post('preview',spec)
-  }catch{warning='Saved layout unavailable. Inspection 02 loaded.'}
   setupMission()
   if(mapsFirst)navigate('maps')
   if(warning||!catalog.control)notice(warning||'Local scene export required to drive or run a mission.')
