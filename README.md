@@ -9,6 +9,7 @@ Two UGV Beast twins inspect a warehouse in a Cyberwave environment. Local MuJoCo
 | [relay_on_me/](relay_on_me/) | Shared MuJoCo motion, camera and radio code |
 | [inspection01/](relay_on_me/inspection01/) | [Single-panel experiment](guides/inspection01.md), warehouse and replay |
 | [inspection02/](relay_on_me/inspection02/) | [Three-panel experiment](guides/inspection02.md), warehouse, Cyberwave sync and replay |
+| [dashboard/](relay_on_me/dashboard/) | Local mission viewer, manual driving, camera and telemetry |
 | [diagnostics/](relay_on_me/diagnostics/) | Playground controls, passive pose monitor and optional cloud probe |
 | [tests/](tests/) | Offline tests |
 | `.dist/` | Local exports, logs, images and generated replays, excluded from Git |
@@ -27,6 +28,22 @@ After [setting up Python and the Cyberwave key](#set-up-the-experiment), downloa
 .\.venv\Scripts\python.exe -m relay_on_me.inspection02.mission --seed 7
 .\.venv\Scripts\python.exe -m unittest -v
 ```
+
+## Local dashboard
+
+With the local dependencies and scene export above, run
+
+```powershell
+.\.venv\Scripts\python.exe -m relay_on_me.dashboard
+```
+
+Open [Mission control](http://127.0.0.1:8765/). The server binds to loopback only. No Node installation, external assets or cloud instance is needed. Stop it with Ctrl+C.
+
+- **Mission control** opens a paused replay when available. Drag to orbit, Shift-drag to pan and scroll to zoom. Use the layers button for full wall heights. Click the radio chart or scrub the timeline to inspect a sample. The base shows only photos received by that time.
+- **Drive rovers** uses a separate MuJoCo simulation. Choose Scout or Relay, then hold the on-screen arrows, arrow keys or WASD. Release to brake or use Space to stop. Reset both rovers after a collision. Click the camera to enlarge the latest frame.
+- **Telemetry** shows poses, radio links, transfer statistics and a CSV export. **Runs** lists compatible recordings, including failures. Filter with terms such as `adjusted 7 38 wait` and refresh after running new missions.
+
+See the [camera checks and controls](guides/inspection02.md#front-camera-and-manual-control) for limitations and the diagnostic command.
 
 ## Set up the experiment
 

@@ -12,6 +12,7 @@ import numpy as np
 from relay_on_me import ROOT
 from relay_on_me.local_motion import HZ, capture, load_scene, pose, steer
 from relay_on_me.radio import Channel, Transfer
+from relay_on_me.inspection02.camera import LENS_M, NEAR_M, configure_camera
 from relay_on_me.inspection02.replay import build_replay
 from relay_on_me.inspection02.warehouse import ARCHIVE, BASE, PANELS, WALLS, boxes, offline_scene
 
@@ -127,6 +128,7 @@ def coverage(samples, via_relay, threshold):
 
 def run(model, prefixes, renderer, method, args, channel, fixed_x, folder):
     depart = method == "return" or args.depart
+    configure_camera(model, prefixes)
     data = mj.MjData(model)
     if method == "fixed":
         data.joint(prefixes["Relay"] + "spawn").qpos[0] = fixed_x
@@ -222,6 +224,7 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder):
                    depart_immediately=depart,
                    deadline_s=DEADLINE, distance_m=distance, fixed_x=fixed_x, hz=HZ,
                    coverage=coverage(samples[:-1], method in VIA_RELAY, channel.midpoint_dbm),
+                   camera=dict(position_in_camera_link_m=LENS_M, near_m=NEAR_M),
                    mujoco=mj.__version__, radio=dict(**vars(channel), sigma=args.sigma, loss=args.loss),
                    source="playground" if args.from_playground else "inspection02")
     (folder/"summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
@@ -245,8 +248,6 @@ def main():
         parser.error("Expected wall-db 0–150, sigma 0–100 dB and loss 0–1")
     source = offline_scene(ROOT/".dist"/"scene.zip") if args.from_playground else ARCHIVE
     model, prefixes = load_scene(source)
-    model.vis.headlight.ambient[:] = 0.55
-    model.vis.headlight.diffuse[:] = 0.68
     channel = Channel(tuple(WALLS.values()), wall_db=args.wall_db)
     fixed_x = calibrate(channel)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")

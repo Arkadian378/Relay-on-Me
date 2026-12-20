@@ -18,6 +18,16 @@ The mission and replay run offline. Rendering requires OpenGL. If only the origi
 
 Open the printed `inspection02.html` to select a strategy, play back at 4× speed or scrub through recorded samples. The initial view shows the final state. The map shows the links in use and marks signal levels below −72 dBm in red. Each strategy has its own directory under `.dist/inspection02/<seed>-<UTC>/` with a summary, a 10 Hz trace and JPEGs. A file named `base_A.jpg` exists only after the base has reassembled and verified the image. An ACK may still be in flight. To regenerate the replay, run `python -m relay_on_me.inspection02.replay <run-folder>` with the directory containing the strategy directories.
 
+## Front camera and manual control
+
+Run `python -m relay_on_me.inspection02.camera` with the Inspection 02 archive. It saves the original, adjusted and moving views of both Beast cameras plus a segmentation report under `.dist/runs/camera-<UTC>/`.
+
+The original lens sits inside the turret. The default local near plane of about 172 mm hid this issue. With a 5 mm near plane, the original mount showed 94,496 pixels belonging to the camera's own rover at 640 × 480. Moving the lens to (54, 0, 2) mm in the camera link frame put it just in front of the turret. Both rovers then showed zero self pixels at rest and after driving for 0.5 s. The exported orientation and 124.5° vertical field of view are unchanged. After settling, the chassis origin is 39.7 mm above the floor and the lens is 229.7 mm high. The footprint reference lies below ground. The adjustment is applied in memory to Inspection 02 only. The cloud mount still needs verification.
+
+The [dashboard](../README.md#local-dashboard) projects the shared box geometry and measured poses in an orthographic 3D view. It uses enlarged rover symbols and cutaway walls by default. Camera JPEGs come from the MuJoCo renderer. The timeline marks capture times. A base image may be visible before the Scout receives its ACK. The dashed radio threshold and amber links indicate weak signal. Coverage requires all active hops to meet the threshold.
+
+Manual driving shares one simulation per server. Each request advances at most 100 ms of simulated time. Between requests physics pauses. Stale or future pose timestamps on the simulation clock trigger a brake pulse. A detected collision freezes the simulation until reset. The feed updates with each command. The manual radio monitor uses seed 7 and 38 dB walls. Its coverage and outage counters use samples since entering manual mode or resetting. Manual driving does not run a photo transfer or save a mission. Replay and manual CSVs include time, poses, link levels and cumulative time under threshold.
+
 ## Strategies and assumptions
 
 Use `--method reactive` to run a single strategy. The default runs all five. At panels A and B the Scout normally waits for the ACK for up to 16 seconds. It keeps retrying outstanding transfers while driving and serves queued images in capture order. At C it waits for the final ACK until the deadline. The return strategy changes this stopping rule.
@@ -36,28 +46,28 @@ The simulation uses approximate wheel contacts from [local_motion.py](../relay_o
 
 Each summary includes the time of capture, arrival and final ACK when available, payload hash, attempts, drops and whether the Scout was still within 10 cm of the inspection point at ACK. Coverage measures time above or at the nominal threshold on every required hop. Packet loss can occur even during nominal coverage. Collision checks sample contacts at the 10 Hz control rate. The tests include an offline end-to-end mission when either export is present. The experiment uses no hosted physics or trained policy.
 
-## Initial local results
+## Local results with the adjusted camera
 
-The following times in simulated seconds come from the Inspection 02 export run in MuJoCo 3.17.0, with default shadowing and extra losses. Reproduce the four comparisons with seeds 7 and 19 and wall losses of 38 and 12 dB.
+The following times in simulated seconds come from the Inspection 02 export run in MuJoCo 3.17.0, with default shadowing and extra losses. Reproduce the four comparisons with seeds 7 and 19 and wall losses of 38 and 12 dB. The adjusted camera changes JPEG sizes and packet timing. Earlier results with the original camera belong to a separate series.
 
 | Wall loss | Seed | Direct | Return | Fixed | Deploy | Reactive |
 |---|---:|---|---:|---:|---:|---:|
-| 38 dB | 7 | 2/3 at 180 s | 126.1 | 144.5 | 144.5 | 139.8 |
-| 38 dB | 19 | 2/3 at 180 s | 126.4 | 145.5 | 145.5 | 141.8 |
-| 12 dB | 7 | 2/3 at 180 s | 124.3 | 136.8 | 136.8 | 139.8 |
-| 12 dB | 19 | 2/3 at 180 s | 125.2 | 138.3 | 138.3 | 143.8 |
+| 38 dB | 7 | 2/3 at 180 s | 126.3 | 145.3 | 145.3 | 141.4 |
+| 38 dB | 19 | 2/3 at 180 s | 126.6 | 146.3 | 146.3 | 143.4 |
+| 12 dB | 7 | 2/3 at 180 s | 124.5 | 138.4 | 138.4 | 139.4 |
+| 12 dB | 19 | 2/3 at 180 s | 125.4 | 141.9 | 141.9 | 156.4 |
 
-Returning from each panel finished fastest in these four trials and required the Scout to travel 25.2–25.9 m compared with 22.8 m for the other strategies. With the reactive relay, the Scout received each confirmation before leaving the corresponding inspection point. With 38 dB walls this strategy reduced the longest interval below the signal threshold from 21.2 s for either fixed approach to 8.6 s. At 12 dB both fixed approaches finished ahead of the reactive one. The deployed Relay reached its static position before the first capture. Two seeds on one map are an initial comparison only.
+Returning from each panel finished fastest in these four trials and required the Scout to travel 25.3–25.9 m compared with 22.8 m for the other strategies. With the reactive relay, the Scout received each confirmation before leaving the corresponding inspection point. With 38 dB walls this strategy reduced the longest interval below the signal threshold from 21.2 s for either fixed approach to 8.4–8.6 s. At 12 dB both fixed approaches finished ahead of the reactive one. The deployed Relay reached its static position before the first capture. Two seeds on one map are an initial comparison only.
 
 ## Controlling for the Scout's waiting time
 
-Add `--depart` to each mission command to have the Scout leave every panel immediately after capture. The direct link is then identical to the return strategy and appears only once. The fixed relay keeps the same calibrated location as in the original comparison. The Scout captures A, B and C at 24.4, 71.9 and 118.9 s in every run. Each photo takes 12 fragments, even when JPEG sizes differ slightly. The experiment ends on the last ACK, so the distance travelled after C can still vary.
+Add `--depart` to each mission command to have the Scout leave every panel immediately after capture. The direct link is then identical to the return strategy and appears only once. The fixed relay keeps the same calibrated location as in the original comparison. The Scout captures A, B and C at 24.4, 71.9 and 118.9 s in every run. These photos take 14, 13 and 13 fragments respectively. The experiment ends on the last ACK, so the distance travelled after C can still vary.
 
 | Wall loss | Seed | Direct return | Fixed | Deploy | Reactive |
 |---|---:|---:|---:|---:|---:|
-| 38 dB | 7 | 126.1 | 123.7 | 123.7 | 126.2 |
-| 38 dB | 19 | 126.4 | 124.2 | 124.2 | 126.7 |
-| 12 dB | 7 | 124.3 | 124.2 | 124.2 | 126.2 |
-| 12 dB | 19 | 125.2 | 124.2 | 124.2 | 126.7 |
+| 38 dB | 7 | 126.3 | 124.1 | 124.1 | 126.6 |
+| 38 dB | 19 | 126.6 | 124.6 | 124.6 | 127.1 |
+| 12 dB | 7 | 124.5 | 124.6 | 124.6 | 126.6 |
+| 12 dB | 19 | 125.4 | 124.6 | 124.6 | 127.1 |
 
-Both fixed strategies were fastest under this rule. The reactive controller can improve delivery while the Scout waits at a panel, but these runs do not establish an overall time advantage for mobility. The return trials are repeated controls using the same seeds.
+Both fixed strategies were fastest in three comparisons. At 12 dB with seed 7, direct return led by one 100 ms tick. The fixed relay beat the reactive relay in all four comparisons. The return trials are repeated controls using the same seeds.

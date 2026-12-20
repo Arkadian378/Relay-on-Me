@@ -1,0 +1,204 @@
+"""Serve Inspection 02 recordings and manual control on loopback only."""
+import argparse
+import json
+import re
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
+from zipfile import BadZipFile
+
+from relay_on_me import ROOT
+from relay_on_me.inspection02.warehouse import ARCHIVE, BASE, PANELS, boxes
+
+STATIC = Path(__file__).with_name("static")
+RECORDINGS = ROOT / ".dist" / "inspection02"
+TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript",
+         ".svg": "image/svg+xml", ".ico": "image/x-icon", ".png": "image/png", ".woff2": "font/woff2"}
+ROLES = ("Scout", "Relay")
+ACTIONS = ("state", "reset", "stop", "forward", "backward", "left", "right")
+
+
+def validate_trace(folder, summary):
+    """Ignore incomplete runs without retaining the entire history in memory."""
+    hz = summary["hz"]
+    lines = (folder / "trace.jsonl").read_bytes().splitlines()
+    if hz <= 0 or not lines or len(lines) != 1 + round(summary["elapsed_s"] * hz):
+        raise ValueError("Incomplete recording")
+    for i, line in enumerate(lines):
+        row = json.loads(line)
+        if (row["t"] != i / hz or len(row["scout"]) != 3 or len(row["relay"]) != 3
+                or not {"state", "panel", "progress", "scout_v", "relay_v"} <= row.keys()
+                or not all("dbm" in row["links"][k] for k in ("sr", "rb", "sb"))):
+            raise ValueError("Incompatible trace")
+
+
+def recordings(root):
+    """Only serve recorded paths from this index. Never resolve request IDs as paths."""
+    runs = {}
+    for path in sorted(root.glob("*/*/summary.json"),
+                       key=lambda p: p.parent.parent.name.rsplit("-", 1)[-1], reverse=True):
+        folder = path.parent
+        try:
+            if folder.resolve() != folder or any(p.is_symlink() for p in folder.iterdir()):
+                continue
+            summary = json.loads(path.read_text(encoding="utf-8"))
+            if (not re.fullmatch(r"-?\d+-\d{8}T\d+Z", folder.parent.name)
+                    or folder.name not in ("direct", "return", "fixed", "deploy", "reactive")
+                    or summary["method"] != folder.name
+                    or not isinstance(summary["depart_immediately"], bool)
+                    or not {"seed", "deadline_s", "outcome"} <= summary.keys()
+                    or not {"wall_db", "midpoint_dbm"} <= summary["radio"].keys()
+                    or not set(ROLES) <= summary["distance_m"].keys()
+                    or not {"above_threshold_fraction", "below_threshold_s",
+                            "longest_below_threshold_s"} <= summary["coverage"].keys()):
+                continue
+            for panel, event in summary["events"].items():
+                if (panel not in PANELS or "capture" not in event
+                        or not (folder / f"scout_{panel}.jpg").is_file()
+                        or ("received" in event and not (folder / f"base_{panel}.jpg").is_file())):
+                    raise ValueError("Missing or invalid inspection image")
+            validate_trace(folder, summary)
+            key = folder.relative_to(root).as_posix()
+            runs[key] = (dict(summary, id=key), folder)
+        except (OSError, KeyError, TypeError, ValueError, AttributeError, ArithmeticError):
+            # A local experiment may still be writing its files.
+            continue
+    return runs
+
+
+class Dashboard(HTTPServer):
+    """One thread owns both the MuJoCo state and its OpenGL context."""
+    allow_reuse_address = False
+
+    def __init__(self, port, root=RECORDINGS):
+        super().__init__(("127.0.0.1", port), Handler)
+        self.root = root.resolve()
+        self.runs = None
+        self.control = None
+
+    def controller(self):
+        if self.control is None:
+            from relay_on_me.inspection02.control import LocalControl
+            self.control = LocalControl()
+        return self.control
+
+    def server_close(self):
+        super().server_close()
+        if getattr(self, "control", None) is not None:
+            self.control.close()
+            self.control = None
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 1  # Discard idle browser preconnections on this single-threaded server.
+
+    def send(self, data, kind="application/json", status=200):
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                         "img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def json(self, data, status=200):
+        self.send(json.dumps(data, allow_nan=False).encode(), status=status)
+
+    def dispatch(self):
+        host = self.headers.get("Host")
+        port = self.server.server_port
+        if host not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            return self.json({"error": "Invalid local host"}, 403)
+        try:
+            url = urlsplit(self.path)
+            params = dict(parse_qsl(url.query, max_num_fields=8))
+            if self.command == "POST":
+                if self.headers.get("Origin") != "http://" + host:
+                    return self.json({"error": "Same-origin requests only"}, 403)
+                if url.path == "/api/control":
+                    return self.command_rover()
+            elif url.path.startswith("/api/"):
+                return self.api(url.path, params)
+            else:
+                name = url.path[1:] or "index.html"
+                if re.fullmatch(r"[\w-]+\.[a-z0-9]+", name):
+                    path = STATIC / name
+                    if path.suffix in TYPES and not path.is_symlink() and path.is_file():
+                        return self.send(path.read_bytes(), TYPES[path.suffix])
+            self.json({"error": "Not found"}, 404)
+        except (KeyError, ValueError, TypeError):
+            self.json({"error": "Invalid request"}, 400)
+        except (ConnectionError, TimeoutError):
+            pass
+        except (OSError, RuntimeError, ImportError, BadZipFile) as exc:
+            self.log_error("%s", exc)
+            self.json({"error": "Local simulation or recording unavailable"}, 503)
+
+    do_GET = do_POST = dispatch
+
+    def api(self, path, params):
+        server = self.server
+        if path == "/api/frame":
+            role = params["role"]
+            if role not in ROLES:
+                raise ValueError
+            return self.send(server.controller().frame(role), "image/jpeg")
+        if path == "/api/runs" or server.runs is None:
+            server.runs = recordings(server.root)
+        if path == "/api/runs":
+            control = ARCHIVE.is_file() or (ROOT / ".dist" / "scene.zip").is_file()
+            return self.json(dict(runs=[r[0] for r in server.runs.values()], control=control,
+                                  boxes=list(boxes()), base=BASE, panels=PANELS))
+        run = server.runs.get(params.get("id"))
+        if run and path == "/api/trace":
+            trace = run[1] / "trace.jsonl"
+            if trace.resolve() == trace and trace.is_file():
+                return self.send(b"[" + b",".join(trace.read_bytes().splitlines()) + b"]")
+        if run and path == "/api/image":
+            panel, source = params["panel"], params["source"]
+            if panel not in PANELS or source not in ("base", "scout"):
+                raise ValueError
+            image = run[1] / f"{source}_{panel}.jpg"
+            if image.resolve() == image and image.is_file():
+                return self.send(image.read_bytes(), "image/jpeg")
+        self.json({"error": "Recording not found"}, 404)
+
+    def command_rover(self):
+        size = int(self.headers["Content-Length"])
+        if (not 0 < size <= 1024 or self.headers.get_content_type() != "application/json"
+                or self.headers.get("Transfer-Encoding")):
+            raise ValueError
+        data = json.loads(self.rfile.read(size))
+        role, action = data["role"], data["action"]
+        if role not in ROLES or action not in ACTIONS:
+            raise ValueError
+        controller = self.server.controller()
+        if action == "state":
+            return self.json(controller.state())
+        if action == "reset":
+            return self.json(controller.reset())
+        self.json(controller.step(role, action))
+
+    def log_request(self, code="-", size="-"):
+        if code != 200:
+            super().log_request(code, size)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    with Dashboard(args.port) as server:
+        print(f"Relay on Me · http://127.0.0.1:{server.server_port}/  (Ctrl+C to stop)", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()

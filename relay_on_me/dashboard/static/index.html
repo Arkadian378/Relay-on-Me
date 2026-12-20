@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090b">
+  <title>Relay on Me · Mission control</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><img src="mark.svg" alt="">Relay on Me</div>
+  <nav>
+    <button data-tab="mission" class="selected"><i data-icon="grid"></i>Mission control</button>
+    <button data-tab="telemetry"><i data-icon="wave"></i>Telemetry</button>
+    <button data-tab="runs"><i data-icon="archive"></i>Runs</button>
+  </nav>
+  <div class="local"><b class="light"></b>MuJoCo local</div>
+  <button class="plain" id="help" title="Controls and data sources" aria-label="Help"><i data-icon="help"></i></button>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <h1 id="title">Inspection 02</h1>
+    <div class="meta" id="meta"></div>
+    <div class="actions">
+      <label id="strategy"><i data-icon="branch"></i><select id="method" aria-label="Strategy"></select></label>
+      <button id="mode" class="primary" disabled><i data-icon="game"></i>Drive rovers</button>
+    </div>
+  </div>
+  <div id="notice" role="alert" hidden></div>
+  <section id="mission">
+    <div class="column">
+      <article id="viewer">
+        <div class="world">
+          <canvas id="scene" aria-label="Inspection 02 warehouse. Drag to orbit and scroll to zoom."></canvas>
+          <div class="hud">
+            <h2><i data-icon="cube"></i>Environment</h2>
+            <div class="switch"><button id="orbit" class="active">3D</button><button id="top">2D</button></div>
+            <button id="expand" title="Expand view" aria-label="Expand view"><i data-icon="expand"></i></button>
+          </div>
+          <div class="tools">
+            <button id="plus" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+            <button id="minus" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+            <button id="home" title="Reset view" aria-label="Reset view"><i data-icon="focus"></i></button>
+            <button id="layers" title="Map layers" aria-label="Map layers"><i data-icon="layers"></i></button>
+          </div>
+          <div class="layerbox" hidden>
+            <label><input type="checkbox" id="links" checked>Radio links</label>
+            <label><input type="checkbox" id="paths" checked>Trajectories</label>
+            <label><input type="checkbox" id="names" checked>Labels</label>
+            <label><input type="checkbox" id="cut" checked>Cutaway walls</label>
+          </div>
+          <div class="legend"><span><b></b>Scout</span><span><b></b>Relay</span><span><b></b>Base</span></div>
+          <div id="scale">1 m</div>
+        </div>
+        <div class="player" id="player">
+          <button class="primary" id="play" aria-label="Play"><i data-icon="play"></i></button>
+          <button class="plain" id="restart" title="Restart" aria-label="Restart"><i data-icon="reset"></i></button>
+          <div id="clock"></div>
+          <div class="rail"><div id="marks"></div><input id="seek" type="range" min="0" max="1" value="0" aria-label="Replay time"></div>
+          <label class="rate"><select id="rate" aria-label="Replay speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>4×</option><option>8×</option></select></label>
+        </div>
+        <div id="pilot" hidden>
+          <div><div class="switch"><button class="active" data-role="Scout">Scout</button><button data-role="Relay">Relay</button></div><small id="driveState"></small></div>
+          <div class="keys">
+            <button data-go="left" aria-label="Turn left">←</button><button data-go="forward" aria-label="Forward">↑</button><button data-go="backward" aria-label="Reverse">↓</button><button data-go="right" aria-label="Turn right">→</button>
+          </div>
+          <button id="stop" class="primary"><i data-icon="stop"></i>Stop</button>
+          <button id="reset" title="Reset both rovers" aria-label="Reset both rovers"><i data-icon="reset"></i></button>
+        </div>
+      </article>
+      <article id="signal">
+        <div class="heading"><h2><i data-icon="radio"></i>Radio signal</h2><div id="readings"></div></div>
+        <canvas id="chart" aria-label="Signal strength in dBm over time. Click to seek."></canvas>
+      </article>
+    </div>
+    <aside class="column">
+      <article id="overview">
+        <div class="heading"><h2><i data-icon="target"></i>Mission status</h2><span id="status"></span></div>
+        <div id="metrics"></div>
+      </article>
+      <article id="rovers">
+        <div class="heading"><h2><i data-icon="rover"></i>Rovers</h2><small id="hz"></small></div>
+        <div id="vehicles"></div>
+      </article>
+      <article id="images">
+        <div class="heading"><h2><i data-icon="camera"></i><span id="photoTitle">Base captures</span></h2><small id="photoCount"></small></div>
+        <div id="shots"></div>
+        <button id="camera" hidden aria-label="Enlarge rover camera"><img id="frame" alt="Front camera"></button>
+      </article>
+    </aside>
+  </section>
+  <section id="telemetry" hidden></section>
+  <section id="runs" hidden></section>
+</main>
+<dialog><div class="heading"><h2 id="modalTitle"></h2><button class="plain" id="close" aria-label="Close"><i data-icon="close"></i></button></div><div id="modalBody"></div></dialog>
+</body></html>

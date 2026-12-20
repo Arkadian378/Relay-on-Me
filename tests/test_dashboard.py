@@ -1,0 +1,97 @@
+import json
+import tempfile
+import unittest
+from http.client import HTTPConnection
+from pathlib import Path
+from threading import Thread
+from unittest.mock import Mock
+
+from relay_on_me.dashboard.__main__ import Dashboard
+
+
+class DashboardTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.server = Dashboard(0, self.root)
+        self.addCleanup(self.server.server_close)
+        self.control = self.server.control = Mock()
+        self.thread = Thread(target=self.server.serve_forever, args=(.01,), daemon=True)
+        self.thread.start()
+        self.addCleanup(self.thread.join)
+        self.addCleanup(self.server.shutdown)
+        self.origin = f"http://127.0.0.1:{self.server.server_port}"
+
+    def request(self, path, status=200, body=None, **headers):
+        client = HTTPConnection(*self.server.server_address, timeout=3)
+        try:
+            if body is None:
+                client.request("GET", path, headers=headers)
+            else:
+                headers.setdefault("Content-Type", "application/json")
+                client.request("POST", path, json.dumps(body), headers)
+            response = client.getresponse()
+            payload = response.read()
+            self.assertEqual(response.status, status, payload[:200])
+            if response.getheader("Content-Type") == "application/json":
+                return json.loads(payload)
+            return payload
+        finally:
+            client.close()
+
+    def test_recordings(self):
+        key = "7-20261220T000000Z/reactive"
+        folder = self.root / key
+        folder.mkdir(parents=True)
+        summary = dict(method="reactive", seed=7, outcome="timeout", depart_immediately=False,
+                       events={"A": {"capture": 0, "received": .1}}, elapsed_s=.1,
+                       deadline_s=.1, hz=10, distance_m={"Scout": 0, "Relay": 0},
+                       coverage=dict(above_threshold_fraction=1, below_threshold_s=0,
+                                     longest_below_threshold_s=0),
+                       radio=dict(wall_db=38, midpoint_dbm=-72))
+        rows = [dict(t=t, scout=[1, 0, 0], relay=[2, 0, 0], scout_v=0, relay_v=0,
+                     state="hold", panel="A", progress={},
+                     links={k: {"dbm": -42} for k in ("sr", "rb", "sb")}) for t in (0, .1)]
+        (folder / "summary.json").write_text(json.dumps(summary))
+        (folder / "scout_A.jpg").write_bytes(b"scout")
+        (folder / "base_A.jpg").write_bytes(b"base")
+        trace = folder / "trace.jsonl"
+        trace.write_text(json.dumps(rows[0]))
+        self.assertEqual(self.request("/api/runs")["runs"], [])
+        trace.write_text("\n".join(map(json.dumps, rows)))
+        catalog = self.request("/api/runs")
+        self.assertEqual(catalog["runs"], [dict(summary, id=key)])
+        self.assertEqual(len(catalog["boxes"]), 25)
+        self.assertEqual(self.request(f"/api/trace?id={key}"), rows)
+        image = f"/api/image?id={key}&panel=A&source="
+        self.assertEqual(self.request(image + "scout"), b"scout")
+        self.assertEqual(self.request(image + "base"), b"base")
+        self.request(image + "..", 400)
+        (folder / "base_A.jpg").unlink()
+        self.assertEqual(self.request("/api/runs")["runs"], [])
+
+    def test_loopback_only(self):
+        self.assertIn(b"Relay on Me", self.request("/"))
+        for path in ("/.env", "/../.env", "/%2E%2E/%2Eenv", "/api/trace?id=../x"):
+            self.request(path, 404)
+        self.request("/api/runs", 403, Host="example.org")
+        move = dict(role="Scout", action="forward")
+        self.request("/api/control", 403, move)
+        self.request("/api/control", 403, move, Origin="http://example.org")
+        self.request("/api/control", 400, move, Origin=self.origin, **{"Content-Type": "text/plain"})
+        self.request("/api/control", 400, dict(move, action="unknown"), Origin=self.origin)
+        self.request("/api/control", 400, dict(move, role="both"), Origin=self.origin)
+        self.request("/api/frame?role=both", 400)
+        self.assertEqual(self.control.mock_calls, [])
+
+    def test_control_and_camera(self):
+        self.control.step.return_value = {"t": .1}
+        self.control.reset.return_value = self.control.state.return_value = {"t": 0}
+        self.control.frame.return_value = b"jpeg"
+        for action, t in (("state", 0), ("right", .1), ("reset", 0)):
+            body = dict(role="Relay", action=action)
+            self.assertEqual(self.request("/api/control", body=body, Origin=self.origin), {"t": t})
+        self.control.step.assert_called_once_with("Relay", "right")
+        self.assertEqual(self.request("/api/frame?role=Relay"), b"jpeg")
+        self.control.frame.assert_called_once_with("Relay")
