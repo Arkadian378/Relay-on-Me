@@ -27,7 +27,9 @@ DWELL = 16
 
 
 def calibrate(channel, layout=None):
-    """Choose one position on the accessible relay lane, before sampling any noise."""
+    """Return the X coordinate for legacy callers. V2 stores a calibrated XY pair."""
+    if layout and layout.perimeter:
+        return layout.fixed_xy[0]
     base = layout.base if layout else BASE
     panels = layout.panels if layout else PANELS
     def score(i):
@@ -111,9 +113,10 @@ def command(state, xyh, target):
 
 
 class RouteFollower:
-    """Track a collision-checked path, then back out to the shared access lane."""
-    def __init__(self, routes):
+    """Back out to the lane in v1, or just to the previous approach point in v2."""
+    def __init__(self, routes, planar=False):
         self.routes = routes
+        self.planar = planar
         self.index = 0
 
     def command(self, state, pose_now, name):
@@ -126,7 +129,8 @@ class RouteFollower:
         dx, dy = tx-x, ty-y
         distance = math.hypot(dx,dy)
         if distance <= .037:
-            if reverse and self.index == 0:
+            if reverse and self.index == (len(points)-2 if self.planar else 0):
+                self.index = 0
                 return "east", 0, 0
             if not reverse and self.index == len(points)-1:
                 self.index -= 1
@@ -139,6 +143,37 @@ class RouteFollower:
             return state, 0, math.copysign(min(.30,max(.105,1.3*abs(error))),error)
         speed = min(.46,3*distance)
         return state, (-speed if reverse else speed), error*.65
+
+
+class RelayFollower:
+    """Drive to the fixed site, or probe successive sites when either hop goes quiet."""
+    def __init__(self, layout, reactive):
+        self.layout = layout
+        self.reactive = reactive
+        self.hits = self.misses = self.site = 0
+        self.moving = not reactive
+        self.follower = RouteFollower({"relay":layout.deploy})
+
+    def command(self, pose_now, heard):
+        if self.reactive:
+            self.hits = self.hits+1 if all(heard) else 0
+            self.misses = 0 if all(heard) else self.misses+1
+            if self.hits>=4:
+                self.moving = False
+            if self.misses>=5:
+                self.moving = True
+        if not self.moving:
+            return 0,0
+        state,v,turn = self.follower.command("approach",pose_now,"relay")
+        if state=="hold":
+            if self.reactive:
+                probes = self.layout.probes
+                here = probes[self.site]
+                self.site = (self.site+1)%len(probes)
+                self.follower = RouteFollower({"relay":self.layout.grid.path(here,probes[self.site])})
+                self.misses = 0
+            self.moving = False
+        return min(.36,v),turn
 
 
 def verify_scene(model, data, layout=None):
@@ -167,7 +202,10 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
     configure_drive(model)
     configure_camera(model, prefixes)
     data = mj.MjData(model)
-    if method == "fixed":
+    planar = bool(layout and layout.perimeter)
+    if planar:
+        layout.place(data,prefixes,method=="fixed")
+    elif method == "fixed":
         data.joint(prefixes["Relay"] + "spawn").qpos[0] = fixed_x
     steps = round(1 / (HZ * model.opt.timestep))
     mj.mj_step(model, data, nstep=steps*HZ)
@@ -177,7 +215,9 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
     rng = random.Random(args.seed)
     radio = Radio(channel, args.seed, args.sigma, args.loss, layout.base if layout else BASE)
     targets = layout.panels if layout else PANELS
-    follower = RouteFollower(layout.routes) if layout else None
+    follower = RouteFollower(layout.routes,planar) if layout else None
+    home = RouteFollower({"home":layout.home}) if planar else None
+    mobile = RelayFollower(layout,method=="reactive") if planar and method in ("reactive","deploy") else None
     probe = Probe()
     peers = PeerNetwork(args.seed, HZ) if method in VIA_RELAY else None
     folder.mkdir()
@@ -199,8 +239,10 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
             links = radio.sample(scout[:2], relay[:2])
             samples.append(links)
             heard = [rng.random() < links[k]["p"] for k in ("sr", "rb")]
-            relay_v = 0
-            if method == "reactive":
+            relay_v = relay_turn = 0
+            if mobile:
+                relay_v,relay_turn = mobile.command(relay,heard)
+            elif method == "reactive":
                 relay_v = probe.command(*heard, relay[0], layout.max_x if layout else MAX_X)
             elif method == "deploy":
                 relay_v = min(0.36, max(0, 3*(fixed_x-relay[0])))
@@ -221,7 +263,11 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
             name = panels[index]
             target = targets[name]
             previous_state = state
-            if follower:
+            if state == "returning":
+                phase,speed,differential = home.command("approach",scout,"home")
+                if phase=="hold":
+                    state = "parked"
+            elif follower:
                 state, speed, differential = follower.command(state, scout, name)
             else:
                 state, speed, differential = command(state, scout, target)
@@ -244,11 +290,13 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
                 if index + 1 < len(panels):
                     index += 1
                 else:
-                    state = "parked"
+                    state = "returning" if planar else "parked"
             progress = {k: [len(tr.base), tr.seq, len(tr.chunks)] for k, tr in transfers.items()}
             row = dict(t=t, scout=scout, relay=relay, state=state, panel=name, links=links,
                        heard=heard, relay_v=relay_v, scout_v=speed, differential=differential,
                        progress=progress)
+            if planar:
+                row["relay_differential"] = relay_turn
             if peers:
                 # Preserve the beacon-only baseline. Coordination datagrams have
                 # their own random stream and never modify photo delivery.
@@ -256,7 +304,7 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
                 row["peers"] = peers.advance(tick, links["sr"],
                     LocalState(scout, state, last_base_ack_seq=confirmed or None,
                                mission_progress=f"{panels[index]} · {len(transfers)}/3 captured"),
-                    LocalState(relay, "advance" if relay_v else "hold",
+                    LocalState(relay, "advance" if relay_v else "turn" if relay_turn else "hold",
                                base_dbm=links["rb"]["dbm"] if heard[1] else None))
             print(json.dumps(row, allow_nan=False), file=log)
             if observe:
@@ -269,7 +317,7 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
                 break
             if tick < DEADLINE*HZ:
                 steer(data, "Scout", speed, differential)
-                steer(data, "Relay", relay_v)
+                steer(data, "Relay", relay_v, relay_turn)
                 mj.mj_step(model, data, nstep=steps)
                 mj.mj_forward(model, data)
     for k, tr in transfers.items():
@@ -284,6 +332,8 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
                    source="playground" if args.from_playground else "inspection02")
     if layout:
         summary.update(source="generated", environment=layout.geometry())
+        if planar:
+            summary["fixed_xy"] = layout.fixed_xy
     if peers:
         summary["peer_protocol"] = peers.summary()
     (folder/"summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

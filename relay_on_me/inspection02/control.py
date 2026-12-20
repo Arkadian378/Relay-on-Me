@@ -46,6 +46,8 @@ class LocalControl:
 
     def reset(self):
         mj.mj_resetData(self.model, self.data)
+        if self.layout and self.layout.perimeter:
+            self.layout.place(self.data,self.prefixes)
         mj.mj_step(self.model, self.data, nstep=HZ * self.steps)
         mj.mj_forward(self.model, self.data)
         self.start = self.data.time

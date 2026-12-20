@@ -121,7 +121,7 @@
         <div class="siteRow"><div id="floorPlan" aria-hidden="true"></div><div><strong id="activeMap"></strong><p id="activeInfo"></p></div>
         <button id="editSelected">Edit layout</button><button class="primary" id="openSelected"><i data-icon="grid"></i>Mission control</button></div>
       </article>
-      <article><div class="heading"><h2><i data-icon="layers"></i>Environments</h2><small>Choose a starting layout</small></div>
+      <article><div class="heading"><h2><i data-icon="layers"></i>Environments</h2><small>V2 · U layout · Seed 7</small></div>
         <div id="templates"></div></article>
       <article><div class="heading"><h2>★ Favorites</h2><small id="savedCount"></small></div>
         <div id="savedSites"></div></article>
@@ -159,6 +159,7 @@
               <button data-tool="" class="active">Orbit / pan</button>
               <button data-tool="wall">Wall</button><button data-tool="block">Block</button>
               <button data-tool="erase">Erase</button><button data-tool="base">Base</button>
+              <button data-tool="Scout" hidden>Scout start</button><button data-tool="Relay" hidden>Relay start</button>
               <button data-tool="A">A</button><button data-tool="B">B</button><button data-tool="C">C</button>
             </div>
             <p id="mapHint"></p>
@@ -169,6 +170,8 @@
           <article class="settings">
             <div class="heading"><h2><i data-icon="grid"></i>Layout</h2><button id="randomMap" class="primary">⚄ Random</button></div>
             <div class="fields">
+              <label>Generator<select id="generator"><option value="2">V2 · Planar</option><option value="1">V1 · Lanes</option></select></label>
+              <label>Floor plan<select id="shape"><option value="rectangle">Rectangle</option><option value="square">Square</option><option value="l">L-shape</option><option value="u">U-shape</option><option value="t">T-shape</option><option value="irregular">Irregular</option><option value="rooms">Linked rooms</option></select></label>
               <label>Dataset<select id="dataset"><option value="custom">Custom</option><option value="train">Train · 100</option><option value="eval">Eval · 20</option><option value="test">Test · 30</option><option value="ood">OOD · 10</option></select></label>
               <label>Map seed<input type="number" id="layoutSeed" min="0" max="2147483647" value="7"><select id="reservedSeed" hidden aria-label="Dataset seed"></select></label>
               <label>Width · m<input type="number" id="width" min="10" max="14" step=".1"></label>
@@ -176,7 +179,7 @@
             </div>
             <label class="density">Density<input id="density" type="range" min="1" max="5" value="3"><output id="densityValue">3</output></label>
             <button id="generate">Generate layout</button>
-            <p>Map seed controls the layout. Keep the same family, split, size and density to reproduce it. Save hand edits as a favorite.</p>
+            <p id="generatorNote"></p>
           </article>
           <article class="settings">
             <div class="heading"><h2><i data-icon="radio"></i>Radio model</h2><button id="resetRadio" class="plain">Defaults</button></div>
@@ -191,6 +194,11 @@
               <button id="applyRadio">Apply radio</button>
             </div>
             <p id="radioNote"></p>
+            <section id="relayCoverage" hidden aria-label="Nominal relay coverage at each panel">
+              <strong>Relay positions above threshold</strong>
+              <div id="panelCoverage"></div>
+              <p>Reachable samples with both hops at or above threshold. Power shows the best weaker hop for each panel.</p>
+            </section>
           </article>
         </div>
       </div>
@@ -201,6 +209,7 @@
         <div class="batchControls">
           <label>Environments<select id="scope">
             <option value="one">Current map</option><option value="mix" selected>Five families</option>
+            <option value="shapes" id="shapeScope">Seven floor plans · V2</option>
             <option value="generated">New seeds · selected family</option>
             <option value="saved">All favorites</option>
             <option value="train">Train · 100 maps</option><option value="eval">Eval · 20 maps</option>

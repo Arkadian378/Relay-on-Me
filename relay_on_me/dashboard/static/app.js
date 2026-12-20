@@ -6,7 +6,7 @@ import {runArchive} from './archive.js'
 import {trainingMonitor} from './training.js'
 
 const methods={direct:'Direct',return:'Return to coverage',fixed:'Fixed relay',deploy:'Deploy relay',reactive:'Reactive relay'}
-const states={cruise:'Cruising',south:'Turning',east:'Turning',approach:'Approaching',reverse:'Reversing',hold:'Holding',parked:'Parked'}
+const states={cruise:'Cruising',south:'Turning',east:'Turning',approach:'Approaching',reverse:'Reversing',returning:'Returning',hold:'Holding',parked:'Parked'}
 const roles=['Scout','Relay'],panels=['A','B','C']
 const all=s=>Array.from(document.querySelectorAll(s))
 const modal=document.querySelector('dialog')
@@ -305,7 +305,7 @@ function paint(){
     const scoutState=run.environment&&row.differential&&!row.scout_v?'Turning':
       row.state==='east'&&row.scout_v?'Cruising':states[row.state]||row.state
     $(name+'State').textContent=ready?'Ready':manual?(row.collision?'Stopped':name!==role?'Idle':row.state):
-      done?'Stopped':name==='Scout'?scoutState:isDirect(run)?'Standby':row.relay_v?'Moving':'Stationary'
+      done?'Stopped':name==='Scout'?scoutState:isDirect(run)?'Standby':row.relay_v?'Moving':row.relay_differential?'Turning':'Stationary'
   }
   if(manual){
     $('driveState').textContent=row.collision?'Collision · reset required':row.state==='stale'?'Stale pose · stopped':'WASD / arrow keys'
@@ -321,7 +321,7 @@ function paint(){
     $('clock').innerHTML=time(t)+' <span>/ '+time(run.elapsed_s)+'</span>'
     shots(row)
   }
-  render({rows,index,direct:isDirect(run),limit,acks,geometry:run.environment,planned:ready})
+  render({rows,index,direct:isDirect(run),limit,acks,geometry:run.environment,planned:ready,deploy:run.method==='deploy'})
   $('peerStrip').hidden=!row.peers
   if(row.peers)$('peerStrip').innerHTML=roles.map((name,i)=>{
     const p=row.peers[name]

@@ -14,7 +14,7 @@ const mean=(rows,key,factor=1)=>{
 }
 const active=job=>['running','stopping'].includes(job?.status)
 
-export function benchmarks({request,post,methods,table,replay,viewBatch,notice,families,mapName,context}){
+export function benchmarks({request,post,methods,table,replay,viewBatch,notice,families,mapName,manifest,shapes,context}){
   let job,timer,starting=false
   $('strategies').innerHTML=Object.entries(methods).map(([m,title])=>
     '<label><input type="checkbox" checked value="'+m+'">'+title+'</label>').join('')
@@ -27,17 +27,23 @@ export function benchmarks({request,post,methods,table,replay,viewBatch,notice,f
     const depart=$('departure').value==='depart'
     const selected=Array.from(document.querySelectorAll('#strategies input:checked'),b=>b.value)
     if(!selected.length)throw Error('Select at least one strategy.')
+    const dataset=manifest(library,s.version)
+    const params={version:s.version,shape:s.shape,density:s.density}
     let specs
     if(scope==='one')specs=[s]
+    else if(scope==='shapes'){
+      if(s.version!==2)throw Error('Choose a V2 environment in the editor.')
+      specs=Object.keys(shapes).map(shape=>({...params,family:s.family,shape,seed:s.seed}))
+    }
     else if(scope==='mix'){
-      if(s.split!=='custom')specs=library.manifest.filter(m=>m.split===s.split&&m.seed%1000===s.seed%1000)
-      else specs=Object.keys(families).map(family=>family===s.family?s:{family,seed:s.seed,density:s.density})
+      if(s.split!=='custom')specs=dataset.filter(m=>m.split===s.split&&m.seed%1000===s.seed%1000)
+      else specs=Object.keys(families).map(family=>family===s.family?s:{...params,family,seed:s.seed})
     }else if(scope==='generated'){
       const n=$('amount').valueAsNumber
       if(!Number.isInteger(n)||n<1||n>160||s.seed+n>2147483647)throw Error('Select 1–160 valid consecutive seeds.')
-      specs=Array.from({length:n},(_,i)=>({family:s.family,seed:s.seed+i+1,density:s.density}))
+      specs=Array.from({length:n},(_,i)=>({...params,family:s.family,seed:s.seed+i+1}))
     }else if(scope==='saved')specs=Object.values(library.favorites).map(f=>f.spec)
-    else specs=library.manifest.filter(m=>m.split===scope)
+    else specs=dataset.filter(m=>m.split===scope)
     if(!specs.length)throw Error('Save a favorite first.')
     if(specs.length*seeds.length>160)throw Error('Limit each batch to 160 combinations of maps and radio seeds.')
     const maps=specs.flatMap(spec=>seeds.map(seed=>({...spec,radio:{...(scope==='saved'?spec.radio:s.radio),seed:+seed}})))
@@ -49,16 +55,21 @@ export function benchmarks({request,post,methods,table,replay,viewBatch,notice,f
     try{
       const data=settings(),{s}=context(),scope=$('scope').value
       const count=new Set(data.methods.map(m=>data.depart&&m==='direct'?'return':m)).size
-      const desc=scope==='generated'?families[s.family]+' · custom seeds '+(s.seed+1)+'–'+(s.seed+data.maps.length/$('radioSeeds').value.split(',').length):
+      const desc=scope==='shapes'?families[s.family]+' · seven generated layouts · custom seed '+s.seed:
+        scope==='generated'?families[s.family]+' · custom seeds '+(s.seed+1)+'–'+(s.seed+data.maps.length/$('radioSeeds').value.split(',').length):
         scope==='one'?mapName(s):scope==='mix'?'Five families · '+s.split+' · '+s.seed:scope.toUpperCase()
-      $('planInfo').textContent=desc+' · '+data.maps.length+' configurations × '+count+' strategies · '+data.maps.length*count+
+      const version=scope==='one'||scope==='saved'?'':'V'+s.version+' · '
+      $('planInfo').textContent=version+desc+' · '+data.maps.length+' configurations × '+count+' strategies · '+data.maps.length*count+
         ' missions · '+(scope==='saved'?'Saved radio profiles':s.radio.wall_db+' dB per wall')+
         (data.depart?' · Direct and Return coincide for immediate departure.':' · Return always leaves immediately.')
       $('runBatch').disabled=starting||active(job)
     }catch(e){$('planInfo').textContent=e.message}
   }
   for(const id of ['scope','amount','departure','radioSeeds','strategies'])$(id).oninput=plan
-  $('manifest').onclick=()=>download('relay-splits-v1.json',JSON.stringify(context().library.manifest,null,2),'application/json')
+  $('manifest').onclick=()=>{
+    const {library,s}=context()
+    download('relay-splits-v'+s.version+'.json',JSON.stringify(manifest(library,s.version),null,2),'application/json')
+  }
   $('exportBatch').onclick=()=>{
     const columns=Array.from(new Set(job.rows.flatMap(Object.keys)))
     const csv=[columns.join(','),...job.rows.map(r=>columns.map(k=>r[k]??'').join(','))]
@@ -76,7 +87,7 @@ export function benchmarks({request,post,methods,table,replay,viewBatch,notice,f
     $('aggregate').innerHTML=summary.length?table(['Strategy','Runs','Errors','Success','ACK','On site','ACK latency · s','Coverage %','Longest gap · s','Success time · s'],summary)+
       '<p>Means per mission include timeouts. Latency uses confirmed photos only. Time averages successful missions only. Errors are excluded.</p>':''
     $('batchRows').innerHTML=rows.length?table(['Environment','Radio seed','Wall dB','Strategy','Outcome','ACK','Coverage','Elapsed',''],
-      rows.map((r,i)=>row([mapName({family:r.family,seed:r.map_seed,split:r.split}),+r.radio_seed,+r.wall_db,methods[r.method],
+      rows.map((r,i)=>row([mapName({...r,seed:r.map_seed}),+r.radio_seed,+r.wall_db,methods[r.method],
         '<span class="outcome '+(r.outcome==='success'?'success':r.outcome==='timeout'?'timeout':'failed')+'">'+r.outcome+'</span>',r.acks??'—',
         r.coverage==null?'—':(100*r.coverage).toFixed(1)+'%',r.elapsed_s==null?'—':r.elapsed_s+' s',
         r.replay?'<button data-replay="'+i+'">'+icon('play')+'Replay</button>':'—'])).reverse()):'<p>No recorded missions yet.</p>'

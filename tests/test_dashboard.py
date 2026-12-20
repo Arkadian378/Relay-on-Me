@@ -43,6 +43,17 @@ class DashboardTest(unittest.TestCase):
         finally:
             client.close()
 
+    def test_planar_preview(self):
+        catalog = self.request("/api/maps")
+        self.assertEqual(len(catalog["manifest_v2"]),160)
+        body = dict(version=2,family="office",shape="l",seed=3)
+        geo = self.request("/api/maps/preview",body=body,Origin=self.origin)
+        self.assertEqual(len(geo["perimeter"]),6)
+        self.assertEqual(geo["initial"]["start"]["relay"],geo["spec"]["spawns"]["Relay"])
+        self.assertEqual(geo["initial"]["fixed"]["relay"][:2],geo["fixed_xy"])
+        self.assertIn(None,geo["heat"]["grid"])
+        self.request("/api/maps/preview",400,body=dict(geo["spec"],base=[7,0]),Origin=self.origin)
+
     def test_selected_environment(self):
         body = {"family": "labyrinth", "seed": 7, "radio": {"wall_db": 14, "seed": 17}}
         self.request("/api/maps/preview", 403, body=body)
@@ -57,7 +68,8 @@ class DashboardTest(unittest.TestCase):
 
     @unittest.skipUnless(ARCHIVE.is_file() or (ROOT/".dist"/"scene.zip").is_file(), "Local export required")
     def test_mission_control(self):
-        for spec in ({"family":"industrial","seed":7,"radio":{"seed":11,"wall_db":12}}, {}):
+        for spec in ({"family":"industrial","seed":7,"radio":{"seed":11,"wall_db":12}}, {},
+                     {"family":"warehouse","version":2,"shape":"u","seed":7}):
             job = self.request("/api/maps/mission", body=dict(spec=spec,method="reactive",depart=False),
                                Origin=self.origin)
             path = "/api/maps/mission?id=" + job["id"]
@@ -65,6 +77,13 @@ class DashboardTest(unittest.TestCase):
             result = self.request(path)
             self.assertEqual(result["status"], "complete")
             run, = result["rows"]
+            if spec.get("version")==2:
+                self.assertEqual(run["shape"],"u")
+                samples = result["samples"]
+                self.assertTrue(any(s["relay_differential"] for s in samples))
+                for axis in (0,1):
+                    coords = [s["relay"][axis] for s in samples]
+                    self.assertGreater(max(coords)-min(coords),.5)
             # A radio timeout is a complete, replayable mission too.
             self.assertIn(run["outcome"], ("success", "timeout"))
             if run["outcome"] == "timeout":
@@ -86,7 +105,7 @@ class DashboardTest(unittest.TestCase):
                 self.assertTrue(any(v["valid"] for v in views))
                 self.assertEqual(counts["fresh_fraction"], sum(v["valid"] for v in views)/len(views))
                 self.assertTrue(all(v["valid"] == (v["message"] is not None) for v in views))
-            self.assertEqual(record["seed"], 11 if spec else 7)
+            self.assertEqual(record["seed"],spec.get("radio",{}).get("seed",7))
             self.assertEqual(record.get("environment", {}).get("spec", {}).get("family"), spec.get("family"))
             self.assertEqual(self.request("/api/trace?id="+run["replay"]), result["samples"])
             self.assertEqual(self.request(path+"&offset=100")["samples"], result["samples"][100:])

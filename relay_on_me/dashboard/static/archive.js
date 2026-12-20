@@ -1,5 +1,5 @@
 import {$,icon} from './ui.js'
-import {families,layoutKey,floorPlan} from './maps.js'
+import {families,layoutKey,layoutName,floorPlan} from './maps.js'
 
 const sources={mission:'Single mission',benchmark:'Benchmark',other:'Other local runs'}
 const fields=['filter','runFamily','runKind','runStrategy','runOutcome']
@@ -49,7 +49,7 @@ export function runArchive({methods,number,escapeHTML,setup,torque,openRun,refre
       const {kind='other',job=''}=data.origins?.[r.id]||{}
       if(kind==='benchmark')jobs['job-'+job]='Batch · '+date(job)+' UTC'
       outcomes[r.outcome]=r.outcome[0].toUpperCase()+r.outcome.slice(1)
-      const title=spec?families[spec.family]:'Inspection 02'
+      const title=spec?layoutName(spec):'Inspection 02'
       const name=title+' '+(spec?.seed??'')
       if(!layouts.has(name))layouts.set(name,new Set())
       layouts.get(name).add(key)

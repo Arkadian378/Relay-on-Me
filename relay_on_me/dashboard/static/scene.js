@@ -124,12 +124,18 @@ export function world(canvas,defaultGeo,prefix=''){
       }
     }
     c.shadowColor='#030306';c.shadowBlur=30;c.shadowOffsetY=12
-    path(c,quad(left-.14,bottom-.14,width+.28,height+.28,-.12),'#090a0d')
+    const footprint=z=>geo.perimeter.map(([x,y])=>p(x,y,z))
+    path(c,geo.perimeter?footprint(-.15):quad(left-.14,bottom-.14,width+.28,height+.28,-.12),'#090a0d')
     c.shadowBlur=0;c.shadowOffsetY=0
-    box(c,p,[mx,my,-.105],[width+.4,height+.41,.21],['#32353f','#16181f','#21232e'],'#646975')
+    if(geo.perimeter){
+      c.save()
+      path(c,footprint(0),'#32353f','#646975')
+      c.clip()
+    }else box(c,p,[mx,my,-.105],[width+.4,height+.41,.21],['#32353f','#16181f','#21232e'],'#646975')
     if(frame.heat&&geo.heat){
       const {nx,ny,grid}=geo.heat, b=width/nx, d=height/ny
       grid.forEach((v,i)=>{
+        if(!v)return
         const margin=v[frame.heat-1]-limit
         const color=margin>=12?'#19cda380':margin>=0?'#64bfb487':margin>=-10?'#f0aa447a':'#e622517d'
         path(c,quad(left+i%nx*b,bottom+Math.floor(i/nx)*d,b+.012,d+.012),color)
@@ -137,24 +143,26 @@ export function world(canvas,defaultGeo,prefix=''){
     }
     for(let i=left;i<right;i+=.5)line([i,bottom],[i,top],'#ffffff11',.75)
     for(let i=top;i>bottom;i-=.5)line([left,i],[right,i],'#ffffff11',.75)
+    if(geo.perimeter)c.restore()
     c.setLineDash([s*.22,s*.15])
-    line([-.8,0],[right-.35,0],'#afb4c25e',1.25)
+    if(!geo.perimeter)line([-.8,0],[right-.35,0],'#afb4c25e',1.25)
     if(!geo.routes)for(const [x] of Object.values(geo.panels)){
       for(const d of [-1.03,1.03])line([x+d,-1.5],[x+d,-4.7],'#9da2b249')
     }
     if(geo.routes&&(prefix||frame.planned)&&paths){
       let prev=[0,-.75]
       for(const route of Object.values(geo.routes)){
-        path(c,[prev,...route].map(q=>p(...q)),null,'#fef5ffb3',1.8)
+        path(c,(geo.perimeter?route:[prev,...route]).map(q=>p(...q)),null,'#fef5ffb3',1.8)
         prev=route[0]
       }
+      if(geo.deploy&&(prefix||frame.deploy))path(c,geo.deploy.map(q=>p(...q)),null,blue,1.8)
     }
     c.setLineDash([])
     const depth=([x,y])=>x*sin(a)-y*cos(a)
     const structures=geo.boxes.map(([name,pos,size,color])=>({name,pos:[...pos],size:[...size],color}))
     for(const o of structures){
       let [x,y,z]=o.pos,[b,d,t]=o.size
-      o.wall=['West','North','East','South'].includes(o.name)||o.name.startsWith('Divider')||o.name.startsWith('Obstacle')
+      o.wall=/^(West|North|East|South|Boundary|Divider|Obstacle)/.test(o.name)
       if(o.wall&&cut){
         const near=depth([x-mx,y-my])>0
         o.size[2]=o.name.startsWith('Obstacle')?Math.min(t,1.02):o.name.startsWith('Divider')?1.13:near?.18:.7

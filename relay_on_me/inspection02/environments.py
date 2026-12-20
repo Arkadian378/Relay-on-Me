@@ -36,14 +36,28 @@ def radio_config(raw):
                 midpoint_dbm=number(cfg["midpoint_dbm"], -110, -30, "Threshold"))
 
 
-def manifest():
+SHAPES = ("rectangle", "square", "l", "u", "t", "irregular", "rooms")
+
+
+def manifest(version=1):
+    if version == 2:
+        return [dict(version=2, family=family, split=split, seed=500000+100000*s+1000*f+i,
+                     shape=SHAPES[5+i] if split=="ood" else SHAPES[(i+f+s)%5])
+                for s, (split,count) in enumerate(SPLITS.items())
+                for f, family in enumerate(FAMILIES) for i in range(count)]
+    if version != 1:
+        raise ValueError("Unsupported generator")
     return [dict(family=family, split=split, seed=100000*(s+1)+1000*f+i)
             for s, (split, count) in enumerate(SPLITS.items())
             for f, family in enumerate(FAMILIES) for i in range(count)]
 
 
-def generate(family, seed, split="custom", radio=None, width=None, depth=None, density=3):
+def generate(family, seed, split="custom", radio=None, width=None, depth=None, density=3,
+             *, version=1, shape="rectangle"):
     """Official split membership fixes geometry. Custom seeds are a separate namespace."""
+    if version != 1:
+        return build(dict(version=version, family=family, seed=seed, split=split, radio=radio or {},
+                          width=width, depth=depth, density=density, shape=shape))
     if family not in FAMILIES:
         raise ValueError("Unknown environment family")
     seed = number(seed, 0, 2147483647, "Map seed", True)
@@ -151,6 +165,9 @@ def route(start, goal, obstacles, right, bottom):
 
 
 class Layout:
+    spawns = {"Scout": (0, LANE, 0), "Relay": (0, .75, 0)}
+    perimeter = None
+
     def __init__(self, spec):
         self.spec = spec
         self.base = tuple(spec["base"])
@@ -200,7 +217,7 @@ class Layout:
     def preview(self):
         from relay_on_me.inspection02.mission import calibrate
         fx = calibrate(self.channel,self)
-        relay = (fx,.75)
+        relay = self.fixed_xy if self.perimeter else (fx,.75)
         rb = self.channel.link(relay,self.base)
         left,bottom,right,top = self.bounds
         nx,ny = 64,40
@@ -208,21 +225,27 @@ class Layout:
         for j in range(ny):
             for i in range(nx):
                 point = (left+(i+.5)*(right-left)/nx, bottom+(j+.5)*(top-bottom)/ny)
+                if self.perimeter and not self.inside(point):
+                    grid.append(None)
+                    continue
                 direct = self.channel.link(point,self.base)["dbm"]
                 via = min(self.channel.link(point,relay)["dbm"],rb["dbm"])
                 grid.append([round(direct,1),round(via,1)])
-        return dict(**self.geometry(), fixed_x=fx, heat=dict(nx=nx,ny=ny,grid=grid))
+        return dict(**self.geometry(), fixed_x=fx, fixed_xy=relay, heat=dict(nx=nx,ny=ny,grid=grid))
 
 
 def build(raw):
     """Validate all browser input. Reserved split layouts can only be regenerated."""
-    if not isinstance(raw,dict) or raw.get("version",1)!=1:
+    if not isinstance(raw,dict) or raw.get("version",1) not in (1,2):
         raise ValueError("Unsupported environment configuration")
     family,seed = raw["family"],number(raw["seed"],0,2147483647,"Map seed",True)
     if family not in FAMILIES:
         raise ValueError("Unknown environment family")
     split = raw.get("split","custom")
     cfg = radio_config(raw.get("radio",{}))
+    if raw.get("version")==2:
+        from .environments_v2 import build_v2
+        return build_v2(raw, family, seed, split, cfg)
     if split!="custom" or "obstacles" not in raw:
         return generate(family,seed,split,cfg,raw.get("width"),raw.get("depth"),raw.get("density",3))
     if not isinstance(raw["obstacles"],list) or len(raw["obstacles"])>40:

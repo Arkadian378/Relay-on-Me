@@ -10,15 +10,18 @@ const symbols=[
   'M1 12h8m6 0h10m6 0h8M12 12v16m16-16v16M20 2v5',
   'M9 10h2m17 9h2M16 21h1'
 ]
-export const defaultMap={family:'warehouse',seed:7}
-export const mapName=s=>s?families[s.family]+' · Seed '+Number(s.seed)+(s.split==='custom'?'':' · '+s.split):'Inspection 02 · Archive'
+export const defaultMap={version:2,shape:'u',family:'warehouse',seed:7}
+const shapes={rectangle:'Rectangle',square:'Square',l:'L',u:'U',t:'T',irregular:'Irregular',rooms:'Linked rooms'}
+export const layoutName=s=>families[s.family]+(s.version===2?' · V2 '+shapes[s.shape]:' · V1')
+export const mapName=s=>s?layoutName(s)+' · Seed '+Number(s.seed)+(s.split==='custom'?'':' · '+s.split):'Inspection 02 · Archive'
+const manifest=(library,version)=>version===2?library.manifest_v2:library.manifest
 const radioKeys=['wall_db','reference_dbm','exponent','midpoint_dbm','sigma','loss','seed']
 const snap=x=>Math.round(x*20)/20
 const all=s=>Array.from(document.querySelectorAll(s))
 
 export function layoutKey(s){
   return s?JSON.stringify([s.version,s.family,s.split,s.seed,s.width,s.depth,s.density,s.base,
-    s.panels.A,s.panels.B,s.panels.C,s.obstacles]):'original'
+    s.panels.A,s.panels.B,s.panels.C,s.obstacles,s.shape,s.spawns?.Scout,s.spawns?.Relay]):'original'
 }
 
 export function sameMap(a,b){
@@ -28,11 +31,11 @@ export function sameMap(a,b){
 export function floorPlan(geo){
   const [left,bottom,right,top]=geo.bounds||[-1.5,-4.95,9,1.5]
   const dot=([x,y],fill)=>'<circle cx="'+Number(x)+'" cy="'+(-y)+'" r=".19" fill="'+fill+'"/>'
-  const walls=geo.boxes.filter(([name])=>/^(North|East|West|South|Divider|Obstacle)/.test(name))
+  const walls=geo.boxes.filter(([name])=>/^(Boundary|North|East|West|South|Divider|Obstacle)/.test(name))
   const bounds=[left-.2,-top-.2,right-left+.4,top-bottom+.4].join(' ')
   return '<svg viewBox="'+bounds+'" fill="#878893">'+walls.map(([, [x,y],[w,h]])=>
     '<rect x="'+(x-w/2)+'" y="'+(-y-h/2)+'" width="'+Number(w)+'" height="'+Number(h)+'"/>').join('')+
-    dot(geo.base,'white')+dot([0,-.75],'#ff325c')+dot([0,.75],'#6ac6ff')+
+    dot(geo.base,'white')+dot(geo.spawns?.Scout||[0,-.75],'#ff325c')+dot(geo.spawns?.Relay||[0,.75],'#6ac6ff')+
     Object.values(geo.panels).map(p=>dot(p,'#ffb9c9')).join('')+'</svg>'
 }
 
@@ -40,7 +43,7 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
   let geo,library,tool='',undo=[],revision=0,visible=false,page='library',busy=false
   const post=(path,data)=>request('maps/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   const render=world($('preview'),null,'map')
-  const batch=benchmarks({request,post,methods,table,replay,viewBatch,notice,families,mapName,context:()=>({library,s:geo?.spec})})
+  const batch=benchmarks({request,post,methods,table,replay,viewBatch,notice,families,mapName,manifest,shapes,context:()=>({library,s:geo?.spec})})
   function error(message=''){
     $('mapError').textContent=message
     $('mapError').hidden=!message
@@ -99,12 +102,29 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
     $('mapLegend').hidden=!heat
     $('mapLegend').innerHTML='<i></i>Below '+(limit-10)+'<i></i>Below '+limit+'<i></i>≥ '+limit+'<i></i>≥ '+(limit+12)+' dBm'
     $('preview').classList.toggle('editing',!!tool)
-    render({geometry:geo,rows:[{scout:[0,-.75,0],relay:[heat===2?geo.fixed_x:0,.75,0]}],
+    render({geometry:geo,rows:[heat===2?geo.initial.fixed:geo.initial.start],
       index:0,limit,acks:[],heat,edit:tool?edit:null})
   }
   $('heat').onchange=draw
   function fill(){
     const s=geo.spec, reserved=s.split!=='custom'
+    const planar=s.version===2
+    $('generator').value=s.version
+    $('shapeScope').disabled=!planar
+    if(!planar&&$('scope').value==='shapes')$('scope').value='one'
+    $('shape').value=s.shape||'rectangle'
+    $('shape').disabled=!planar||reserved
+    $('width').max=planar?16:14
+    $('depth').min=planar?8:6.4
+    $('depth').max=planar?16:9.5
+    $('generatorNote').textContent=reserved?'The split fixes the geometry. Editing creates a custom copy.':
+      planar?'The seed sets the base, rover starts and obstacles. White shows the Scout route, blue the deployment path. Save edits as a favorite.':
+      'Original layouts with a fixed Relay lane. Save edits as a favorite.'
+    if(!planar&&['Scout','Relay'].includes(tool))tool=''
+    for(const b of all('[data-tool]')){
+      if(['Scout','Relay'].includes(b.dataset.tool))b.hidden=!planar
+      b.classList.toggle('active',b.dataset.tool===tool)
+    }
     for(const b of all('[data-family]'))b.classList.toggle('active',b.dataset.family===s.family)
     $('mapLabel').textContent=mapName(s)
     $('dataset').value=s.split
@@ -112,17 +132,27 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
     $('layoutSeed').hidden=reserved
     $('reservedSeed').replaceChildren()
     if(reserved){
-      for(const row of library.manifest.filter(m=>m.family===s.family&&m.split===s.split))
-        $('reservedSeed').add(new Option(row.seed,row.seed,false,row.seed===s.seed))
+      for(const row of manifest(library,s.version).filter(m=>m.family===s.family&&m.split===s.split))
+        $('reservedSeed').add(new Option(row.seed+(row.shape?' · '+shapes[row.shape]:''),row.seed,false,row.seed===s.seed))
     }else $('layoutSeed').value=s.seed
     for(const k of ['width','depth','density']){
       $(k).value=s[k];$(k).disabled=reserved
     }
+    if(s.shape==='square')$('depth').disabled=true
     $('density').oninput()
     for(const k of radioKeys)$(k).value=k==='loss'?Math.round(s.radio[k]*10000)/100:s.radio[k]
-    $('radioNote').textContent='The radio seed controls shadowing and packet loss. The heatmap excludes both. Fixed relay shows the weaker hop at x = '+geo.fixed_x.toFixed(2)+' m.'
+    $('radioNote').textContent='The heatmap excludes shadowing and packet loss. Fixed relay shows the weaker hop at ('+geo.fixed_xy.map(x=>x.toFixed(2)).join(', ')+') m.'
+    $('relayCoverage').hidden=!geo.relay_coverage
+    if(geo.relay_coverage)$('panelCoverage').innerHTML=['A','B','C'].map(name=>{
+      const {viable,total,best_dbm}=geo.relay_coverage[name]
+      return '<div class="'+(viable?'available':'weak')+'"><small>Panel '+name+'</small><b>'+
+        viable+' / '+total+'</b><small>'+best_dbm.toFixed(1)+' dBm</small></div>'
+    }).join('')
     $('mapHint').textContent=(reserved?'Editing creates a custom copy. ':'')+
-      (tool==='erase'?'Click an obstacle to remove it.':tool==='base'?'Place the base in the west service strip near the start.':
+      (tool==='erase'?'Click an obstacle to remove it.':
+       planar&&['Scout','Relay','base'].includes(tool)?'Click a clear spot inside the perimeter to move the '+tool+'.':
+       planar&&['wall','block'].includes(tool)?'Drag inside the perimeter to draw. Keep the approaches clear.':
+       tool==='base'?'Place the base in the west service strip near the start.':
        tool==='wall'||tool==='block'?'Drag below the start lane to draw. Shift-drag to pan.':
        tool?'Click a new inspection position. Leave space to the south for the panel.':
        'Drag to orbit · Shift-drag to pan · Scroll to zoom · Choose a tool to edit in 2D.')
@@ -158,15 +188,17 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
   function generate(family,split,random=false,resize=false){
     if(!geo)return
     const s=geo.spec
-    const spec={family,split,radio:s.radio}
+    const spec={family,split,radio:s.radio,version:+$('generator').value}
+    if(spec.version===2)spec.shape=$('shape').value
     if(split==='custom'){
-      spec.seed=random?Math.floor(Math.random()*2147483648):$('layoutSeed').valueAsNumber
+      spec.seed=random?Math.floor(Math.random()*2147483648):s.split==='custom'?$('layoutSeed').valueAsNumber:7
       spec.density=+$('density').value
       if(resize){
         for(const k of ['width','depth'])if($(k).valueAsNumber!==s[k]||spec.seed===s.seed)spec[k]=$(k).valueAsNumber
+        if(spec.shape==='square')delete spec.depth
       }
     }else{
-      const list=library.manifest.filter(m=>m.family===family&&m.split===split)
+      const list=manifest(library,spec.version).filter(m=>m.family===family&&m.split===split)
       spec.seed=random?list[Math.floor(Math.random()*list.length)].seed:
         list.find(m=>m.seed===+$('reservedSeed').value)?.seed??list[0].seed
     }
@@ -178,7 +210,8 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
   for(const b of all('[data-family]'))b.onclick=()=>generate(b.dataset.family,$('dataset').value)
   $('templates').innerHTML=$('families').innerHTML.replaceAll('data-family','data-template')
   for(const b of all('[data-template]'))b.onclick=()=>load({...defaultMap,family:b.dataset.template})
-  $('dataset').onchange=$('reservedSeed').onchange=()=>generate(geo.spec.family,$('dataset').value)
+  $('width').oninput=()=>{if($('shape').value==='square')$('depth').value=$('width').value}
+  $('generator').onchange=$('shape').onchange=$('dataset').onchange=$('reservedSeed').onchange=()=>generate(geo.spec.family,$('dataset').value)
   $('generate').onclick=()=>generate(geo.spec.family,$('dataset').value,false,true)
   $('randomMap').onclick=()=>generate(geo.spec.family,$('dataset').value,true)
   $('applyRadio').onclick=()=>{
@@ -208,6 +241,7 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
       if(i<0)return error('Select an obstacle inside the site.')
       spec.obstacles.splice(i,1)
     }else if(tool==='base')spec.base=[u,v]
+    else if(['Scout','Relay'].includes(tool))spec.spawns[tool]=[u,v,spec.spawns[tool][2]]
     else if(['A','B','C'].includes(tool))spec.panels[tool]=[u,v]
     else{
       const w=Math.abs(u-x),d=Math.abs(v-y)

@@ -20,12 +20,14 @@ def initial(layout=None):
     channel = layout.channel if layout else Channel(tuple(WALLS.values()))
     base = layout.base if layout else BASE
     fixed = calibrate(channel, layout)
-    def row(x):
+    scout = layout.spawns["Scout"] if layout else (0,-.75,0)
+    start = layout.spawns["Relay"] if layout else (0,.75,0)
+    site = layout.fixed_xy if layout and layout.perimeter else (fixed,.75)
+    def row(relay):
         radio = Radio(channel, cfg["seed"], cfg["sigma"], cfg["loss"], base)
-        scout, relay = (0, -.75), (x, .75)
-        return dict(t=0, scout=(*scout, 0), relay=(*relay, 0), state="idle",
-                    links=radio.sample(scout, relay), scout_v=0, relay_v=0)
-    return dict(start=row(0), fixed=row(fixed), radio=cfg, wheel_torque_nm=WHEEL_TORQUE_NM)
+        return dict(t=0, scout=scout, relay=relay, state="idle",
+                    links=radio.sample(scout[:2], relay[:2]), scout_v=0, relay_v=0)
+    return dict(start=row(start), fixed=row((*site,start[2])), radio=cfg, wheel_torque_nm=WHEEL_TORQUE_NM)
 
 
 def stamp():
@@ -93,7 +95,7 @@ class MapLibrary:
         return json.loads(self.favorites.read_text(encoding="utf-8"))
 
     def catalog(self):
-        return dict(manifest=manifest(), favorites=self.saved(), job=self.status())
+        return dict(manifest=manifest(), manifest_v2=manifest(2), favorites=self.saved(), job=self.status())
 
     def origins(self):
         """Associate archived recordings with their actual job, including older batches."""
@@ -222,6 +224,8 @@ class MapLibrary:
                         row = dict(family=spec["family"], map_seed=spec["seed"], split=spec["split"],
                                    config=key(spec), radio_seed=args.seed, wall_db=radio["wall_db"],
                                    method=method, depart=depart or method=="return")
+                        if spec.get("version")==2:
+                            row.update(version=2,shape=spec["shape"])
                         with self.lock:
                             self.job["current"] = f"{spec['family']} · {spec['seed']} · {method}"
                         try:
