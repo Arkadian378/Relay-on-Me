@@ -73,6 +73,10 @@ Use `--inspect` to check the available simulation metrics. MQTT command counts s
 
 For an independent check, run `.\.venv\Scripts\python.exe pose_probe.py --seconds 45 --history-hours 4` in a second terminal and start `demo_minimal.py --drive` when the listener is ready. This passive monitor counts MQTT traffic and reports the arrival rate and maximum XY displacement for each simulation position stream. It separates retained packets, old timestamps and commands. The optional history query counts stored events. On the two Beast twins tested with SDK 0.7.8, the browser showed movement with Playground physics active, but neither position stream returned a sample. An empty `sim_positions` means the displacement is unknown.
 
+## Optional cloud check
+
+For the separate **billable** Inspection 02 cloud check, see [cloud_probe.py](cloud_probe.py). Only `python cloud_probe.py --start-billable` requests a new MuJoCo instance. It refuses to reuse an active session, sets a 300 s server limit and requests early shutdown after testing the two simulated rovers and Scout camera. Results go to `.dist/runs/cloud-<UTC>/`. The first run returned v0 positions for both robots. Inspect the saved JPEG before using it for navigation, as the centre of the first frame was obstructed.
+
 ## Repeat the experiment locally
 
 The export step needs the Cyberwave key and network access. The local test runs offline once the scene has been downloaded.

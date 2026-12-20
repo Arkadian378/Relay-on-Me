@@ -122,7 +122,7 @@ def export_scene(cw, pair):
     print("Scene ZIP:", len(data), "bytes")
 
 
-def probe(cw, pair, drive):
+def probe(cw, pair, drive, *, output_path=None):
     if cw.config.runtime_mode != "simulation" or not cw.config.mqtt_use_tls:
         raise SystemExit("Expected simulation mode and MQTT over TLS.")
     robots = {role: cw.twin(twin_id=obj.uuid) for role, obj in pair.items()}
@@ -151,7 +151,7 @@ def probe(cw, pair, drive):
     log = ROOT / ".dist" / "runs"
     log.mkdir(exist_ok=True, parents=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    path = log / f"playground-{stamp}.jsonl"
+    path = output_path or log / f"playground-{stamp}.jsonl"
     print("Log:", path.relative_to(ROOT))
     start = time.monotonic()
 
