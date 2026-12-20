@@ -35,6 +35,13 @@ def configure_camera(model, prefixes):
         camera.pos[:] = LENS_M
 
 
+def inspection_frame(renderer, data, prefix):
+    """Settle the camera without advancing physics before encoding a V2 payload."""
+    renderer.update_scene(data, camera=prefix + "front_camera")
+    renderer.render()
+    return capture(renderer, data, prefix)
+
+
 def self_pixels(renderer, model, data, prefix):
     """Count pixels belonging to any part of the rover carrying this camera."""
     renderer.enable_segmentation_rendering()

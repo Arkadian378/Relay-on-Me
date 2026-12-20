@@ -2,13 +2,14 @@
 import hashlib
 import math
 import random
+from collections import deque
 from dataclasses import replace
 
 import mujoco as mj
 
-from relay_on_me.local_motion import HZ, ROLES, capture, load_scene, pose, steer
+from relay_on_me.local_motion import HZ, ROLES, load_scene, pose, steer
 from relay_on_me.radio import Transfer
-from .camera import configure_camera
+from .camera import configure_camera, inspection_frame
 from .mission import Radio, verify_scene
 from .navigation import Navigator
 from .peer import LocalState, PeerNetwork
@@ -20,9 +21,12 @@ from .vision import VisionSensors
 
 class MultiAgentEnv:
     """Fixed geometry per instance. Reset the radio, sensor and mission state per episode."""
-    def __init__(self, layout, mode="state"):
+    def __init__(self, layout, mode="state", *, setup="mobile"):
         if layout.spec.get("version") != 2 or mode not in ("state", "vision"):
             raise ValueError("Expected a V2 layout and state or vision mode")
+        if setup not in ("mobile", "fixed", "direct"):
+            raise ValueError("Expected mobile, fixed or direct setup")
+        self.setup = setup
         self.layout, self.mode = layout, mode
         self.model, self.prefixes = load_scene(layout.scene())
         configure_drive(self.model)
@@ -63,7 +67,7 @@ class MultiAgentEnv:
         self.active = False
         self.seed = seed
         mj.mj_resetData(self.model, self.data)
-        self.layout.place(self.data, self.prefixes)
+        self.layout.place(self.data, self.prefixes, fixed=self.setup == "fixed")
         mj.mj_step(self.model, self.data, nstep=self.substeps * HZ)
         mj.mj_forward(self.model, self.data)
         verify_scene(self.model, self.data, self.layout)
@@ -76,10 +80,14 @@ class MultiAgentEnv:
         if self.mode == "vision":
             self.sensors = {r: VisionSensors(self.layout, r, self.prefixes, self.poses[r], seed)
                             for r in ROLES}
+            if self.setup == "fixed":
+                odometry = self.sensors["Relay"].odometry
+                odometry.estimate = (*self.layout.fixed_xy, odometry.estimate[2])
         self.events, self.photos, self.transfers = {}, {}, {}
         self.score = MissionRewards()
         self.radio = Radio(self.layout.channel, seed, cfg["sigma"], cfg["loss"], self.layout.base)
         self.beacons = random.Random(seed)
+        self.relay_beacons = deque(maxlen=HZ)
         self.scout_beacons = random.Random(f"scout-base/{seed}")
         self.peers = PeerNetwork(seed, HZ)
         self._sample()
@@ -90,12 +98,14 @@ class MultiAgentEnv:
     def _sample(self):
         self.links = self.radio.sample(self.poses["Scout"][:2], self.poses["Relay"][:2])
         self._deliver()
-        # Match the baseline's Scout and base beacon draws at the Relay.
-        self.beacons.random()
+        # Preserve the baseline's two independent beacon draws at each tick.
+        heard = tuple(self.beacons.random() < self.links[k]["p"] for k in ("sr", "rb"))
+        self.relay_beacons.append(heard)
         self.local = {}
-        for role, edge, rng in (("Scout", "sb", self.scout_beacons), ("Relay", "rb", self.beacons)):
+        for role, edge in (("Scout", "sb"), ("Relay", "rb")):
             link = self.links[edge]
-            fields = dict(base_dbm=link["dbm"] if rng.random() < link["p"] else None)
+            received = self.scout_beacons.random() < link["p"] if role == "Scout" else heard[1]
+            fields = dict(base_dbm=link["dbm"] if received else None)
             if role == "Scout":
                 panel = PANELS[min(len(self.photos), 2)]
                 fields.update(last_base_ack_seq=sum(tr.confirmed for tr in self.transfers.values()),
@@ -104,8 +114,11 @@ class MultiAgentEnv:
                 self.local[role] = self.sensors[role].local_state(self.intent[role], **fields)
             else:
                 self.local[role] = LocalState(self.poses[role], self.intent[role], **fields)
-        self.inboxes = self.peers.advance(self.tick, self.links["sr"],
-                                          self.local["Scout"], self.local["Relay"])
+        if self.setup == "direct":
+            self.inboxes = {r: self.peers.inboxes[r].read(self.time) for r in ROLES}
+        else:
+            self.inboxes = self.peers.advance(self.tick, self.links["sr"],
+                                              self.local["Scout"], self.local["Relay"])
 
     def _observe(self):
         progress = dict(captured=tuple(self.photos), confirmed=tuple(self.score.acks))
@@ -119,6 +132,8 @@ class MultiAgentEnv:
                 decisions[role] = scout_decision(self.layout, *args, **progress)
             else:
                 decisions[role] = relay_decision(self.layout, *args)
+            if role == "Relay" and self.setup != "mobile":
+                decisions[role].mask[1:] = False
             decisions[role].mask.setflags(write=False)
             decisions[role].observation.setflags(write=False)
         self.decisions = decisions
@@ -144,17 +159,13 @@ class MultiAgentEnv:
         if math.dist(self.poses["Scout"][:2], self.layout.panels[panel]) > .10:
             # A noisy estimate alone cannot certify a valid inspection.
             return
-        # The first render after switching from the Relay can differ by a few
-        # pixels. Settle the camera at this same physics tick before encoding.
-        renderer = self._camera()
-        renderer.update_scene(self.data, camera=self.prefixes["Scout"] + "front_camera")
-        renderer.render()
-        photo = capture(renderer, self.data, self.prefixes["Scout"])
+        photo = inspection_frame(self._camera(), self.data, self.prefixes["Scout"])
         if photo in self.photos.values():
             raise RuntimeError("Repeated inspection image")
         self.photos[panel] = photo
         self.events[panel] = dict(capture=self.time, sha256=hashlib.sha256(photo).hexdigest())
-        self.transfers[panel] = Transfer(photo, via_relay=True, seed=self.seed + 1000 + index)
+        self.transfers[panel] = Transfer(photo, via_relay=self.setup != "direct",
+                                         seed=self.seed + 1000 + index)
 
     def _deliver(self):
         for panel, transfer in self.transfers.items():
@@ -185,6 +196,10 @@ class MultiAgentEnv:
                 intent = "returning"
             self.intent[role] = intent
             steer(self.data, role, speed, turn)
+        return self._advance_physics()
+
+    def _advance_physics(self):
+        """Integrate one pair of motor commands, also used to verify recorded controls."""
         mj.mj_step(self.model, self.data, nstep=self.substeps)
         mj.mj_forward(self.model, self.data)
         self.tick += 1

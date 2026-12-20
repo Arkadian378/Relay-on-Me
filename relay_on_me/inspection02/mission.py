@@ -12,7 +12,7 @@ import numpy as np
 from relay_on_me import ROOT
 from relay_on_me.local_motion import HZ, capture, load_scene, pose, steer
 from relay_on_me.radio import Channel, Transfer
-from relay_on_me.inspection02.camera import LENS_M, NEAR_M, configure_camera
+from relay_on_me.inspection02.camera import LENS_M, NEAR_M, configure_camera, inspection_frame
 from relay_on_me.inspection02.physics import WHEEL_TORQUE_NM, configure_drive
 from relay_on_me.inspection02.peer import LocalState, PeerNetwork
 from relay_on_me.inspection02.replay import build_replay
@@ -276,7 +276,8 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
                 if wait == 4:
                     if math.dist(scout[:2], target) > 0.10:
                         raise RuntimeError(f"Missed panel {name} at {scout}")
-                    photo = capture(renderer, data, prefixes["Scout"])
+                    shutter = inspection_frame if planar else capture
+                    photo = shutter(renderer, data, prefixes["Scout"])
                     if photo in photos.values():
                         raise RuntimeError("Repeated photo")
                     photos[name] = photo
@@ -334,6 +335,7 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
         summary.update(source="generated", environment=layout.geometry())
         if planar:
             summary["fixed_xy"] = layout.fixed_xy
+            summary["camera"]["settled"] = True
     if peers:
         summary["peer_protocol"] = peers.summary()
     (folder/"summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

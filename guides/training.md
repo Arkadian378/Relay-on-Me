@@ -91,6 +91,45 @@ with MultiAgentEnv(layout, mode="state") as env:
 
 Run `python -m unittest -v tests.test_multiagent` with the local scene export to exercise the loop.
 
+## Reference strategy validation
+
+The [offline validator](../relay_on_me/diagnostics/validate_baselines.py) consumes completed V2 runs from the dashboard. Select a custom, training or evaluation layout and run the five reference methods. Pass the parent of the method directories containing `summary.json` and `trace.jsonl`. Reports go to a new directory under `.dist/runs/validation-*`. Use `--mode vision` to exercise RGB and odometry during the discrete run.
+
+```powershell
+python -m relay_on_me.diagnostics.validate_baselines .dist/inspection02/<run-directory>
+```
+
+The validator performs two separate checks.
+
+1. Replay wheel commands and shutter times at 10 Hz. MuJoCo recomputes trajectories, radio links, beacon reception, JPEGs, fragment progress, delivery, ACKs and terminal events. A divergence records its first simulation time and causes a failing exit. Early V2 traces used single-render JPEGs. Their hash differences are reported separately. New V2 recordings use the same camera settling pass as the multi-agent environment and require matching hashes.
+2. Reset and run the corresponding strategy through `step()`. Check the totals against the full episode reward and verify every confirmed file. The report retains individual actions, events, rewards, distances and the reference metrics. Compare these results separately from motor replay. The 1 Hz strategies choose a discrete shutter action and can resume motion at the next decision. The original controller can react every 100 ms.
+
+| Method | Environment setup | Behavior at 1 Hz |
+|---|---|---|
+| Direct | direct | One hop, Relay disabled, wait for ACK |
+| Return | direct | One hop, leave after capture and return after C if needed |
+| Fixed | fixed | Relay starts at the calibrated site and holds |
+| Deploy | mobile | Drive to probe 0 and hold |
+| Reactive | mobile | Use the last second of beacon samples to select probe or hold |
+
+With waiting enabled the Scout can leave A and B after 16 seconds and stays at C. The immediate-departure option applies to all methods. Direct then coincides with Return and the dashboard runs only Return. Fixed and direct mask all Relay motion. Direct also disables peer messages. The mobile setup remains the training default.
+
+### Development check on 20 December 2026
+
+All layouts used custom geometry seed 7. The table counts matched State runs. Both controllers produced the same number of successes on each row.
+
+| Layout | Radio seed | Wall loss | Departure rule | Successes / runs |
+|---|---:|---:|---|---:|
+| Warehouse U | 7 | 38 dB | Wait except Return | 1 / 5 |
+| Warehouse U | 7 | 38 dB | Immediate | 4 / 4 |
+| Warehouse U | 7 | 12 dB | Wait except Return | 1 / 5 |
+| Office L | 19 | 38 dB | Wait except Return | 1 / 5 |
+| Open field rectangle | 19 | 12 dB | Wait except Return | 5 / 5 |
+
+Across 36,500 replay samples the physical and transfer checks passed. Of 72 historical JPEGs, 50 differed in bytes from the settled renders. Fragment counts and ACK times still matched in replay. In the discrete runs all 24 pairs agreed on outcome, ACK count and on-site ACK count. Completion times differed by −2.0 to +4.2 seconds among successes. The two Warehouse 38 dB rows repeat the same Return configuration. This small, paired check tests the environment and cannot establish learned-policy performance.
+
+After aligning V2 capture, nine new Warehouse U 38 dB checks covered all five methods in Vision with the standard departure rules and four in State with immediate departure. All 27 replayed JPEG hashes matched across 14,490 samples. The discrete runs again matched the reference outcomes, with five successes and four timeouts. Neither check uses trained policies.
+
 ## Training logs
 
 [Training](http://127.0.0.1:8765/#training) is a read-only local monitor. It shows the latest benchmark before a policy exists. Training and evaluation are separate processes. The monitor polls every five seconds while visible. Curves and the metrics CSV cover the most recent 2,000 logged updates. Checkpoints remain listed across the full log.
