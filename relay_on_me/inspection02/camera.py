@@ -6,6 +6,7 @@ import mujoco as mj
 import numpy as np
 
 from relay_on_me import ROOT
+from relay_on_me.inspection02.physics import configure_drive
 from relay_on_me.inspection02.warehouse import ARCHIVE
 from relay_on_me.local_motion import capture, load_scene, steer
 
@@ -50,6 +51,7 @@ def self_pixels(renderer, model, data, prefix):
 def diagnose(folder):
     """Compare mounts at identical poses and verify a new frame after driving."""
     model, prefixes = load_scene(ARCHIVE)
+    configure_drive(model)
     data = mj.MjData(model)
     steps = round(1 / model.opt.timestep)
     mj.mj_step(model, data, nstep=steps)

@@ -13,6 +13,7 @@ from relay_on_me import ROOT
 from relay_on_me.local_motion import HZ, capture, load_scene, pose, steer
 from relay_on_me.radio import Channel, Transfer
 from relay_on_me.inspection02.camera import LENS_M, NEAR_M, configure_camera
+from relay_on_me.inspection02.physics import WHEEL_TORQUE_NM, configure_drive
 from relay_on_me.inspection02.replay import build_replay
 from relay_on_me.inspection02.warehouse import ARCHIVE, BASE, PANELS, WALLS, boxes, offline_scene
 
@@ -128,6 +129,7 @@ def coverage(samples, via_relay, threshold):
 
 def run(model, prefixes, renderer, method, args, channel, fixed_x, folder):
     depart = method == "return" or args.depart
+    configure_drive(model)
     configure_camera(model, prefixes)
     data = mj.MjData(model)
     if method == "fixed":
@@ -225,6 +227,7 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder):
                    deadline_s=DEADLINE, distance_m=distance, fixed_x=fixed_x, hz=HZ,
                    coverage=coverage(samples[:-1], method in VIA_RELAY, channel.midpoint_dbm),
                    camera=dict(position_in_camera_link_m=LENS_M, near_m=NEAR_M),
+                   wheel_torque_nm=WHEEL_TORQUE_NM,
                    mujoco=mj.__version__, radio=dict(**vars(channel), sigma=args.sigma, loss=args.loss),
                    source="playground" if args.from_playground else "inspection02")
     (folder/"summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

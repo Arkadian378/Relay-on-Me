@@ -41,6 +41,26 @@ class LocalControlTest(unittest.TestCase):
             self.assertNotEqual(before, self.control.frame(role))
             self.control.reset()
 
+    def test_quarter_turn_and_braking(self):
+        for role, parked in (ROLES, ROLES[::-1]):
+            for action, sign in (("left", 1), ("right", -1)):
+                with self.subTest(role=role, action=action):
+                    self.assertEqual(self.control.reset()["wheel_torque_nm"], .16)
+                    for _ in range(5 * HZ):
+                        moving = self.control.step(role, action)
+                        angle = sign * math.degrees(moving[role.lower()][2])
+                        if angle >= 90:
+                            break
+                    self.assertGreaterEqual(angle, 90)
+                    stopped = self.control.step(role, "stop")
+                    settled = self.control.step(role, "stop")
+                    self.assertFalse(settled["collision"])
+                    self.assertLess(settled["distance_m"][parked], .001)
+                    self.assertLess(settled["distance_m"][role], .04)
+                    final = sign * math.degrees(settled[role.lower()][2])
+                    self.assertLess(abs(final - angle), 1)
+                    self.assertLess(abs(final - sign * math.degrees(stopped[role.lower()][2])), .05)
+
     def test_missing_or_invalid_pose_timestamp_brakes_both_rovers(self):
         for offset in (-1 / HZ, 1 / HZ, math.nan):
             self.control.reset()

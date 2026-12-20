@@ -77,6 +77,10 @@ class Inspection02Test(unittest.TestCase):
             folder = Path(tmp)/"reactive"
             result = run(model, prefixes, renderer, "reactive", args, CHANNEL, calibrate(CHANNEL), folder)
             self.assertEqual(result["outcome"], "success")
+            self.assertEqual(result["wheel_torque_nm"], .16)
+            for role in ("Scout", "Relay"):
+                for i in range(4):
+                    self.assertEqual(tuple(model.actuator(f"{role}_drive_{i}").forcerange), (-.16, .16))
             self.assertLessEqual(result["elapsed_s"], 180)
             received = set()
             for name in PANELS:

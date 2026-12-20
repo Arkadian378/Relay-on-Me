@@ -12,6 +12,8 @@ const escapeHTML=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').rep
 const batch=r=>r.id.split('/')[0]
 const isDirect=r=>['direct','return'].includes(r.method)
 const setup=r=>r.camera?'Adjusted':'Original'
+// Inspection 02 summaries before the adjustable wheel limit used 0.10 N·m.
+const torque=r=>number(r.wheel_torque_nm ?? 0.10,2)+' N·m'
 const query=r=>new URLSearchParams({id:r.id})
 let catalog,render,run,rows=[],index=0,tab='mission',manual=false,role='Scout'
 let playing=false,origin,offset,saved,revision=0
@@ -91,7 +93,7 @@ function configure(){
   $('mission').classList.toggle('driving',manual)
   $('mode').disabled=!catalog.control||(!catalog.runs.length&&manual)
   $('mode').innerHTML=manual?icon('play')+'Back to replay':icon('game')+'Drive rovers'
-  $('meta').innerHTML=`Seed <b>${+run.seed}</b><span></span>Walls <b>${+run.radio.wall_db} dB</b>`
+  $('meta').innerHTML=`Seed <b>${+run.seed}</b><span></span>Walls <b>${+run.radio.wall_db} dB</b><span></span>Wheel limit <b>${torque(run)}</b>`
   $('hz').textContent=run.hz+' Hz'
   $('player').hidden=manual
   $('pilot').hidden=!manual
@@ -218,15 +220,15 @@ function table(headers,body){
     '</tr></thead><tbody>'+body.join('')+'</tbody></table></div>'
 }
 function archive(){
-  const columns=['Recorded · UTC','Strategy','Seed','Wall loss','Departure','Camera','ACK','Coverage','Elapsed','Outcome','']
+  const columns=['Recorded · UTC','Strategy','Seed','Wall loss','Departure','Camera','Wheel limit','ACK','Coverage','Elapsed','Outcome','']
   $('runs').innerHTML=`<article><div class="heading"><h2>${icon('archive')}Recorded missions</h2>
     <div class="filters"><input type="search" aria-label="Filter runs" id="filter" placeholder="Filter by strategy, seed, camera…">
     <small id="count"></small><button id="refresh">${icon('reset')}Refresh</button></div></div>
-    <p>Complete recordings from Inspection 02, including timeouts. Compare runs with the same seed, wall loss, departure rule and camera mount.</p>`+
+    <p>Compare runs with the same seed, wall loss, departure rule, camera and wheel torque limit. Earlier recordings used 0.10 N·m per wheel.</p>`+
     table(columns,catalog.runs.map((r,i)=>{
       const date=batch(r).split('-').at(-1).replace(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d).*/,'$1-$2-$3 · $4:$5:$6')
       return `<tr class="${r===run?'current':''}"><td>${date}</td><td>${methods[r.method]}</td><td>${+r.seed}</td>
-        <td>${+r.radio.wall_db} dB</td><td>${r.depart_immediately?'Immediate':'Wait'}</td><td>${setup(r)}</td>
+        <td>${+r.radio.wall_db} dB</td><td>${r.depart_immediately?'Immediate':'Wait'}</td><td>${setup(r)}</td><td>${torque(r)}</td>
         <td>${Object.values(r.events).filter(e=>e.confirmed!=null).length}/3</td>
         <td>${number(100*r.coverage.above_threshold_fraction)}%</td><td>${number(r.elapsed_s)} s</td>
         <td>${escapeHTML(r.outcome)}</td><td><button data-run="${i}">${icon('play')}Replay</button></td></tr>`
@@ -307,7 +309,7 @@ async function toggleMode(){
     if(token!==revision)return
     if(run)saved={run,rows,index}
     manual=true;rows=[r];index=0
-    run={method:'manual',seed:7,radio:{wall_db:38,midpoint_dbm:-72,sigma:2,loss:.02},events:{},hz:10}
+    run={method:'manual',seed:7,radio:{wall_db:38,midpoint_dbm:-72,sigma:2,loss:.02},events:{},hz:10,wheel_torque_nm:r.wheel_torque_nm}
     preprocess(r,0);configure();navigate('mission');camera()
   }catch(err){notice(err.message);$('mode').disabled=false}
 }

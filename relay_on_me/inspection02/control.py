@@ -6,6 +6,7 @@ import mujoco as mj
 from relay_on_me import ROOT
 from relay_on_me.inspection02.camera import configure_camera
 from relay_on_me.inspection02.mission import Radio, verify_scene
+from relay_on_me.inspection02.physics import WHEEL_TORQUE_NM, configure_drive
 from relay_on_me.inspection02.warehouse import ARCHIVE, WALLS, offline_scene
 from relay_on_me.local_motion import HZ, ROLES, capture, load_scene, pose, steer
 from relay_on_me.radio import Channel
@@ -32,6 +33,7 @@ class LocalControl:
     def __init__(self):
         source = ARCHIVE if ARCHIVE.exists() else offline_scene(ROOT / ".dist" / "scene.zip")
         self.model, self.prefixes = load_scene(source)
+        configure_drive(self.model)
         configure_camera(self.model, self.prefixes)
         self.data = mj.MjData(self.model)
         self.steps = round(1 / (HZ * self.model.opt.timestep))
@@ -70,6 +72,7 @@ class LocalControl:
 
     def state(self):
         return dict(t=round(self.sample_time - self.start, 3),
+                    wheel_torque_nm=WHEEL_TORQUE_NM,
                     scout=self.poses["Scout"], relay=self.poses["Relay"],
                     scout_v=self._speed("Scout"), relay_v=self._speed("Relay"),
                     distance_m=self.distance.copy(), links=self.links,

@@ -28,7 +28,9 @@ The [dashboard](../README.md#local-dashboard) projects the shared box geometry a
 
 Manual driving shares one simulation per server. Each request advances at most 100 ms of simulated time. Between requests physics pauses. Stale or future pose timestamps on the simulation clock trigger a brake pulse. A detected collision freezes the simulation until reset. The feed updates with each command. The manual radio monitor uses seed 7 and 38 dB walls. Its coverage and outage counters use samples since entering manual mode or resetting. Manual driving does not run a photo transfer or save a mission. Replay and manual CSVs include time, poses, link levels and cumulative time under threshold.
 
-The rover cards show signed yaw rate in degrees per second, computed from consecutive headings with angle wrapping. A stationary turn can show almost zero linear speed. In the approximate four-wheel model, opposite wheel speeds require lateral slip. With the 0.10 N·m per-wheel torque cap and manual wheel targets of ±0.30 m/s, the first 90° turn took 11.3 s left and 11.2 s right. A separate local experiment at 0.16 N·m took 4.2 and 4.3 s. The higher limit has no hardware calibration. All standard runs retain 0.10 N·m. The autonomous controller also limits the differential wheel target to 0.18 m/s and slows near alignment.
+The rover cards show signed yaw rate in degrees per second, computed from consecutive headings with angle wrapping. A stationary turn can show almost zero linear speed. In the approximate four-wheel model, opposite wheel speeds require lateral slip. [Inspection 02 physics](../relay_on_me/inspection02/physics.py) sets a **0.16 N·m per-wheel limit** for both rovers in manual and autonomous driving. This is a simulation setting without hardware calibration. The dashboard shows the limit recorded in each summary. Earlier recordings without this field used 0.10 N·m.
+
+At manual wheel targets of ±0.30 m/s, the first sample past 90° arrived at 4.2 s left and 4.3 s right, down from 11.3 and 11.2 s. The right turn reached 93.46° before the stop command at 10 Hz. Braking added less than 0.4° on either side. The autonomous controller limits the differential wheel target to 0.18 m/s and slows near alignment. Its three turns into the aisles took 7.2, 7.2 and 7.5 s on the reactive run with seed 7 and 38 dB walls.
 
 ## SDK v0 position feedback
 
@@ -56,28 +58,28 @@ The simulation uses approximate wheel contacts from [local_motion.py](../relay_o
 
 Each summary includes the time of capture, arrival and final ACK when available, payload hash, attempts, drops and whether the Scout was still within 10 cm of the inspection point at ACK. Coverage measures time above or at the nominal threshold on every required hop. Packet loss can occur even during nominal coverage. Collision checks sample contacts at the 10 Hz control rate. The tests include an offline end-to-end mission when either export is present. The experiment uses no hosted physics or trained policy.
 
-## Local results with the adjusted camera
+## Local results with the adjusted camera and 0.16 N·m wheel limit
 
-The following times in simulated seconds come from the Inspection 02 export run in MuJoCo 3.17.0, with default shadowing and extra losses. Reproduce the four comparisons with seeds 7 and 19 and wall losses of 38 and 12 dB. The adjusted camera changes JPEG sizes and packet timing. Earlier results with the original camera belong to a separate series.
+The following times in simulated seconds come from the Inspection 02 export run in MuJoCo 3.17.0, with default shadowing and extra losses. Reproduce the four comparisons with seeds 7 and 19 and wall losses of 38 and 12 dB. Filter the dashboard archive by `0.16` to isolate these runs. Different torque limits change the paths, capture times and JPEG sizes, so compare strategies within one setup.
 
 | Wall loss | Seed | Direct | Return | Fixed | Deploy | Reactive |
 |---|---:|---|---:|---:|---:|---:|
-| 38 dB | 7 | 2/3 at 180 s | 126.3 | 145.3 | 145.3 | 141.4 |
-| 38 dB | 19 | 2/3 at 180 s | 126.6 | 146.3 | 146.3 | 143.4 |
-| 12 dB | 7 | 2/3 at 180 s | 124.5 | 138.4 | 138.4 | 139.4 |
-| 12 dB | 19 | 2/3 at 180 s | 125.4 | 141.9 | 141.9 | 156.4 |
+| 38 dB | 7 | 2/3 at 180 s | 98.3 | 117.3 | 117.3 | 113.0 |
+| 38 dB | 19 | 2/3 at 180 s | 98.6 | 118.3 | 118.3 | 115.0 |
+| 12 dB | 7 | 2/3 at 180 s | 98.0 | 113.5 | 113.5 | 123.0 |
+| 12 dB | 19 | 2/3 at 180 s | 98.6 | 112.5 | 112.5 | 117.5 |
 
-Returning from each panel finished fastest in these four trials and required the Scout to travel 25.3–25.9 m compared with 22.8 m for the other strategies. With the reactive relay, the Scout received each confirmation before leaving the corresponding inspection point. With 38 dB walls this strategy reduced the longest interval below the signal threshold from 21.2 s for either fixed approach to 8.4–8.6 s. At 12 dB both fixed approaches finished ahead of the reactive one. The deployed Relay reached its static position before the first capture. Two seeds on one map are an initial comparison only.
+Returning from each panel finished fastest in these four trials and required the Scout to travel 26.1 m compared with 23.0 m for the other strategies. With the reactive relay, the Scout received each confirmation before leaving the corresponding inspection point. With 38 dB walls this strategy reduced the longest interval below the signal threshold from 20.5 s for either fixed approach to 8.6 s. At 12 dB both fixed approaches finished ahead of the reactive one. The deployed Relay reached its static position before the first capture. Two seeds on one map are an initial comparison only.
 
 ## Controlling for the Scout's waiting time
 
-Add `--depart` to each mission command to have the Scout leave every panel immediately after capture. The direct link is then identical to the return strategy and appears only once. The fixed relay keeps the same calibrated location as in the original comparison. The Scout captures A, B and C at 24.4, 71.9 and 118.9 s in every run. These photos take 14, 13 and 13 fragments respectively. The experiment ends on the last ACK, so the distance travelled after C can still vary.
+Add `--depart` to each mission command to have the Scout leave every panel immediately after capture. The direct link is then identical to the return strategy and appears only once. The fixed relay keeps the same calibrated location as in the original comparison. The Scout captures A, B and C at 18.0, 54.4 and 90.9 s in every run. Each photo takes 13 fragments. The experiment ends on the last ACK, so the distance travelled after C can still vary.
 
 | Wall loss | Seed | Direct return | Fixed | Deploy | Reactive |
 |---|---:|---:|---:|---:|---:|
-| 38 dB | 7 | 126.3 | 124.1 | 124.1 | 126.6 |
-| 38 dB | 19 | 126.6 | 124.6 | 124.6 | 127.1 |
-| 12 dB | 7 | 124.5 | 124.6 | 124.6 | 126.6 |
-| 12 dB | 19 | 125.4 | 124.6 | 124.6 | 127.1 |
+| 38 dB | 7 | 98.3 | 96.1 | 96.1 | 98.6 |
+| 38 dB | 19 | 98.6 | 96.6 | 96.6 | 99.1 |
+| 12 dB | 7 | 98.0 | 96.1 | 96.1 | 98.6 |
+| 12 dB | 19 | 98.6 | 96.6 | 96.6 | 98.1 |
 
-Both fixed strategies were fastest in three comparisons. At 12 dB with seed 7, direct return led by one 100 ms tick. The fixed relay beat the reactive relay in all four comparisons. The return trials are repeated controls using the same seeds.
+Both fixed strategies were fastest in all four comparisons. The return trials are repeated controls using the same seeds.
