@@ -12,6 +12,45 @@ A receiver accepts increasing sequence numbers. Elapsed time since acceptance us
 
 [Mission control](http://127.0.0.1:8765/) shows the two receipt ages. [Telemetry](http://127.0.0.1:8765/#telemetry) shows each inbox at the selected sample, plus packet totals for completed recordings. Freshness is the fraction of samples with a usable peer message. Coverage measures time above a signal threshold. They answer different questions. The CSV includes per-receiver sequence number, age, validity and received power. Older traces lack these fields.
 
+## MAPPO-State v1
+
+[Policy inputs](../relay_on_me/inspection02/policy.py) and [training rewards](../relay_on_me/inspection02/rewards.py) are standalone components for generated V2 maps. The five existing controllers still run the missions. Connecting the components to a multi-agent reset and step loop comes next. The planned networks use separate 256 × 256 Tanh MLPs and a centralized critic with a value per rover. No trained weights exist yet.
+
+| Consumer | Float32 inputs | Outputs planned |
+|---|---:|---|
+| Scout | 43 | 4 action logits |
+| Relay | 58 | 7 action logits |
+| Central critic | 115 | 2 values |
+
+Each actor takes its own simulated XY and yaw, local receiver data and known landmarks. Coordinates are normalized by the maximum map side of 16 m. Yaw uses sine and cosine. Received power uses a presence bit and a clipped value centered at −72 dBm with scale 60 dB. The simulator supplies pose directly. RGB remains the inspection payload. Vision-based localization and a vision policy are separate future experiments.
+
+The first 34 values encode time remaining, pose validity, XY from the map's lower left corner, heading, base offset, received base beacon, peer validity, age availability and normalized age, peer RSSI, relative peer pose, reported base beacon, seven intent flags and three panel offsets. Pass a decoded `Inbox.read()` for the receiving rover. Missing, invalid and stale payloads lose all peer features except age metadata. Only supply base RSSI for a beacon the receiver actually heard.
+
+- Scout adds three shutter flags, three ACK flags, home offset and capture readiness. Its action order is hold, advance to the first uncaptured panel in A–B–C order, capture, return to its spawn. Capture requires the controller to be holding within 10 cm of the target. An outstanding ACK enables return away from home. Advance remains available after a shot even while delivery is pending. Returning only changes the navigation goal. It does not switch the radio path or guarantee coverage.
+- Relay adds the reported panel, capture fraction, ACK availability and count, then six goal slots with presence and XY offset. Its actions are hold, go to the sampled site nearest the base, go to the site nearest the last fresh Scout position, and select one of up to four precomputed probe sites. These sites retain the V2 restriction on crossing the Scout route. Distinct actions can lead to the same site. The Relay never reads the Scout's event table.
+
+Apply the boolean `Decision.mask` before sampling logits. Hold is always available and is the only action with an invalid own pose. `decode(index)` rejects masked choices and returns an action name and optional destination. Route following and shutter execution belong to the controller. The critic alone receives both observation vectors, both action masks and the three live delivery probabilities (Scout–Relay, Relay–Base, Scout–Base).
+
+### Rewards and termination
+
+Create one `MissionRewards()` per episode. Pass cumulative mission events and odometers to `advance` through the final physics sample. Use local capture and confirmation IDs for Scout observations. Keep the reward calculator and central data outside both actors.
+
+| Provisional term | Points |
+|---|---:|
+| First ACK per distinct panel photo | +30 |
+| ACK within 10 cm of the corresponding panel | +10 extra |
+| Three confirmed photos by 180 s | +100 once |
+| Time elapsed | −0.10 per second |
+| Outstanding photos, from capture to ACK or episode end | −0.05 per photo per second |
+| Timeout | −50 |
+| Collision | −70 including failure |
+| Scout only | +2 per new photo |
+| Each rover individually | −0.02 per metre travelled |
+
+The two actor rewards already include the team term. A collision ends the episode before the success check. Otherwise the final ACK at exactly 180 s counts as success. Terminal episodes reject further updates. Reward weights are starting hypotheses. Compare completion, latency and on-site ACKs separately when evaluating policies.
+
+Run `python -m unittest -v tests.test_policy` to check the contract offline.
+
 ## Training logs
 
 [Training](http://127.0.0.1:8765/#training) is a read-only local monitor. It shows the latest benchmark before a policy exists. Training and evaluation are separate processes. The monitor polls every five seconds while visible. Curves and the metrics CSV cover the most recent 2,000 logged updates. Checkpoints remain listed across the full log.
