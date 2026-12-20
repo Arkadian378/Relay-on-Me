@@ -4,19 +4,19 @@ The Scout visits three warehouse aisles in sequence. A mission succeeds when all
 
 ## Reproduce the experiment
 
-Follow the Python 3.12 and Cyberwave setup in the [README](README.md). Install the local dependencies, then export the existing **Relay on Me - Inspection 02** scene. The export needs a Cyberwave key and network access. In a workspace without this scene, use `--build` once in place of `--export` to create the scene and both twins. These commands leave the Playground and Inspection 01 intact.
+Follow the Python 3.12 and Cyberwave setup in the [README](../README.md). From the repository root, install the local dependencies, then export the existing **Relay on Me - Inspection 02** scene. The export needs a Cyberwave key and network access. In a workspace without this scene, use `--build` once in place of `--export` to create the scene and both twins. These commands leave the Playground and Inspection 01 intact.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-local.txt
-.\.venv\Scripts\python.exe sync_inspection02.py --export
-.\.venv\Scripts\python.exe inspection02.py --seed 7
-.\.venv\Scripts\python.exe inspection02.py --seed 7 --wall-db 12
-.\.venv\Scripts\python.exe -m unittest -v test_inspection02
+.\.venv\Scripts\python.exe -m relay_on_me.inspection02.sync --export
+.\.venv\Scripts\python.exe -m relay_on_me.inspection02.mission --seed 7
+.\.venv\Scripts\python.exe -m relay_on_me.inspection02.mission --seed 7 --wall-db 12
+.\.venv\Scripts\python.exe -m unittest -v tests.test_inspection02
 ```
 
-The mission and replay run offline. Rendering requires OpenGL. If only the original two-rover Playground export is available at `.dist/scene.zip`, add `--from-playground` to the mission command. This reconstructs the 25 boxes in memory from [warehouse02.py](warehouse02.py), using the same centres and dimensions as the Cyberwave primitives. The source is recorded in each summary. The renderer and exported materials can change JPEG sizes across sources, so keep the source constant when comparing trials.
+The mission and replay run offline. Rendering requires OpenGL. If only the original two-rover Playground export is available at `.dist/scene.zip`, add `--from-playground` to the mission command. This reconstructs the 25 boxes in memory from [the warehouse geometry](../relay_on_me/inspection02/warehouse.py), using the same centres and dimensions as the Cyberwave primitives. The source is recorded in each summary. The renderer and exported materials can change JPEG sizes across sources, so keep the source constant when comparing trials.
 
-Open the printed `inspection02.html` to select a strategy, play back at 4× speed or scrub through recorded samples. The initial view shows the final state. The map shows the links in use and marks signal levels below −72 dBm in red. Each strategy has its own directory under `.dist/inspection02/<seed>-<UTC>/` with a summary, a 10 Hz trace and JPEGs. A file named `base_A.jpg` exists only after the base has reassembled and verified the image. An ACK may still be in flight. To regenerate the replay, run `python replay02.py <run-folder>` with the directory containing the strategy directories.
+Open the printed `inspection02.html` to select a strategy, play back at 4× speed or scrub through recorded samples. The initial view shows the final state. The map shows the links in use and marks signal levels below −72 dBm in red. Each strategy has its own directory under `.dist/inspection02/<seed>-<UTC>/` with a summary, a 10 Hz trace and JPEGs. A file named `base_A.jpg` exists only after the base has reassembled and verified the image. An ACK may still be in flight. To regenerate the replay, run `python -m relay_on_me.inspection02.replay <run-folder>` with the directory containing the strategy directories.
 
 ## Strategies and assumptions
 
@@ -32,7 +32,7 @@ Use `--method reactive` to run a single strategy. The default runs all five. At 
 
 The calibration searches 86 positions at 10 cm intervals from x = 0 to 8.5 m on the relay lane at y = 0.75 m. For each panel it estimates the expected service time of a 15-fragment JPEG using the two nominal link probabilities, including both ACK hops. It caps the estimated wait at A and B at 16 seconds and minimizes the summed waits. This deterministic approximation ignores shadowing, extra losses and transfers during motion. The selected position is a candidate for this lane. Other feasible locations and richer control policies could improve it.
 
-The simulation uses approximate wheel contacts from [local_motion.py](local_motion.py) and the channel and transfer model from [radio.py](radio.py). Default wall attenuation is 38 dB. Each link has independent Gaussian shadowing with a 2 second correlation time and 2 dB standard deviation. Extra independent loss is 2% per hop. Change these with `--wall-db`, `--sigma` and `--loss` (fraction). Match seeds and channel settings across strategies. The simulator draws the same shadowing sequence for each link at each tick for a given seed. Actual packet timings differ across strategies. The radio model is synthetic and uncalibrated.
+The simulation uses approximate wheel contacts from [local_motion.py](../relay_on_me/local_motion.py) and the channel and transfer model from [radio.py](../relay_on_me/radio.py). Default wall attenuation is 38 dB. Each link has independent Gaussian shadowing with a 2 second correlation time and 2 dB standard deviation. Extra independent loss is 2% per hop. Change these with `--wall-db`, `--sigma` and `--loss` (fraction). Match seeds and channel settings across strategies. The simulator draws the same shadowing sequence for each link at each tick for a given seed. Actual packet timings differ across strategies. The radio model is synthetic and uncalibrated.
 
 Each summary includes the time of capture, arrival and final ACK when available, payload hash, attempts, drops and whether the Scout was still within 10 cm of the inspection point at ACK. Coverage measures time above or at the nominal threshold on every required hop. Packet loss can occur even during nominal coverage. Collision checks sample contacts at the 10 Hz control rate. The tests include an offline end-to-end mission when either export is present. The experiment uses no hosted physics or trained policy.
 

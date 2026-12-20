@@ -8,12 +8,12 @@ import time
 from collections import Counter
 from datetime import datetime, timezone
 from importlib.metadata import version
-from pathlib import Path
 
 from cyberwave import Cyberwave
 from dotenv import dotenv_values
 
-ROOT = Path(__file__).resolve().parent
+from relay_on_me import ROOT
+
 ASSET = "waveshare/ugv-beast"
 PROJECT = "Relay on Me"
 SCENE = "Relay on Me - Playground"

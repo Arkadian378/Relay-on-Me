@@ -3,7 +3,7 @@ import base64
 import json
 from pathlib import Path
 
-from warehouse02 import BASE, PANELS, WALLS
+from relay_on_me.inspection02.warehouse import BASE, PANELS, WALLS
 
 
 def build_replay(folder):
@@ -26,7 +26,7 @@ def build_replay(folder):
     if not runs:
         raise ValueError(f"No recorded runs in {folder}")
     data = dict(runs=runs, walls=list(WALLS.values()), base=BASE, panels=PANELS)
-    template = Path(__file__).with_name("replay02.html").read_text(encoding="utf-8")
+    template = Path(__file__).with_name("replay.html").read_text(encoding="utf-8")
     output = folder / "inspection02.html"
     output.write_text(template.replace("/*DATA*/null", json.dumps(data, allow_nan=False)
                                       .replace("<", "\\u003c")), encoding="utf-8")

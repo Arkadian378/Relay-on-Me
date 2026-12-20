@@ -7,12 +7,16 @@ from types import SimpleNamespace
 
 import mujoco as mj
 
-from inspection02 import (HZ, LANE_Y, MAX_X, Probe, Radio, calibrate, command,
-                          coverage, run)
-from local_motion import ROOT, load_scene
-from radio import Channel
-from replay02 import build_replay
-from warehouse02 import ARCHIVE, BASE, PANELS, WALLS, boxes, objects, offline_scene
+from relay_on_me import ROOT
+from relay_on_me.inspection02.mission import (
+    LANE_Y, MAX_X, Probe, Radio, calibrate, command, coverage, run,
+)
+from relay_on_me.inspection02.replay import build_replay
+from relay_on_me.inspection02.warehouse import (
+    ARCHIVE, BASE, PANELS, WALLS, boxes, objects, offline_scene,
+)
+from relay_on_me.local_motion import HZ, load_scene
+from relay_on_me.radio import Channel
 
 CHANNEL = Channel(tuple(WALLS.values()))
 

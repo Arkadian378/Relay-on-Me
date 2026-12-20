@@ -1,6 +1,6 @@
 import unittest
 
-from radio import Channel, ReactiveRelay, Transfer, crosses
+from relay_on_me.radio import Channel, ReactiveRelay, Transfer, crosses
 
 
 def links(sr=1, rb=1, sb=1):

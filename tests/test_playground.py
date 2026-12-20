@@ -3,7 +3,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from demo_minimal import check_motion, resolve
+from relay_on_me.diagnostics.playground import check_motion, resolve
 
 
 def sample(x, count):

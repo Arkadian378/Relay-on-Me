@@ -5,17 +5,20 @@ we add approximate wheel contacts and velocity servos in memory only.
 This script neither connects to Playground nor estimates its actual poses.
 """
 import argparse
+import io
 import json
 import math
 import zipfile
 from datetime import datetime, timezone
-from pathlib import Path
 from xml.etree import ElementTree as ET
 
 import mujoco as mj
 import numpy as np
+from PIL import Image
 
-ROOT = Path(__file__).resolve().parent
+from relay_on_me import ROOT
+
+HZ = 10
 RADIUS = 0.04  # metres, provisional (not a calibrated Beast model)
 SPEED = 0.2
 ROLES = ("Scout", "Relay")
@@ -51,6 +54,25 @@ def load_scene(path):
                           joint=joint.get("name"), kv="0.1", forcerange="-0.1 0.1")
     model = mj.MjModel.from_xml_string(ET.tostring(scene, encoding="unicode"), assets)
     return model, prefixes
+
+
+def pose(data, prefix):
+    body = data.body(prefix + "base_footprint")
+    return (*map(float, body.xpos[:2]), math.atan2(body.xmat[3], body.xmat[0]))
+
+
+def steer(data, role, speed, differential=0.0):
+    for i in range(4):
+        delta = -differential if i < 2 else differential
+        data.actuator(f"{role}_drive_{i}").ctrl[0] = (speed + delta) / RADIUS
+
+
+def capture(renderer, data, prefix):
+    renderer.update_scene(data, camera=prefix + "front_camera")
+    rgb = renderer.render()
+    buf = io.BytesIO()
+    Image.fromarray(rgb).save(buf, "JPEG", quality=86)
+    return buf.getvalue()
 
 
 def trial(model, prefixes, order, log):

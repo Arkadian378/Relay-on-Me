@@ -1,5 +1,5 @@
 """Passive Cyberwave Playground diagnostic. Open Simulate > Playground, enable
-physics and keep the tab active while running python pose_probe.py --seconds 30.
+physics and keep the tab active while running python -m relay_on_me.diagnostics.pose_probe --seconds 30.
 No commands, scene writes or cloud physics. Move a twin in the UI during the
 window to distinguish a stationary stream from one tracking a moving rover.
 """
@@ -17,7 +17,7 @@ from cyberwave.data.state_representation import cartesian_pose_from_direct_paylo
 from cyberwave.frame_states_contracts import TwinFramePosesPayload
 from cyberwave.mqtt import pass_message
 
-from demo_minimal import ASSET, playground_client, prepare
+from relay_on_me.diagnostics.playground import ASSET, playground_client, prepare
 
 
 def xyz(position):

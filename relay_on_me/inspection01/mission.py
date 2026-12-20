@@ -1,7 +1,6 @@
 """Inspection 01. Drive the exported Cyberwave scene and transmit one camera image."""
 import argparse
 import hashlib
-import io
 import json
 import math
 import random
@@ -9,27 +8,15 @@ from datetime import datetime, timezone
 
 import mujoco as mj
 import numpy as np
-from PIL import Image
 
-from local_motion import RADIUS, ROOT, load_scene
-from radio import Channel, ReactiveRelay, Transfer
-from replay import build_replay
-from warehouse import ARCHIVE, BASE, ELBOW, POI, WALLS
+from relay_on_me import ROOT
+from relay_on_me.local_motion import HZ, capture, load_scene, pose, steer
+from relay_on_me.radio import Channel, ReactiveRelay, Transfer
+from relay_on_me.inspection01.replay import build_replay
+from relay_on_me.inspection01.warehouse import ARCHIVE, BASE, ELBOW, POI, WALLS
 
 METHODS = ("direct", "parked", "corner", "reactive")
-HZ = 10
 DEADLINE = 65
-
-
-def pose(data, prefix):
-    body = data.body(prefix + "base_footprint")
-    return (*map(float, body.xpos[:2]), math.atan2(body.xmat[3], body.xmat[0]))
-
-
-def steer(data, role, speed, differential=0.0):
-    for i in range(4):
-        delta = -differential if i < 2 else differential
-        data.actuator(f"{role}_drive_{i}").ctrl[0] = (speed + delta) / RADIUS
 
 
 def scout_command(state, xyh):
@@ -50,14 +37,6 @@ def scout_command(state, xyh):
     error = math.atan2(target[1]-y, target[0]-x) - heading
     speed = min(0.39, 3*math.dist((x, y), target))
     return state, speed, max(-0.12, min(0.12, error*0.31))
-
-
-def capture(renderer, data, prefix):
-    renderer.update_scene(data, camera=prefix + "front_camera")
-    rgb = renderer.render()
-    buf = io.BytesIO()
-    Image.fromarray(rgb).save(buf, "JPEG", quality=86)
-    return buf.getvalue()
 
 
 def verify_layout(model, data):

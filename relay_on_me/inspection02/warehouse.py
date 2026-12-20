@@ -1,13 +1,17 @@
 """Inspection 02 geometry shared by the Cyberwave primitives and the local scene."""
-from pathlib import Path
 from io import BytesIO
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from warehouse import Primitive, Position
+from cyberwave.rest.models.environment_procedural_primitive_create_schema import (
+    EnvironmentProceduralPrimitiveCreateSchema as Primitive,
+)
+from cyberwave.rest.models.position import Position
+
+from relay_on_me import ROOT
 
 SCENE = "Relay on Me - Inspection 02"
-ARCHIVE = Path(__file__).resolve().parent / ".dist" / "inspection02.zip"
+ARCHIVE = ROOT / ".dist" / "inspection02.zip"
 BASE = (-1.0, 0.25)
 PANELS = {"A": (1.5, -3.85), "B": (4.5, -3.85), "C": (7.5, -3.85)}
 WALLS = {

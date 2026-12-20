@@ -1,16 +1,58 @@
-# Documentazione e appunti locali di Relay on Me
+# Private project notes and research
 /docs/
 /RESEARCH_LOG.md
 /agent.md
 /AGENTS.md
+/.agents/
+/.codex/
 
-# Credenziali locali
+# Local credentials
 .env
 .env.*
 !.env.example
+/.aws/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
 
-# Local Python runtime and generated files
+# Simulation exports, recordings and training outputs
 /.dist/
-/.venv/
+/runs/
+/outputs/
+/checkpoints/
+/wandb/
+*.zip
+*.zip.tmp
+*.jsonl
+*.log
+*.pt
+*.pth
+*.ckpt
+MUJOCO_LOG.TXT
+
+# Virtual environments, Python caches and builds
+.venv/
+/venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+/build/
+/dist/
+
+# Editor and operating system files
+/.vscode/
+/.idea/
+*.swp
+*~
+Thumbs.db
+Desktop.ini
+.DS_Store

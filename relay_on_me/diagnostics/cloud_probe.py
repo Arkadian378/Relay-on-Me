@@ -10,9 +10,10 @@ from importlib.metadata import version
 from PIL import Image, ImageStat
 from cyberwave.mqtt import pass_message
 
-from demo_minimal import ASSET, ROOT, playground_client, prepare, probe
-from pose_probe import Probe
-from warehouse02 import SCENE
+from relay_on_me import ROOT
+from relay_on_me.diagnostics.playground import ASSET, playground_client, prepare, probe
+from relay_on_me.diagnostics.pose_probe import Probe
+from relay_on_me.inspection02.warehouse import SCENE
 
 
 def frame(scout, folder, phase):

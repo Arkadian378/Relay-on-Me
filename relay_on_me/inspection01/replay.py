@@ -3,7 +3,7 @@ import base64
 import json
 from pathlib import Path
 
-from warehouse import BASE, POI, WALLS
+from relay_on_me.inspection01.warehouse import BASE, POI, WALLS
 
 
 def build_replay(folder):

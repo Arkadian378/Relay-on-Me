@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from pose_probe import Probe, listen
+from relay_on_me.diagnostics.pose_probe import Probe, listen
 
 
 class ProbeTests(unittest.TestCase):
@@ -70,7 +70,7 @@ class ProbeTests(unittest.TestCase):
             callback(self.pos, SimpleNamespace(topic=root + "position", retain=False))
             callback(self.pos, SimpleNamespace(topic=root + "position", retain=True))
 
-        with patch("pose_probe.time.sleep", side_effect=traffic):
+        with patch("relay_on_me.diagnostics.pose_probe.time.sleep", side_effect=traffic):
             stats = listen(SimpleNamespace(mqtt=mqtt, config=config), pair, 5)
         mqtt.publish.assert_not_called()
         self.assertEqual(len(subscriptions), 5)

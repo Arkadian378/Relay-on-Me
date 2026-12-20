@@ -9,7 +9,8 @@ from cyberwave.rest.models.environment_procedural_primitive_create_schema import
     EnvironmentProceduralPrimitiveCreateSchema as Primitive,
 )
 from cyberwave.rest.models.position import Position
-from demo_minimal import ASSET, ROOT, playground_client, prepare
+from relay_on_me import ROOT
+from relay_on_me.diagnostics.playground import ASSET, playground_client, prepare
 
 SCENE = "Relay on Me - Inspection 01"
 ARCHIVE = ROOT / ".dist" / "inspection.zip"

@@ -5,11 +5,13 @@ from io import BytesIO
 
 import mujoco as mj
 import numpy as np
+from cyberwave.rest.models.environment_procedural_primitive_bulk_create_schema import (
+    EnvironmentProceduralPrimitiveBulkCreateSchema as Batch,
+)
 
-from demo_minimal import ASSET, START_Y, playground_client, prepare
-from local_motion import load_scene
-from warehouse import Batch
-from warehouse02 import ARCHIVE, SCENE, boxes, objects
+from relay_on_me.diagnostics.playground import ASSET, START_Y, playground_client, prepare
+from relay_on_me.local_motion import load_scene
+from relay_on_me.inspection02.warehouse import ARCHIVE, SCENE, boxes, objects
 
 
 def verify_export(data):
