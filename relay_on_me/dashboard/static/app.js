@@ -1,7 +1,7 @@
 import {world,portrait,red,blue} from './scene.js'
 import {$,icon,time,chart,edges} from './ui.js'
 import {feedback} from './feedback.js'
-import {initMaps,mapName} from './maps.js'
+import {initMaps,mapName,sameMap} from './maps.js'
 
 const methods={direct:'Direct',return:'Return to coverage',fixed:'Fixed relay',deploy:'Deploy relay',reactive:'Reactive relay'}
 const states={cruise:'Cruising',south:'Turning',east:'Turning',approach:'Approaching',reverse:'Reversing',hold:'Holding',parked:'Parked'}
@@ -17,11 +17,14 @@ const setup=r=>r.camera?'Adjusted':'Original'
 const torque=r=>number(r.wheel_torque_nm ?? 0.10,2)+' N·m'
 const query=r=>new URLSearchParams({id:r.id})
 let catalog,render,run,rows=[],index=0,tab='mission',manual=false,role='Scout'
-let playing=false,origin,offset,saved,revision=0
+let playing=false,origin,offset,revision=0
+let selected=null,original,ready=false,live=false
+const selectionKey='relay.environment.v1'
 let drive=null,pending=false,timer,brake=false
 
 all('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
-const maps=initMaps({request,show,methods,table,notice,drive:toggleMode,
+const maps=initMaps({request,show,methods,table,notice,select:selectEnvironment,
+  current:()=>selected?.spec,geometry:()=>selected||catalog,go:()=>navigate('mission'),
   replay:async id=>{
     catalog=await request('runs')
     const r=catalog.runs.find(r=>r.id===id)
@@ -38,6 +41,101 @@ async function request(path,options){
   if(!res.ok)throw Error(data.error||res.statusText)
   return data
 }
+const post=(path,data)=>request('maps/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+function selectEnvironment(geometry){
+  if(run&&sameMap(geometry?.spec,selected?.spec))return
+  selected=geometry
+  try{localStorage.setItem(selectionKey,JSON.stringify(selected?.spec||null))}catch{}
+  setupMission()
+}
+function setupMission(){
+  ++revision
+  pause();release(false)
+  manual=live=false;ready=true
+  const method=$('launchMethod').value
+  const initial=selected?.initial||original
+  const {radio,wheel_torque_nm}=initial
+  run={method,seed:radio.seed,radio,environment:selected,events:{},hz:10,wheel_torque_nm}
+  rows=[structuredClone(method==='fixed'?initial.fixed:initial.start)]
+  index=0
+  preprocess(rows[0],0)
+  configure()
+  if(tab==='mission')navigate('mission')
+}
+function replayOptions(){
+  const picker=$('method')
+  picker.replaceChildren(new Option('Replays for this map',''))
+  for(const r of catalog.runs){
+    if(!sameMap(r.environment?.spec,selected?.spec))continue
+    const stamp=batch(r).split('-').at(-1)
+    const date=stamp.slice(4,6)+'/'+stamp.slice(6,8)+' '+stamp.slice(9,11)+':'+stamp.slice(11,13)
+    const label=methods[r.method]+' · '+r.outcome+' · '+date+' UTC'+
+      (selected?'':' · '+r.radio.wall_db+' dB · seed '+r.seed)
+    picker.add(new Option(label,r.id,false,r.id===run.id))
+  }
+  picker.hidden=live||manual||picker.length<=1
+}
+function missionControls(){
+  $('strategy').hidden=!ready
+  $('mode').hidden=live
+  $('mode').disabled=!manual&&!catalog.control
+  $('mode').innerHTML=manual?icon('grid')+'Back to setup':icon('game')+'Drive rovers'
+  $('launch').hidden=manual
+  $('launch').disabled=live||!catalog.control
+  $('launch').innerHTML=icon('play')+(live?'Running…':ready?'Run mission':'New mission')
+  $('briefing').hidden=manual
+  $('leaveOption').hidden=!ready||['direct','return'].includes(run.method)
+  $('missionInfo').textContent=ready?'3 panels · 180 s'+(run.method==='return'?' · Immediate departure':run.method==='direct'?' · Wait for ACK':''):
+    live?'Simulating…':methods[run.method]+' · '+(run.depart_immediately?'Immediate':'Wait for ACK')
+  $('viewLabel').textContent=manual?'Manual drive':ready?'Start positions':(live?'Live · ':'Replay · ')+methods[run.method]
+  $('player').hidden=manual||ready||live
+  replayOptions()
+}
+for(const [key,name] of Object.entries(methods))$('launchMethod').add(new Option(name,key,false,key==='reactive'))
+$('launchMethod').onchange=setupMission
+$('changeMap').onclick=()=>navigate('maps')
+$('launch').onclick=async()=>{
+  if(!ready)return setupMission()
+  const token=++revision
+  const method=run.method
+  const depart=method==='return'||(method!=='direct'&&$('leaveEarly').checked)
+  live=true;ready=false
+  run.depart_immediately=depart
+  $('shots').replaceChildren()
+  missionControls();paint()
+  try{
+    const job=await post('mission',{spec:selected?.spec||{},method,depart})
+    let count=0
+    while(token===revision){
+      const state=await request('maps/mission?id='+encodeURIComponent(job.id)+'&offset='+count)
+      if(token!==revision)return
+      if(state.samples.length){
+        if(!count)rows=[]
+        for(const sample of state.samples){
+          rows.push(sample)
+          preprocess(sample,count++)
+        }
+        run.events=state.events;index=count-1
+        if(tab==='telemetry')telemetry()
+        else paint()
+      }
+      if(state.status!=='running'){
+        const id=state.rows[0]?.replay
+        if(!id)throw Error('Local mission failed. Check the scene archive and MuJoCo renderer.')
+        catalog=await request('runs')
+        if(token!==revision)return
+        const result=catalog.runs.find(r=>r.id===id)
+        if(!result)throw Error('Recording unavailable')
+        live=false;run=result;configure()
+        if(tab==='mission')navigate('mission')
+        if(tab==='telemetry')telemetry()
+        if(tab==='runs')archive()
+        return
+      }
+      await new Promise(resolve=>setTimeout(resolve,200))
+    }
+  }catch(e){if(token===revision){setupMission();notice(e.message)}}
+}
 function show(title,html){
   pause();release()
   $('modalTitle').textContent=title
@@ -45,6 +143,7 @@ function show(title,html){
   modal.showModal()
 }
 $('help').onclick=()=>show('Using mission control',`
+  <p>Select a site in Environments or edit a layout. Mission control uses the last valid selection. Choose a strategy and run a local mission, drive manually, or open a matching replay. Each mission starts from reset.</p>
   <p>Drag the 3D scene to orbit. Shift-drag to pan and scroll to zoom. The layers menu toggles trajectories, labels, links and cutaway walls. Rover icons are enlarged for visibility.</p>
   <p>Replays use local 10 Hz MuJoCo recordings. Press Space to play, drag the timeline or click the radio chart. Markers show captures. Images appear only when the base receives them. Acknowledgements can arrive later.</p>
   <p>Coverage measures the share of elapsed time with all required links above or at the synthetic radio threshold (dashed line). Amber dotted links are below it. The model uses approximate wheel contacts and uncalibrated radio parameters.</p>
@@ -55,6 +154,8 @@ all('[data-tab]').forEach(b=>b.onclick=()=>navigate(b.dataset.tab))
 function navigate(name){
   pause();release()
   tab=name
+  if(tab!=='mission')$('viewer').classList.remove('enlarged')
+  history.replaceState(null,'',tab==='maps'?'#maps':location.pathname)
   for(const b of all('[data-tab]')){
     const selected=b.dataset.tab===tab
     $(b.dataset.tab).hidden=!selected
@@ -63,15 +164,14 @@ function navigate(name){
   }
   $('title').textContent={mission:mapName(run?.environment?.spec),maps:'Environments',telemetry:'Telemetry',feedback:'Inspection 02 · SDK v0',runs:'Run archive'}[tab]
   $('meta').hidden=!['mission','telemetry'].includes(tab)
-  $('strategy').hidden=manual||$('meta').hidden
-  $('mode').hidden=tab==='feedback'||tab==='maps'
-  document.querySelector('.actions').hidden=tab==='maps'
+  $('changeMap').hidden=tab!=='mission'
+  document.querySelector('.actions').hidden=tab!=='mission'
   maps.visible(tab==='maps')
   document.querySelector('.local').hidden=tab==='feedback'
   feedback(tab==='feedback',request)
   if(tab==='runs')archive()
   if(tab==='telemetry'&&rows.length)telemetry()
-  if(tab==='mission')paint()
+  if(tab==='mission'&&run){missionControls();paint()}
 }
 function preprocess(r,i){
   const prev=rows[i-1]
@@ -89,9 +189,15 @@ async function openRun(r,position=0){
   pause();release()
   const token=++revision
   try{
-    const trace=await request('trace?'+query(r))
+    const spec=r.environment?.spec
+    const [trace,geometry]=await Promise.all([request('trace?'+query(r)),
+      sameMap(spec,selected?.spec)?selected:spec?post('preview',spec):null])
     if(token!==revision)return
-    manual=false;run=r;rows=trace
+    selected=geometry
+    try{localStorage.setItem(selectionKey,JSON.stringify(spec||null))}catch{}
+    ready=live=manual=false;run=r;rows=trace
+    $('launchMethod').value=r.method
+    $('leaveEarly').checked=r.depart_immediately
     rows.forEach(preprocess)
     index=Math.round(position*(rows.length-1))
     configure()
@@ -101,33 +207,26 @@ async function openRun(r,position=0){
 function configure(){
   notice()
   $('mission').classList.toggle('driving',manual)
-  $('mode').disabled=!catalog.control||(!catalog.runs.length&&manual)
-  $('mode').innerHTML=manual?icon('play')+'Back to replay':icon('game')+'Drive rovers'
-  $('meta').innerHTML=`Seed <b>${+run.seed}</b><span></span>Walls <b>${+run.radio.wall_db} dB</b><span></span>Wheel limit <b>${torque(run)}</b>`
+  missionControls()
+  $('meta').innerHTML=`Radio <b>${+run.seed}</b><span></span>Walls <b>${+run.radio.wall_db} dB</b><span></span><b>${torque(run)}</b>`
   $('hz').textContent=run.hz+' Hz'
-  $('player').hidden=manual
   $('pilot').hidden=!manual
   $('camera').hidden=!manual
   $('shots').hidden=manual
   $('photoTitle').textContent=manual?role+' camera':'Base captures'
-  if(manual)return
-  $('method').replaceChildren()
-  for(const [method,title] of Object.entries(methods)){
-    const match=catalog.runs.find(r=>batch(r)===batch(run)&&r.method===method)
-    if(match)$('method').add(new Option(title,match.id,false,run.method===method))
-  }
+  $('shots').replaceChildren()
+  if(manual||ready||live)return
   $('seek').max=rows.length-1
   $('marks').innerHTML=Object.values(run.events).map(e=>`<b style="left:${100*e.capture/run.elapsed_s}%"></b>`).join('')
-  $('shots').replaceChildren()
 }
-$('method').onchange=()=>openRun(catalog.runs.find(r=>r.id===$('method').value))
+$('method').onchange=()=>{if($('method').value)openRun(catalog.runs.find(r=>r.id===$('method').value))}
 function pause(){
   playing=false
   $('play').innerHTML=icon('play')
   $('play').ariaLabel='Play'
 }
 function play(){
-  if(manual||!rows.length)return
+  if(manual||ready||live||!rows.length)return
   if(playing)return pause()
   if(index>=rows.length-1)index=0
   playing=true;origin=performance.now();offset=index
@@ -143,7 +242,7 @@ function advance(now){
   else requestAnimationFrame(advance)
 }
 function seek(i){
-  if(manual||!rows.length)return
+  if(manual||ready||live||!rows.length)return
   origin=performance.now();index=offset=Math.min(rows.length-1,Math.max(0,Math.round(i)));paint()
 }
 $('play').onclick=play
@@ -168,10 +267,10 @@ function paint(){
   if(!rows.length||tab!=='mission')return
   const row=rows[index],t=row.t,limit=run.radio.midpoint_dbm
   const acks=panels.filter(p=>run.events[p]?.confirmed<=t)
-  const done=!manual&&index===rows.length-1
-  const status=manual?(row.collision?'Collision':row.state==='stale'?'Stale pose':'Manual'):done?run.outcome:playing?'Playing':'Replay'
+  const done=!manual&&!ready&&!live&&index===rows.length-1
+  const status=ready?'Ready':live?'Running':manual?(row.collision?'Collision':row.state==='stale'?'Stale pose':'Manual'):done?run.outcome:playing?'Playing':'Replay'
   $('status').textContent=status[0].toUpperCase()+status.slice(1)
-  $('status').classList.toggle('good',status==='success'||status==='Manual')
+  $('status').classList.toggle('good',['success','Manual','Ready'].includes(status))
   const duration=t-rows[0].t
   const cover=duration?100*(1-row.outage/duration):null
   $('metrics').innerHTML=metric('clock','Elapsed time',time(t))+
@@ -185,21 +284,28 @@ function paint(){
     const yaw=prev?Math.atan2(Math.sin(delta),Math.cos(delta))*180/Math.PI/(t-prev.t):null
     $(name+'Yaw').textContent=(Math.abs(yaw??1)<.05?'0.0':number(yaw))+' °/s'
     $(name+'Distance').textContent=number(row.distance_m[name],2)+' m'
-    $(name+'State').textContent=manual?(row.collision?'Stopped':name!==role?'Idle':row.state):
-      done?'Stopped':name==='Scout'?states[row.state]||row.state:isDirect(run)?'Standby':row.relay_v?'Moving':'Stationary'
+    const scoutState=run.environment&&row.differential&&!row.scout_v?'Turning':
+      row.state==='east'&&row.scout_v?'Cruising':states[row.state]||row.state
+    $(name+'State').textContent=ready?'Ready':manual?(row.collision?'Stopped':name!==role?'Idle':row.state):
+      done?'Stopped':name==='Scout'?scoutState:isDirect(run)?'Standby':row.relay_v?'Moving':'Stationary'
   }
   if(manual){
     $('driveState').textContent=row.collision?'Collision · reset required':row.state==='stale'?'Stale pose · stopped':'WASD / arrow keys'
     $('photoCount').textContent='640 × 480'
+  }else if(ready||live){
+    if(live)$('missionInfo').textContent='Simulating · '+time(t)+' / 03:00 · '+acks.length+' ACK'
+    $('photoCount').textContent=live?'Images available after run':'Awaiting mission'
+    $('shots').innerHTML=panels.map(p=>'<div class="shot pending">'+icon(acks.includes(p)?'check':'camera')+p+' · '+
+      (acks.includes(p)?'Confirmed':run.events[p]?'Sending':'Pending')+'</div>').join('')
   }else{
     $('seek').value=index
     $('seek').style.setProperty('--pct',100*index/(rows.length-1)+'%')
     $('clock').innerHTML=time(t)+' <span>/ '+time(run.elapsed_s)+'</span>'
     shots(row)
   }
-  render({rows,index,direct:isDirect(run),limit,acks,geometry:run.environment})
+  render({rows,index,direct:isDirect(run),limit,acks,geometry:run.environment,planned:ready})
   $('readings').innerHTML=required().map(k=>`<span style="--color:${edges[k][1]}">${edges[k][0]}<b>${number(row.links[k].dbm)} dBm</b></span>`).join('')
-  chart(rows,index,required(),limit,manual)
+  chart(rows,index,required(),limit,manual||ready||live)
 }
 new ResizeObserver(paint).observe($('chart'))
 function shots(row){
@@ -278,7 +384,7 @@ function telemetry(){
     }))}
     <p>Simulated radio · ${+run.radio.midpoint_dbm} dBm threshold · ${+run.radio.sigma} dB shadowing · ${number(100*run.radio.loss)}% independent loss per hop</p>
   </article>`
-  if(!manual)$('telemetry').innerHTML+=`<article><h2>${icon('camera')}Full mission · ${escapeHTML(run.outcome)} in ${number(run.elapsed_s)} s</h2>
+  if(!manual&&!ready&&!live)$('telemetry').innerHTML+=`<article><h2>${icon('camera')}Full mission · ${escapeHTML(run.outcome)} in ${number(run.elapsed_s)} s</h2>
     <p>${setup(run)} camera · ${run.depart_immediately?'Immediate departure':'Wait for ACK'} · ${number(run.coverage.below_threshold_s)} s below threshold · longest interruption ${number(run.coverage.longest_below_threshold_s)} s</p>
     ${table(['Panel','Captured (s)','Received (s)','ACK (s)','Latency (s)','Bytes','Fragments','Attempts','Drops','ACK on site'],panels.map(p=>{
       const e=run.events[p]||{}
@@ -288,7 +394,7 @@ function telemetry(){
     const csv=['time_s,scout_x,scout_y,scout_yaw_rad,relay_x,relay_y,relay_yaw_rad,sr_dbm,rb_dbm,sb_dbm,outage_s',
       ...rows.map(v=>[v.t,...v.scout,...v.relay,v.links.sr.dbm,v.links.rb.dbm,v.links.sb.dbm,v.outage].map(Number).join(','))]
     const a=document.createElement('a')
-    a.download='inspection02-'+(manual?'manual':batch(run)+'-'+run.method)+'.csv'
+    a.download=(run.environment?.spec.family||'inspection02')+'-'+(run.id?batch(run)+'-'+run.method:run.method)+'.csv'
     a.href=URL.createObjectURL(new Blob([csv.join('\n')],{type:'text/csv'}))
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
   }
@@ -302,28 +408,18 @@ $('camera').onclick=()=>show(role+' · Front camera','<img src="'+$('frame').src
 function command(action){
   return request('control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role,action})})
 }
-async function toggleMode(spec){
-  if(manual&&spec===undefined){
-    release()
-    if(saved){
-      manual=false;run=saved.run;rows=saved.rows;index=saved.index
-      configure();navigate('mission')
-    }
-    return
-  }
+async function toggleMode(){
+  if(manual)return setupMission()
   pause()
   $('mode').disabled=true
   const token=++revision
   try{
-    const target=spec??run?.environment?.spec
-    let r=target?null:await command('state')
-    if(target||r.environment)r=await request('maps/drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(target||{})})
+    const r=await post('drive',selected?.spec||{})
     if(token!==revision)return
-    if(run&&!manual)saved={run,rows,index}
-    manual=true;rows=[r];index=0
+    ready=live=false;manual=true;rows=[r];index=0
     const radio=r.environment?.spec.radio||{seed:7,wall_db:38,midpoint_dbm:-72,sigma:2,loss:.02}
     run={method:'manual',seed:radio.seed,radio,environment:r.environment,events:{},hz:10,wheel_torque_nm:r.wheel_torque_nm}
-    preprocess(r,0);configure();navigate('mission');camera()
+    preprocess(r,0);configure();if(tab==='mission')navigate('mission');camera()
   }catch(err){notice(err.message);$('mode').disabled=false}
 }
 $('mode').onclick=()=>toggleMode()
@@ -389,7 +485,7 @@ const bindings={ArrowUp:'forward',ArrowDown:'backward',ArrowLeft:'left',ArrowRig
 const direction=e=>bindings[e.code]||bindings[e.key]
 window.onkeydown=e=>{
   if(e.code==='Escape')$('viewer').classList.remove('enlarged')
-  if(modal.open||tab!=='mission'||e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT')return
+  if(modal.open||tab!=='mission'||e.altKey||e.ctrlKey||e.metaKey||['SELECT','INPUT'].includes(e.target.tagName))return
   if(e.code==='Space'){
     e.preventDefault()
     if(!e.repeat)manual?$('stop').click():play()
@@ -402,14 +498,17 @@ window.onblur=()=>release()
 document.onvisibilitychange=()=>{if(document.hidden){pause();release()}}
 async function init(){
   vehicleCards()
-  catalog=await request('runs')
+  const mapsFirst=location.hash==='#maps'
+  const initial=await Promise.all([request('runs'),request('maps/original')])
+  catalog=initial[0];original=initial[1]
   render=world($('scene'),catalog)
-  const list=catalog.runs
-  const first=list.find(r=>!r.environment&&r.method==='reactive'&&r.camera&&r.seed===7&&!r.depart_immediately&&r.radio.wall_db===38&&
-    list.some(other=>batch(other)===batch(r)&&other.method==='direct'))||list.find(r=>r.method==='reactive')||list[0]
-  if(first)await openRun(first,.78)
-  else if(catalog.control)await toggleMode()
-  else notice('No recordings or local scene found. Run the Inspection 02 mission and refresh this page.')
-  if(location.hash==='#maps')navigate('maps')
+  let warning
+  try{
+    const spec=JSON.parse(localStorage.getItem(selectionKey))
+    if(spec)selected=await post('preview',spec)
+  }catch{warning='Saved layout unavailable. Inspection 02 loaded.'}
+  setupMission()
+  if(mapsFirst)navigate('maps')
+  if(warning||!catalog.control)notice(warning||'Local scene export required to drive or run a mission.')
 }
 init().catch(err=>notice(err.message))

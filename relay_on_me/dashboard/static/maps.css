@@ -1,4 +1,39 @@
-#mapActions,.mapBar,.toolsRow,#brushes,#strategies,#favoriteForm,.batchControls{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#mapActions,.mapBar,.toolsRow,#brushes,#strategies,#favoriteForm,.batchControls,#missionHeading,.siteRow,#briefing{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#missionHeading{gap:7px}
+#changeMap{height:32px;width:32px;padding:0;border:1px solid var(--line);border-radius:8px}
+#changeMap:hover{color:var(--red)}
+.intro{flex-wrap:wrap}
+#briefing{border-top:1px solid var(--line);padding:11px 18px;font-size:13px;color:#c1c2cd;background:#16171c;gap:14px}
+#briefing+div.player{padding-top:10px;padding-bottom:10px}
+#briefing #method{appearance:auto;max-width:min(100%,290px);min-width:0;background:#101115;border:1px solid #373840;padding:0 10px;height:32px;font-size:13px}
+#missionInfo{margin-right:auto;line-height:1.55}
+#leaveOption{display:flex;align-items:center;gap:5px}
+.shot.pending{display:flex;align-items:center;justify-content:center;text-align:center}
+#library{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
+#library article:first-child{background:linear-gradient(112deg,#27141c,#151519 68%);border-color:#562032}
+.siteRow{margin-top:16px;gap:14px}
+.siteRow>div:last-of-type{margin-right:auto}
+#floorPlan{padding:10px 15px;border-radius:10px;background:#0d0e13;border:1px solid #ffffff15}
+#floorPlan svg{width:155px;height:95px}
+.siteRow strong{font-size:23px;font-weight:600;letter-spacing:-.5px;overflow-wrap:anywhere}
+#library .siteRow p{margin-top:5px}
+#templates,#savedSites{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:12px;margin-top:18px}
+#library #templates button,#library #savedSites button{height:auto;min-height:110px;flex-direction:column;justify-content:center;align-items:flex-start;gap:10px;background:#1a1b20;border-radius:10px;padding:17px;font-size:15px;overflow-wrap:anywhere;text-align:left}
+#templates svg{width:53px;height:40px;color:#a8adb9}
+#library :is(#templates,#savedSites) button:hover{border-color:#a74358}
+#library :is(#templates,#savedSites) button.active{background:linear-gradient(120deg,#41131e,#24161d);border-color:#e42a51}
+#templates .active svg{color:#ff466b}
+#savedSites small{font-weight:400}
+@media(max-width:680px){
+  #briefing{gap:9px;padding:10px 12px}
+  #briefing #method{max-width:100%;flex:1}
+  #missionInfo{width:100%}
+  .actions{flex-wrap:wrap}
+  .actions #strategy{order:-1;flex:1 0 100%}
+  #strategy #launchMethod{width:100%;max-width:none}
+  .actions button{flex:1}
+  #templates,#savedSites{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 #mapActions{margin-left:auto}
 #maps{padding-bottom:30px}
 #families{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:var(--gap)}
@@ -14,7 +49,7 @@
 #preview.editing{cursor:crosshair}
 #mapscale{position:absolute;bottom:19px;right:21px;border:solid #bbbcc7;border-width:0 1px 1px;font:11px var(--mono);text-align:center;color:#ced0d7;padding-bottom:4px;pointer-events:none}
 #mapLegend{position:absolute;bottom:14px;left:15px;display:flex;gap:5px;align-items:center;background:#111217ed;color:#dcdee7;border:1px solid #fff1;font:11px var(--mono);padding:7px 10px;border-radius:6px;pointer-events:none}
-#mapLegend i{width:9px;height:9px;background:#d8224a;border-radius:2px}
+#mapLegend i{display:block;width:9px;height:9px;background:#d8224a;border-radius:2px}
 #mapLegend i:nth-child(2){background:#e5a041}
 #mapLegend i:nth-child(3){background:#60bab2}
 #mapLegend i:nth-child(4){background:#12c397}

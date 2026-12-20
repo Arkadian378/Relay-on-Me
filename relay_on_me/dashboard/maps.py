@@ -6,7 +6,26 @@ import threading
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
-from relay_on_me.inspection02.environments import build, manifest
+from relay_on_me.inspection02.environments import RADIO, build, manifest
+from relay_on_me.inspection02.warehouse import ARCHIVE, BASE, WALLS, offline_scene
+from relay_on_me.radio import Channel
+from relay_on_me import ROOT
+
+
+def initial(layout=None):
+    """Nominal spawn poses and the first seeded measurement, before physics starts."""
+    from relay_on_me.inspection02.mission import Radio, calibrate
+    from relay_on_me.inspection02.physics import WHEEL_TORQUE_NM
+    cfg = layout.spec["radio"] if layout else RADIO
+    channel = layout.channel if layout else Channel(tuple(WALLS.values()))
+    base = layout.base if layout else BASE
+    fixed = calibrate(channel, layout)
+    def row(x):
+        radio = Radio(channel, cfg["seed"], cfg["sigma"], cfg["loss"], base)
+        scout, relay = (0, -.75), (x, .75)
+        return dict(t=0, scout=(*scout, 0), relay=(*relay, 0), state="idle",
+                    links=radio.sample(scout, relay), scout_v=0, relay_v=0)
+    return dict(start=row(0), fixed=row(fixed), radio=cfg, wheel_torque_nm=WHEEL_TORQUE_NM)
 
 
 def stamp():
@@ -44,15 +63,18 @@ def metrics(summary):
 
 
 class MapLibrary:
-    def __init__(self, recordings):
+    def __init__(self, recordings, single=False):
         self.recordings = recordings
         self.root = recordings.parent/"environments"
         self.favorites = self.root/"favorites.json"
+        self.single = single
+        self.history = self.root/("missions" if single else "batches")
+        self.samples, self.events = [], {}
         self.cancel = threading.Event()
         self.lock = threading.Lock()
         self.job = dict(status="idle", rows=[], total=0)
         self.thread = None
-        latest = max((self.root/"batches").glob("*.json"), default=None)
+        latest = max(self.history.glob("*.json"), default=None)
         if latest:
             try:
                 self.job = json.loads(latest.read_text(encoding="utf-8"))
@@ -73,11 +95,24 @@ class MapLibrary:
         with self.lock:
             return dict(self.job, rows=list(self.job["rows"]))
 
+    def observe(self, sample, events):
+        with self.lock:
+            self.samples.append(sample)
+            self.events = {name:dict(e) for name,e in events.items()}
+
+    def progress(self, job_id, offset):
+        with self.lock:
+            if job_id != self.job.get("id") or not 0 <= offset <= len(self.samples):
+                raise ValueError("Mission unavailable")
+            return dict(self.job, rows=list(self.job["rows"]),
+                        samples=self.samples[offset:], events=self.events)
+
     def action(self, name, data):
         if not isinstance(data, dict):
             raise ValueError("Expected map parameters")
         if name == "preview":
-            return build(data).preview()
+            layout = build(data)
+            return dict(layout.preview(), initial=initial(layout))
         if name in ("save","remove"):
             saved = self.saved()
             if name == "save":
@@ -106,7 +141,7 @@ class MapLibrary:
     def start(self, data):
         from relay_on_me.inspection02.mission import METHODS
         if self.thread and self.thread.is_alive():
-            raise ValueError("A batch is already running")
+            raise ValueError("A mission is already running" if self.single else "A batch is already running")
         if not isinstance(data["maps"],list) or not 1<=len(data["maps"])<=160:
             raise ValueError("Choose 1–160 maps")
         if type(data["depart"]) is not bool or not isinstance(data["methods"],list):
@@ -118,15 +153,19 @@ class MapLibrary:
             methods.remove("direct")
             if "return" not in methods:
                 methods.insert(0,"return")
-        maps = [build(item) for item in data["maps"]]
-        if len({key(m.spec) for m in maps}) != len(maps):
+        if self.single and (len(data["maps"]) != 1 or len(data["methods"]) != 1):
+            raise ValueError("Select one map and strategy")
+        maps = [None if self.single and item == {} else build(item) for item in data["maps"]]
+        specs = [m.spec if m else {} for m in maps]
+        if len({key(s) for s in specs}) != len(maps):
             raise ValueError("Remove duplicate environments")
         job_id = stamp()
-        write(self.root/"configs"/(job_id+".json"),dict(maps=[m.spec for m in maps],
+        write(self.root/"configs"/(job_id+".json"),dict(maps=specs,
               methods=methods,depart=data["depart"]))
         self.job = dict(id=job_id, status="running", total=len(maps)*len(methods),
                         rows=[], current="", depart=data["depart"], methods=methods)
-        write(self.root/"batches"/(job_id+".json"), self.job)
+        self.samples, self.events = [], {}
+        write(self.history/(job_id+".json"), self.job)
         self.cancel.clear()
         self.thread = threading.Thread(target=self._run, args=(maps,methods,data["depart"]),
                                        daemon=True, name="map-benchmark")
@@ -141,18 +180,20 @@ class MapLibrary:
         from relay_on_me.local_motion import load_scene
         from relay_on_me.inspection02.mission import calibrate, run
 
-        output = self.root/"batches"/(self.job["id"]+".json")
+        output = self.history/(self.job["id"]+".json")
         try:
             for layout in maps:
                 if self.cancel.is_set():
                     break
-                spec = layout.spec
+                spec = layout.spec if layout else dict(family="inspection02", seed=None,
+                                                        split="original", radio=RADIO)
+                channel = layout.channel if layout else Channel(tuple(WALLS.values()))
                 radio = spec["radio"]
                 args = SimpleNamespace(seed=radio["seed"], sigma=radio["sigma"], loss=radio["loss"],
-                                       depart=depart, from_playground=False)
+                                       depart=depart, from_playground=not layout and not ARCHIVE.exists())
                 folder = self.recordings / f"{args.seed}-{stamp()}"
                 folder.mkdir(parents=True)
-                fixed = calibrate(layout.channel,layout)
+                fixed = calibrate(channel,layout)
                 with ExitStack() as stack:
                     renderer = None
                     for method in methods:
@@ -165,10 +206,17 @@ class MapLibrary:
                             self.job["current"] = f"{spec['family']} · {spec['seed']} · {method}"
                         try:
                             if renderer is None:
-                                model, prefixes = load_scene(layout.scene())
+                                source = layout.scene() if layout else ARCHIVE
+                                if args.from_playground:
+                                    source = offline_scene(ROOT/".dist"/"scene.zip")
+                                model, prefixes = load_scene(source)
                                 renderer = stack.enter_context(mj.Renderer(model,height=480,width=640))
-                            summary = run(model,prefixes,renderer,method,args,layout.channel,
-                                          fixed,folder/method,layout)
+                            summary = run(model,prefixes,renderer,method,args,channel,
+                                          fixed,folder/method,layout,self.observe if self.single else None)
+                            if self.single:
+                                # Final retry counters are added after the last physics step.
+                                with self.lock:
+                                    self.events = summary["events"]
                             row.update(metrics(summary), replay=f"{folder.name}/{method}")
                         except Exception as exc:
                             logging.exception("Map run failed")

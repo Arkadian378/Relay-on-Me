@@ -1,4 +1,4 @@
-import {$,icon} from './ui.js'
+import {$} from './ui.js'
 import {world} from './scene.js'
 import {benchmarks} from './benchmarks.js'
 
@@ -15,8 +15,26 @@ const radioKeys=['wall_db','reference_dbm','exponent','midpoint_dbm','sigma','lo
 const snap=x=>Math.round(x*20)/20
 const all=s=>Array.from(document.querySelectorAll(s))
 
-export function initMaps({request,show,methods,table,notice,drive,replay}){
-  let geo,library,tool='',undo=[],revision=0,visible=false,bench=false,busy=false
+export function sameMap(a,b){
+  if(!a||!b)return !a&&!b
+  const normalize=s=>[s.version,s.family,s.split,s.seed,s.width,s.depth,s.density,s.base,
+    s.panels.A,s.panels.B,s.panels.C,s.obstacles,...radioKeys.map(k=>s.radio[k])]
+  return JSON.stringify(normalize(a))===JSON.stringify(normalize(b))
+}
+
+function floorPlan(geo){
+  const [left,bottom,right,top]=geo.bounds||[-1.5,-4.95,9,1.5]
+  const dot=([x,y],fill)=>'<circle cx="'+x+'" cy="'+(-y)+'" r=".19" fill="'+fill+'"/>'
+  const walls=geo.boxes.filter(([name])=>/^(North|East|West|South|Divider|Obstacle)/.test(name))
+  const bounds=[left-.2,-top-.2,right-left+.4,top-bottom+.4].join(' ')
+  return '<svg viewBox="'+bounds+'" fill="#878893">'+walls.map(([, [x,y],[w,h]])=>
+    '<rect x="'+(x-w/2)+'" y="'+(-y-h/2)+'" width="'+w+'" height="'+h+'"/>').join('')+
+    dot(geo.base,'white')+dot([0,-.75],'#ff325c')+dot([0,.75],'#6ac6ff')+
+    Object.values(geo.panels).map(p=>dot(p,'#ffb9c9')).join('')+'</svg>'
+}
+
+export function initMaps({request,show,methods,table,notice,select,current,geometry,go,replay}){
+  let geo,library,tool='',undo=[],revision=0,visible=false,page='library',busy=false
   const post=(path,data)=>request('maps/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   const render=world($('preview'),null,'map')
   const batch=benchmarks({request,post,methods,table,replay,notice,families,mapName,context:()=>({library,s:geo?.spec})})
@@ -26,19 +44,57 @@ export function initMaps({request,show,methods,table,notice,drive,replay}){
   }
   function tabs(){
     $('mapTabs').hidden=!visible
-    $('mapActions').hidden=!visible||bench
-    $('designer').hidden=bench
-    $('benchmarks').hidden=!bench
-    $('designerTab').classList.toggle('active',!bench)
-    $('benchmarkTab').classList.toggle('active',bench)
-    $('benchmarkTab').disabled=!geo||busy
-    for(const id of ['driveMap','saveMap','generate','randomMap','applyRadio','clearMap','resetRadio'])
+    $('mapActions').hidden=!visible||page!=='designer'
+    for(const [name,id] of [['library','libraryTab'],['designer','designerTab'],['benchmarks','benchmarkTab']]){
+      $(name).hidden=name!==page
+      $(id).classList.toggle('active',name===page)
+      $(id).disabled=busy||!library
+    }
+    for(const id of ['useMap','saveMap','generate','randomMap','applyRadio','clearMap','resetRadio'])
       $(id).disabled=busy||!geo
     $('undoMap').disabled=busy||!undo.length
-    if(visible&&bench)batch.plan()
+    $('library').inert=busy||!library
+    if(visible&&page==='benchmarks')batch.plan()
+    if(visible&&page==='library'&&library)sites()
   }
-  $('designerTab').onclick=()=>{bench=false;tabs();draw()}
-  $('benchmarkTab').onclick=()=>{bench=true;tabs()}
+  function switchPage(name){
+    page=name
+    tabs()
+    if(name==='library')return
+    const spec=current()
+    if(!spec&&name==='benchmarks'&&geo){
+      $('scope').value='mix'
+      return load({family:'warehouse',seed:7})
+    }
+    if(!geo||spec&&!sameMap(spec,geo.spec))return load(spec||{family:'warehouse',seed:7})
+    if(name==='designer'){select(geo);draw()}
+  }
+  $('libraryTab').onclick=()=>switchPage('library')
+  $('designerTab').onclick=$('editSelected').onclick=()=>switchPage('designer')
+  $('benchmarkTab').onclick=()=>switchPage('benchmarks')
+  $('openSelected').onclick=go
+  function sites(){
+    const spec=current(), saved=Object.entries(library.favorites)
+    if(geometry())$('floorPlan').innerHTML=floorPlan(geometry())
+    const favorite=saved.find(([,f])=>sameMap(f.spec,spec))
+    $('activeMap').textContent=(favorite?favorite[1].name+' · ':'')+mapName(spec)
+    $('activeInfo').textContent=spec?spec.width+' × '+spec.depth+' m · '+spec.obstacles.length+' obstacles · Radio '+spec.radio.seed+' · '+spec.radio.wall_db+' dB per wall':'Original warehouse · Radio 7 · 38 dB per wall'
+    $('editSelected').hidden=!spec
+    $('savedCount').textContent=saved.length+' saved'
+    $('savedSites').replaceChildren()
+    if(!saved.length)$('savedSites').innerHTML='<p>Save a layout in the editor to keep its geometry and radio settings here.</p>'
+    for(const [id,f] of saved){
+      const b=document.createElement('button')
+      b.textContent=f.name
+      const label=document.createElement('small')
+      label.textContent=mapName(f.spec)+' · '+f.spec.radio.wall_db+' dB'
+      b.append(label)
+      b.classList.toggle('active',sameMap(f.spec,spec))
+      b.onclick=()=>load(f.spec,'new',id)
+      $('savedSites').append(b)
+    }
+    for(const b of all('[data-template]'))b.classList.toggle('active',spec?spec.family===b.dataset.template:!b.dataset.template)
+  }
   function draw(){
     if(!geo)return
     const heat=+$('heat').value,limit=geo.spec.radio.midpoint_dbm
@@ -88,12 +144,14 @@ export function initMaps({request,show,methods,table,notice,drive,replay}){
       else undo=[]
       if(!geo||geo.spec.radio.seed!==data.spec.radio.seed)$('radioSeeds').value=data.spec.radio.seed
       geo=data
-      $('favorites').value=favorite
+      $('favorites').value=favorite||Object.keys(library.favorites).find(k=>sameMap(library.favorites[k].spec,geo.spec))||''
+      if(page!=='benchmarks')select(geo)
       fill();draw()
     }catch(e){
       if(token===revision){
         if(geo)fill()
-        error(e.message)
+        if(page==='designer')error(e.message)
+        else notice(e.message)
       }
     }finally{
       if(token===revision){busy=false;tabs()}
@@ -120,6 +178,13 @@ export function initMaps({request,show,methods,table,notice,drive,replay}){
     '<button data-family="'+id+'"><svg viewBox="0 0 40 30" fill="none" stroke="currentColor" stroke-width="2">'+
     '<rect x="1" y="2" width="38" height="26" rx="3" opacity=".45"/><path d="'+symbols[i]+'"/></svg>'+label+'</button>').join('')
   for(const b of all('[data-family]'))b.onclick=()=>generate(b.dataset.family,$('dataset').value)
+  $('templates').innerHTML='<button data-template="">Inspection 02<small>Original</small></button>'+
+    $('families').innerHTML.replaceAll('data-family','data-template')
+  for(const b of all('[data-template]'))b.onclick=()=>{
+    const family=b.dataset.template
+    if(!family){select(null);geo=null;undo=[];tabs();return}
+    load({family,seed:7})
+  }
   $('dataset').onchange=$('reservedSeed').onchange=()=>generate(geo.spec.family,$('dataset').value)
   $('generate').onclick=()=>generate(geo.spec.family,$('dataset').value,false,true)
   $('randomMap').onclick=()=>generate(geo.spec.family,$('dataset').value,true)
@@ -162,12 +227,10 @@ export function initMaps({request,show,methods,table,notice,drive,replay}){
   function favorites(id=''){
     $('favorites').replaceChildren(new Option('★ Favorites',''))
     for(const [key,f] of Object.entries(library.favorites))$('favorites').add(new Option(f.name,key))
-    $('favorites').add(new Option('Drive Inspection 02','original'))
     $('favorites').value=id
   }
   $('favorites').onchange=()=>{
     const key=$('favorites').value
-    if(key==='original'){$('favorites').value='';return drive({})}
     if(key)load(library.favorites[key].spec,'new',key)
   }
   $('saveMap').onclick=()=>{
@@ -189,18 +252,17 @@ export function initMaps({request,show,methods,table,notice,drive,replay}){
     $('favoriteForm').onsubmit=e=>{e.preventDefault();save(false)}
     if(id)$('removeMap').onclick=()=>save(true)
   }
-  $('driveMap').onclick=()=>drive(geo.spec)
-  async function open(spec){
+  $('useMap').onclick=()=>{select(geo);go()}
+  async function open(){
     try{
       library=await request('maps')
-      favorites()
+      favorites($('favorites').value)
       batch.update(library.job)
-      if(spec||!geo)await load(spec||{family:'warehouse',seed:7})
-      else{draw();tabs()}
+      tabs()
     }catch(e){notice(e.message)}
   }
   return {visible(value){
+    if(value&&!visible){page='library';open()}
     visible=value;tabs()
-    if(value)open()
-  },loadSpec(spec){bench=false;tabs();load(spec)}}
+  }}
 }

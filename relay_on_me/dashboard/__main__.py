@@ -9,7 +9,7 @@ from zipfile import BadZipFile
 
 from relay_on_me import ROOT
 from relay_on_me.dashboard.feedback import LiveMonitor, latest_recording
-from relay_on_me.dashboard.maps import MapLibrary
+from relay_on_me.dashboard.maps import MapLibrary, initial
 from relay_on_me.inspection02.environments import Layout, build
 from relay_on_me.inspection02.warehouse import ARCHIVE, BASE, PANELS, boxes
 
@@ -85,6 +85,7 @@ class Dashboard(HTTPServer):
         self.control = None
         self.monitor = None
         self.maps = MapLibrary(self.root)
+        self.mission = MapLibrary(self.root, single=True)
         self.checked = {}
 
     def controller(self):
@@ -95,9 +96,10 @@ class Dashboard(HTTPServer):
 
     def server_close(self):
         super().server_close()
-        if hasattr(self, "maps") and self.maps.thread:
-            self.maps.cancel.set()
-            self.maps.thread.join(timeout=15)
+        for worker in (getattr(self, "maps", None), getattr(self, "mission", None)):
+            if worker and worker.thread:
+                worker.cancel.set()
+                worker.thread.join(timeout=15)
         if getattr(self, "monitor", None) is not None:
             self.monitor.client.disconnect()
             self.monitor = None
@@ -165,6 +167,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(server.maps.catalog())
         if path == "/api/maps/batch":
             return self.json(server.maps.status())
+        if path == "/api/maps/mission":
+            return self.json(server.mission.progress(params["id"], int(params.get("offset",0))))
+        if path == "/api/maps/original":
+            return self.json(initial())
         if path == "/api/v0":
             return self.json(dict(recording=latest_recording(server.root.parent/"runs"),
                                   live=server.monitor is not None))
@@ -207,6 +213,9 @@ class Handler(BaseHTTPRequestHandler):
     def map_operation(self, name):
         data = self.body_json(512*1024)
         try:
+            if name == "mission":
+                return self.json(self.server.mission.start(dict(maps=[data["spec"]],
+                                 methods=[data["method"]], depart=data["depart"])))
             if name == "drive":
                 from relay_on_me.inspection02.control import LocalControl
                 layout = None if data == {} else build(data)

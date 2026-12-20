@@ -161,7 +161,7 @@ def coverage(samples, via_relay, threshold):
                 above_threshold_fraction=1-outages/len(samples) if samples else None)
 
 
-def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layout=None):
+def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layout=None, observe=None):
     depart = method == "return" or args.depart
     configure_drive(model)
     configure_camera(model, prefixes)
@@ -248,6 +248,8 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layou
                        heard=heard, relay_v=relay_v, scout_v=speed, differential=differential,
                        progress=progress)
             print(json.dumps(row, allow_nan=False), file=log)
+            if observe:
+                observe(row, events)
             if any(floor not in model.geom_bodyid[c.geom] for c in data.contact):
                 outcome = "collision"
                 break

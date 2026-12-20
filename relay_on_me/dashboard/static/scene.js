@@ -142,7 +142,7 @@ export function world(canvas,defaultGeo,prefix=''){
     if(!geo.routes)for(const [x] of Object.values(geo.panels)){
       for(const d of [-1.03,1.03])line([x+d,-1.5],[x+d,-4.7],'#9da2b249')
     }
-    if(geo.routes&&prefix&&paths){
+    if(geo.routes&&(prefix||frame.planned)&&paths){
       let prev=[0,-.75]
       for(const route of Object.values(geo.routes)){
         path(c,[prev,...route].map(q=>p(...q)),null,'#fef5ffb3',1.8)

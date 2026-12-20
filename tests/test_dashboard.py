@@ -7,13 +7,16 @@ from threading import Thread
 from unittest.mock import Mock
 
 from relay_on_me.dashboard.__main__ import Dashboard
+from relay_on_me import ROOT
+from relay_on_me.inspection02.warehouse import ARCHIVE
 
 
 class DashboardTest(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.root = Path(directory.name)
+        self.root = Path(directory.name)/"recordings"
+        self.root.mkdir()
         self.server = Dashboard(0, self.root)
         self.addCleanup(self.server.server_close)
         self.control = self.server.control = Mock()
@@ -39,6 +42,44 @@ class DashboardTest(unittest.TestCase):
             return payload
         finally:
             client.close()
+
+    def test_selected_environment(self):
+        body = {"family": "labyrinth", "seed": 7, "radio": {"wall_db": 14, "seed": 17}}
+        self.request("/api/maps/preview", 403, body=body)
+        geo = self.request("/api/maps/preview", body=body, Origin=self.origin)
+        self.assertEqual(geo["initial"]["radio"], geo["spec"]["radio"])
+        self.assertEqual(geo["initial"]["fixed"]["relay"][0], geo["fixed_x"])
+        self.assertEqual(geo["initial"]["start"]["relay"][0], 0)
+        self.assertEqual(self.request("/api/maps/original")["radio"]["seed"], 7)
+        self.request("/api/maps/mission", 400, body={"method":"typo", "spec":{}, "depart":False},
+                     Origin=self.origin)
+        self.request("/api/maps/mission?id=unknown", 400)
+
+    @unittest.skipUnless(ARCHIVE.is_file() or (ROOT/".dist"/"scene.zip").is_file(), "Local export required")
+    def test_mission_control(self):
+        for spec in ({"family":"industrial","seed":7,"radio":{"seed":11,"wall_db":12}}, {}):
+            job = self.request("/api/maps/mission", body=dict(spec=spec,method="reactive",depart=False),
+                               Origin=self.origin)
+            path = "/api/maps/mission?id=" + job["id"]
+            self.server.mission.thread.join(60)
+            result = self.request(path)
+            self.assertEqual(result["status"], "complete")
+            run, = result["rows"]
+            # A radio timeout is a complete, replayable mission too.
+            self.assertIn(run["outcome"], ("success", "timeout"))
+            if run["outcome"] == "timeout":
+                self.assertEqual(run["elapsed_s"], 180)
+                self.assertLess(run["acks"], 3)
+            else:
+                self.assertEqual(run["acks"], 3)
+            self.assertEqual(self.request("/api/maps/batch")["status"], "idle")
+            record = next(r for r in self.request("/api/runs")["runs"] if r["id"] == run["replay"])
+            self.assertEqual(record["outcome"], run["outcome"])
+            self.assertEqual(record["events"], result["events"])
+            self.assertEqual(record["seed"], 11 if spec else 7)
+            self.assertEqual(record.get("environment", {}).get("spec", {}).get("family"), spec.get("family"))
+            self.assertEqual(self.request("/api/trace?id="+run["replay"]), result["samples"])
+            self.assertEqual(self.request(path+"&offset=100")["samples"], result["samples"][100:])
 
     def test_recordings(self):
         key = "7-20261220T000000Z/reactive"
