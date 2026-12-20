@@ -8,6 +8,7 @@
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="maps.css">
+  <link rel="stylesheet" href="records.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -16,9 +17,9 @@
   <nav>
     <button data-tab="mission" class="selected"><i data-icon="grid"></i>Mission control</button>
     <button data-tab="maps"><i data-icon="layers"></i>Environments</button>
-    <button data-tab="telemetry"><i data-icon="wave"></i>Telemetry</button>
-    <button data-tab="feedback"><i data-icon="radio"></i>SDK v0</button>
     <button data-tab="runs"><i data-icon="archive"></i>Runs</button>
+    <button data-tab="telemetry"><i data-icon="wave"></i>Telemetry</button>
+    <button data-tab="feedback"><i data-icon="radio"></i>Cloud · SDK v0</button>
   </nav>
   <div class="local"><b class="light"></b>MuJoCo local</div>
   <button class="plain" id="help" title="Controls and data sources" aria-label="Help"><i data-icon="help"></i></button>
@@ -172,6 +173,7 @@
             </div>
             <label class="density">Density<input id="density" type="range" min="1" max="5" value="3"><output id="densityValue">3</output></label>
             <button id="generate">Generate layout</button>
+            <p>Map seed controls the layout. Keep the same family, split, size and density to reproduce it. Save hand edits as a favorite.</p>
           </article>
           <article class="settings">
             <div class="heading"><h2><i data-icon="radio"></i>Radio model</h2><button id="resetRadio" class="plain">Defaults</button></div>
@@ -216,12 +218,20 @@
         <p id="jobStatus" role="status"></p><progress id="jobProgress" value="0" max="1"></progress>
         <div class="table" id="aggregate"></div>
       </article>
-      <article><div class="heading"><h2><i data-icon="archive"></i>Individual runs</h2><small>180 s simulated deadline</small></div>
+      <article><div class="heading"><h2><i data-icon="archive"></i>Missions in this benchmark</h2>
+        <button id="openBatch" disabled>View in Runs</button></div>
+        <p id="batchCaption">Only the current or most recent benchmark appears here.</p>
         <div class="table" id="batchRows"></div></article>
     </section>
   </section>
   <section id="telemetry" hidden></section>
   <section id="feedback" hidden>
+    <article class="dataSource remote">
+      <div class="sourceIcon"><i data-icon="radio"></i></div>
+      <div><small>Cyberwave simulation · Inspection 02</small><h2 id="cloudMode">SDK v0 positions</h2>
+        <p>Scout and Relay positions from Cyberwave. Local map changes only affect Mission control and Telemetry.</p></div>
+      <span class="sourceTag" id="cloudBadge">Read only</span>
+    </article>
     <article>
       <div class="heading"><h2><i data-icon="radio"></i>Position feedback</h2>
         <div class="switch"><button id="recordedV0">Recording</button><button id="liveV0">Live · read only</button></div>
@@ -245,7 +255,23 @@
       <div class="table"><table><thead><tr><th>Phase</th><th>Time</th><th>Scout</th><th>Updates</th><th>Relay</th><th>Updates</th></tr></thead><tbody id="snapshotRows"></tbody></table></div>
     </article>
   </section>
-  <section id="runs" hidden></section>
+  <section id="runs" hidden>
+    <article class="catalogTop">
+      <div class="heading"><h2><i data-icon="archive"></i>Recorded missions</h2>
+        <div class="toolsRow"><small id="count" aria-live="polite"></small><button id="refresh"><i data-icon="reset"></i>Refresh</button></div>
+      </div>
+      <p>Open a layout to compare its missions across radio settings. Use the filters to narrow the results.</p>
+      <div class="archiveFilters">
+        <label>Find a run<input type="search" id="filter" placeholder="Seed, camera, date…"></label>
+        <label>Environment<select id="runFamily"></select></label>
+        <label>Source<select id="runKind"></select></label>
+        <label>Strategy<select id="runStrategy"></select></label>
+        <label>Outcome<select id="runOutcome"></select></label>
+        <button id="clearFilters" class="plain">Clear filters</button>
+      </div>
+    </article>
+    <div id="runGroups"></div>
+  </section>
 </main>
 <dialog><div class="heading"><h2 id="modalTitle"></h2><button class="plain" id="close" aria-label="Close"><i data-icon="close"></i></button></div><div id="modalBody"></div></dialog>
 </body></html>

@@ -2,7 +2,7 @@ import {$} from './ui.js'
 import {world} from './scene.js'
 import {benchmarks} from './benchmarks.js'
 
-const families={warehouse:'Warehouse',labyrinth:'Labyrinth',industrial:'Industrial',office:'Office',open_field:'Open field'}
+export const families={warehouse:'Warehouse',labyrinth:'Labyrinth',industrial:'Industrial',office:'Office',open_field:'Open field'}
 const symbols=[
   'M6 9v17M15 9v17M24 9v17M33 9v17',
   'M1 10h14v9H8m13-17v9h10m8 7H23v10',
@@ -11,34 +11,36 @@ const symbols=[
   'M9 10h2m17 9h2M16 21h1'
 ]
 export const defaultMap={family:'warehouse',seed:7}
-export const mapName=s=>s?families[s.family]+' · '+Number(s.seed)+(s.split==='custom'?'':' · '+s.split):'Inspection 02 · Archive'
+export const mapName=s=>s?families[s.family]+' · Seed '+Number(s.seed)+(s.split==='custom'?'':' · '+s.split):'Inspection 02 · Archive'
 const radioKeys=['wall_db','reference_dbm','exponent','midpoint_dbm','sigma','loss','seed']
 const snap=x=>Math.round(x*20)/20
 const all=s=>Array.from(document.querySelectorAll(s))
 
-export function sameMap(a,b){
-  if(!a||!b)return !a&&!b
-  const normalize=s=>[s.version,s.family,s.split,s.seed,s.width,s.depth,s.density,s.base,
-    s.panels.A,s.panels.B,s.panels.C,s.obstacles,...radioKeys.map(k=>s.radio[k])]
-  return JSON.stringify(normalize(a))===JSON.stringify(normalize(b))
+export function layoutKey(s){
+  return s?JSON.stringify([s.version,s.family,s.split,s.seed,s.width,s.depth,s.density,s.base,
+    s.panels.A,s.panels.B,s.panels.C,s.obstacles]):'original'
 }
 
-function floorPlan(geo){
+export function sameMap(a,b){
+  return layoutKey(a)===layoutKey(b)&&radioKeys.every(k=>a?.radio[k]===b?.radio[k])
+}
+
+export function floorPlan(geo){
   const [left,bottom,right,top]=geo.bounds||[-1.5,-4.95,9,1.5]
-  const dot=([x,y],fill)=>'<circle cx="'+x+'" cy="'+(-y)+'" r=".19" fill="'+fill+'"/>'
+  const dot=([x,y],fill)=>'<circle cx="'+Number(x)+'" cy="'+(-y)+'" r=".19" fill="'+fill+'"/>'
   const walls=geo.boxes.filter(([name])=>/^(North|East|West|South|Divider|Obstacle)/.test(name))
   const bounds=[left-.2,-top-.2,right-left+.4,top-bottom+.4].join(' ')
   return '<svg viewBox="'+bounds+'" fill="#878893">'+walls.map(([, [x,y],[w,h]])=>
-    '<rect x="'+(x-w/2)+'" y="'+(-y-h/2)+'" width="'+w+'" height="'+h+'"/>').join('')+
+    '<rect x="'+(x-w/2)+'" y="'+(-y-h/2)+'" width="'+Number(w)+'" height="'+Number(h)+'"/>').join('')+
     dot(geo.base,'white')+dot([0,-.75],'#ff325c')+dot([0,.75],'#6ac6ff')+
     Object.values(geo.panels).map(p=>dot(p,'#ffb9c9')).join('')+'</svg>'
 }
 
-export function initMaps({request,show,methods,table,notice,select,current,geometry,go,replay}){
+export function initMaps({request,show,methods,table,notice,select,current,geometry,go,replay,viewBatch}){
   let geo,library,tool='',undo=[],revision=0,visible=false,page='library',busy=false
   const post=(path,data)=>request('maps/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   const render=world($('preview'),null,'map')
-  const batch=benchmarks({request,post,methods,table,replay,notice,families,mapName,context:()=>({library,s:geo?.spec})})
+  const batch=benchmarks({request,post,methods,table,replay,viewBatch,notice,families,mapName,context:()=>({library,s:geo?.spec})})
   function error(message=''){
     $('mapError').textContent=message
     $('mapError').hidden=!message
@@ -118,7 +120,7 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
     }
     $('density').oninput()
     for(const k of radioKeys)$(k).value=k==='loss'?Math.round(s.radio[k]*10000)/100:s.radio[k]
-    $('radioNote').textContent='Nominal coverage excludes shadowing and packet loss. Fixed relay shows the weaker hop at x = '+geo.fixed_x.toFixed(2)+' m.'
+    $('radioNote').textContent='The radio seed controls shadowing and packet loss. The heatmap excludes both. Fixed relay shows the weaker hop at x = '+geo.fixed_x.toFixed(2)+' m.'
     $('mapHint').textContent=(reserved?'Editing creates a custom copy. ':'')+
       (tool==='erase'?'Click an obstacle to remove it.':tool==='base'?'Place the base in the west service strip near the start.':
        tool==='wall'||tool==='block'?'Drag below the start lane to draw. Shift-drag to pan.':

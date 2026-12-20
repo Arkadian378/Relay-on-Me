@@ -1,7 +1,8 @@
 import {world,portrait,red,blue} from './scene.js'
 import {$,icon,time,chart,edges} from './ui.js'
 import {feedback} from './feedback.js'
-import {initMaps,mapName,sameMap,defaultMap} from './maps.js'
+import {initMaps,mapName,sameMap,defaultMap,floorPlan} from './maps.js'
+import {runArchive} from './archive.js'
 
 const methods={direct:'Direct',return:'Return to coverage',fixed:'Fixed relay',deploy:'Deploy relay',reactive:'Reactive relay'}
 const states={cruise:'Cruising',south:'Turning',east:'Turning',approach:'Approaching',reverse:'Reversing',hold:'Holding',parked:'Parked'}
@@ -24,7 +25,7 @@ let drive=null,pending=false,timer,brake=false
 
 all('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
 const maps=initMaps({request,show,methods,table,notice,select:selectEnvironment,
-  current:()=>selected.spec,geometry:()=>selected,go:()=>navigate('mission'),
+  current:()=>selected.spec,geometry:()=>selected,go:()=>navigate('mission'),viewBatch:id=>navigate('runs',id),
   replay:async id=>{
     catalog=await request('runs')
     const r=catalog.runs.find(r=>r.id===id)
@@ -148,6 +149,8 @@ function show(title,html){
   modal.showModal()
 }
 $('help').onclick=()=>show('Using mission control',`
+  <p>The map seed controls geometry within each family, split and generator configuration. The radio seed drives simulated shadowing and delivery attempts. Save edited layouts as favorites.</p>
+  <p>Runs groups local recordings by layout. Benchmarks shows just the current or latest comparison. Telemetry follows Mission control. Cloud · SDK v0 uses a separate Cyberwave position stream or its recording.</p>
   <p>Select a site in Environments or edit a layout. Mission control uses the last valid selection. Choose a strategy and run a local mission, drive manually, or open a matching replay. Each mission starts from reset.</p>
   <p>Drag the 3D scene to orbit. Shift-drag to pan and scroll to zoom. The layers menu toggles trajectories, labels, links and cutaway walls. Rover icons are enlarged for visibility.</p>
   <p>Replays use local 10 Hz MuJoCo recordings. Press Space to play, drag the timeline or click the radio chart. Markers show captures. Images appear only when the base receives them. Acknowledgements can arrive later.</p>
@@ -156,27 +159,31 @@ $('help').onclick=()=>show('Using mission control',`
 $('close').onclick=()=>modal.close()
 $('expand').onclick=()=>$('viewer').classList.toggle('enlarged')
 all('[data-tab]').forEach(b=>b.onclick=()=>navigate(b.dataset.tab))
-function navigate(name){
+window.addEventListener('hashchange',()=>{
+  const name=location.hash.slice(1)||'mission'
+  if(name!==tab&&all('[data-tab]').some(b=>b.dataset.tab===name))navigate(name)
+})
+function navigate(name,jobId){
   if(!selected)return
   pause();release()
   tab=name
   if(tab==='maps'&&run?.id&&!run.environment)setupMission()
   if(tab!=='mission')$('viewer').classList.remove('enlarged')
-  history.replaceState(null,'',tab==='maps'?'#maps':location.pathname)
+  history.replaceState(null,'',tab==='mission'?location.pathname:'#'+tab)
   for(const b of all('[data-tab]')){
     const selected=b.dataset.tab===tab
     $(b.dataset.tab).hidden=!selected
     b.classList.toggle('selected',selected)
     b.setAttribute('aria-current',selected?'page':'false')
   }
-  $('title').textContent={mission:mapName(run?.environment?.spec),maps:'Environments',telemetry:'Telemetry',feedback:'Inspection 02 · SDK v0',runs:'Run archive'}[tab]
-  $('meta').hidden=!['mission','telemetry'].includes(tab)
+  $('title').textContent={mission:mapName(run?.environment?.spec),maps:'Environments',telemetry:'Telemetry',feedback:'Cloud diagnostics',runs:'Run archive'}[tab]
+  $('meta').hidden=tab!=='mission'
   $('changeMap').hidden=tab!=='mission'
   document.querySelector('.actions').hidden=tab!=='mission'
   maps.visible(tab==='maps')
   document.querySelector('.local').hidden=tab==='feedback'
   feedback(tab==='feedback',request)
-  if(tab==='runs')archive()
+  if(tab==='runs'){archive(jobId);refreshArchive(jobId)}
   if(tab==='telemetry'&&rows.length)telemetry()
   if(tab==='mission'&&run){missionControls();paint()}
 }
@@ -216,7 +223,7 @@ function configure(){
   notice()
   $('mission').classList.toggle('driving',manual)
   missionControls()
-  $('meta').innerHTML=`Radio <b>${+run.seed}</b><span></span>Walls <b>${+run.radio.wall_db} dB</b><span></span><b>${torque(run)}</b>`
+  $('meta').innerHTML=`Radio seed <b>${+run.seed}</b><span></span>Walls <b>${+run.radio.wall_db} dB</b><span></span><b>${torque(run)}</b>`
   $('hz').textContent=run.hz+' Hz'
   $('pilot').hidden=!manual
   $('camera').hidden=!manual
@@ -343,54 +350,46 @@ function table(headers,body){
   return '<div class="table"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+
     '</tr></thead><tbody>'+body.join('')+'</tbody></table></div>'
 }
-function archive(){
-  const columns=['Recorded · UTC','Environment','Strategy','Radio seed','Wall loss','Departure','Camera','Wheel limit','ACK','Coverage','Elapsed','Outcome','']
-  $('runs').innerHTML=`<article><div class="heading"><h2>${icon('archive')}Recorded missions</h2>
-    <div class="filters"><input type="search" aria-label="Filter runs" id="filter" placeholder="Filter by strategy, seed, camera…">
-    <small id="count"></small><button id="refresh">${icon('reset')}Refresh</button></div></div>
-    <p>Compare runs with the same seed, wall loss, departure rule, camera and wheel torque limit. Earlier recordings used 0.10 N·m per wheel.</p>`+
-    table(columns,catalog.runs.map((r,i)=>{
-      const date=batch(r).split('-').at(-1).replace(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d).*/,'$1-$2-$3 · $4:$5:$6')
-      return `<tr class="${r===run?'current':''}"><td>${date}</td><td>${escapeHTML(mapName(r.environment?.spec))}</td><td>${methods[r.method]}</td><td>${+r.seed}</td>
-        <td>${+r.radio.wall_db} dB</td><td>${r.depart_immediately?'Immediate':'Wait'}</td><td>${setup(r)}</td><td>${torque(r)}</td>
-        <td>${Object.values(r.events).filter(e=>e.confirmed!=null).length}/3</td>
-        <td>${number(100*r.coverage.above_threshold_fraction)}%</td><td>${number(r.elapsed_s)} s</td>
-        <td>${escapeHTML(r.outcome)}</td><td><button data-run="${i}">${icon('play')}Replay</button></td></tr>`
-    }))+'</article>'
-  all('[data-run]').forEach(b=>b.onclick=()=>openRun(catalog.runs[b.dataset.run]))
-  const entries=all('#runs tbody tr')
-  $('filter').oninput=()=>{
-    const terms=$('filter').value.toLowerCase().trim().split(/\s+/)
-    let visible=0
-    for(const entry of entries){
-      const text=Array.from(entry.cells).slice(1,-1).map(cell=>cell.textContent.toLowerCase())
-      entry.hidden=!terms.every(term=>text.some(v=>/^\d+$/.test(term)?v.split(' ')[0]===term:v.includes(term)))
-      if(!entry.hidden)visible++
-    }
-    $('count').textContent=visible+' / '+entries.length
-  }
-  $('filter').oninput()
-  $('refresh').onclick=async()=>{
-    $('refresh').disabled=true
-    try{
-      catalog=await request('runs')
-      archive()
-    }catch(err){notice(err.message);$('refresh').disabled=false}
-  }
+const records=runArchive({methods,number,escapeHTML,setup,torque,openRun,refresh:refreshArchive})
+function archive(jobId){
+  records.show(catalog,selected.spec,run,jobId)
+}
+let refreshVersion=0
+async function refreshArchive(jobId){
+  const token=++refreshVersion
+  $('refresh').disabled=true
+  try{
+    const data=await request('runs')
+    if(token!==refreshVersion||tab!=='runs')return
+    catalog=data
+    archive(jobId)
+  }catch(err){notice(err.message)}
+  finally{if(token===refreshVersion)$('refresh').disabled=false}
 }
 function telemetry(){
   const r=rows[index]
-  $('telemetry').innerHTML=`<article><div class="heading"><h2>${icon('wave')}Sample at ${number(r.t)} s · ${manual?'Manual':methods[run.method]}</h2>
+  const source=ready?'Start positions':manual?'Manual drive':live?'Simulation running':'Recorded replay'
+  const desc=ready?'Initial values before motion. Run a mission or drive to collect samples.':
+    manual?'Last simulation step. Return to Mission control to drive.':live?'Samples are updating as the mission runs.':
+    'Paused at the Mission control playhead. Seek in the replay to inspect a different sample.'
+  $('telemetry').innerHTML=`<article class="dataSource">
+    <span class="miniPlan" aria-hidden="true">${floorPlan(run.environment||catalog)}</span>
+    <div><small>Local MuJoCo · ${manual?role:methods[run.method]}</small>
+      <h2>${escapeHTML(mapName(run.environment?.spec))}</h2><p>${desc}</p>
+    </div><span class="sourceTag">${source}</span></article>
+    <article><div class="heading"><h2>${icon('rover')}Rover positions · ${number(r.t)} s</h2>
     <button id="export">${icon('download')}Export CSV</button></div>
     ${table(['Rover','X','Y','Heading','Distance'],roles.map(name=>{
       const [x,y,a]=r[name.toLowerCase()]
       return `<tr><td>${name}</td><td>${number(x,3)} m</td><td>${number(y,3)} m</td><td>${number(a*180/Math.PI)}°</td><td>${number(r.distance_m[name],2)} m</td></tr>`
     }))}
+    </article>
+    <article><div class="heading"><h2>${icon('radio')}Simulated radio</h2><small>Radio seed ${+run.seed} · ${+run.radio.wall_db} dB per wall</small></div>
     ${table(['Radio link','Signal','Hop delivery probability','Walls crossed','Route'],Object.entries(edges).map(([k,[text]])=>{
       const l=r.links[k]
       return `<tr><td>${text}</td><td>${number(l.dbm)} dBm</td><td>${number(100*l.p)}%</td><td>${+l.walls}</td><td>${required().includes(k)?(manual?'Monitored':'Active'):'Reference'}</td></tr>`
     }))}
-    <p>Simulated radio · ${+run.radio.midpoint_dbm} dBm threshold · ${+run.radio.sigma} dB shadowing · ${number(100*run.radio.loss)}% independent loss per hop</p>
+    <p>${+run.radio.midpoint_dbm} dBm threshold · ${+run.radio.sigma} dB shadowing · ${number(100*run.radio.loss)}% independent loss per hop</p>
   </article>`
   if(!manual&&!ready&&!live)$('telemetry').innerHTML+=`<article><h2>${icon('camera')}Full mission · ${escapeHTML(run.outcome)} in ${number(run.elapsed_s)} s</h2>
     <p>${setup(run)} camera · ${run.depart_immediately?'Immediate departure':'Wait for ACK'} · ${number(run.coverage.below_threshold_s)} s below threshold · longest interruption ${number(run.coverage.longest_below_threshold_s)} s</p>
@@ -402,7 +401,8 @@ function telemetry(){
     const csv=['time_s,scout_x,scout_y,scout_yaw_rad,relay_x,relay_y,relay_yaw_rad,sr_dbm,rb_dbm,sb_dbm,outage_s',
       ...rows.map(v=>[v.t,...v.scout,...v.relay,v.links.sr.dbm,v.links.rb.dbm,v.links.sb.dbm,v.outage].map(Number).join(','))]
     const a=document.createElement('a')
-    a.download=(run.environment?.spec.family||'inspection02')+'-'+(run.id?batch(run)+'-'+run.method:run.method)+'.csv'
+    const s=run.environment?.spec
+    a.download=(s?s.family+'-map-'+s.seed+'-'+s.split:'inspection02')+'-radio-'+run.seed+'-'+(run.id?batch(run)+'-':'')+run.method+'.csv'
     a.href=URL.createObjectURL(new Blob([csv.join('\n')],{type:'text/csv'}))
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
   }
@@ -506,7 +506,7 @@ window.onblur=()=>release()
 document.onvisibilitychange=()=>{if(document.hidden){pause();release()}}
 async function init(){
   vehicleCards()
-  const mapsFirst=location.hash==='#maps'
+  const first=location.hash.slice(1)
   let warning,spec
   try{spec=JSON.parse(localStorage.getItem(selectionKey))}catch{}
   const preview=post('preview',spec?.family?spec:defaultMap).catch(error=>{
@@ -518,7 +518,7 @@ async function init(){
   catalog=initial[0];remember(initial[1])
   render=world($('scene'),catalog)
   setupMission()
-  if(mapsFirst)navigate('maps')
+  if(['maps','runs','telemetry','feedback'].includes(first))navigate(first)
   if(warning||!catalog.control)notice(warning||'Local scene export required to drive or run a mission.')
 }
 init().catch(err=>notice(err.message))

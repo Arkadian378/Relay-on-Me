@@ -203,10 +203,6 @@ body:has(.enlarged){overflow:hidden}
  #strategy svg{left:7px}
  #strategy:after{right:10px}
 }
-.filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.filters input{font:inherit;background:#0d0e12;color:white;padding:9px 14px;border:1px solid #3a3b43;border-radius:8px;width:min(290px,75vw);cursor:text}
-.filters small{font-family:var(--mono)}
-#runs tr:hover{background:#ffffff05}
 #feedback{display:grid;gap:16px;padding-bottom:24px}
 #feedback p{font-size:14px;color:#b1b2bd;line-height:1.55;margin:12px 0}
 #feedback .switch button{height:30px}

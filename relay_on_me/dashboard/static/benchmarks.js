@@ -14,7 +14,7 @@ const mean=(rows,key,factor=1)=>{
 }
 const active=job=>['running','stopping'].includes(job?.status)
 
-export function benchmarks({request,post,methods,table,replay,notice,families,mapName,context}){
+export function benchmarks({request,post,methods,table,replay,viewBatch,notice,families,mapName,context}){
   let job,timer,starting=false
   $('strategies').innerHTML=Object.entries(methods).map(([m,title])=>
     '<label><input type="checkbox" checked value="'+m+'">'+title+'</label>').join('')
@@ -75,11 +75,13 @@ export function benchmarks({request,post,methods,table,replay,notice,families,ma
     }
     $('aggregate').innerHTML=summary.length?table(['Strategy','Runs','Errors','Success','ACK','On site','ACK latency · s','Coverage %','Longest gap · s','Success time · s'],summary)+
       '<p>Means per mission include timeouts. Latency uses confirmed photos only. Time averages successful missions only. Errors are excluded.</p>':''
-    $('batchRows').innerHTML=rows.length?table(['Environment','Split','Map seed','Radio seed','Wall dB','Strategy','Outcome','ACK','Coverage','Elapsed',''],
-      rows.map((r,i)=>row([families[r.family],r.split,+r.map_seed,+r.radio_seed,+r.wall_db,methods[r.method],r.outcome,r.acks??'—',
+    $('batchRows').innerHTML=rows.length?table(['Environment','Radio seed','Wall dB','Strategy','Outcome','ACK','Coverage','Elapsed',''],
+      rows.map((r,i)=>row([mapName({family:r.family,seed:r.map_seed,split:r.split}),+r.radio_seed,+r.wall_db,methods[r.method],
+        '<span class="outcome '+(r.outcome==='success'?'success':r.outcome==='timeout'?'timeout':'failed')+'">'+r.outcome+'</span>',r.acks??'—',
         r.coverage==null?'—':(100*r.coverage).toFixed(1)+'%',r.elapsed_s==null?'—':r.elapsed_s+' s',
         r.replay?'<button data-replay="'+i+'">'+icon('play')+'Replay</button>':'—'])).reverse()):'<p>No recorded missions yet.</p>'
   }
+  $('openBatch').onclick=()=>viewBatch(job.id)
   $('batchRows').onclick=e=>{
     const b=e.target.closest('[data-replay]')
     if(b)replay(job.rows[b.dataset.replay].replay).catch(err=>notice(err.message))
@@ -92,6 +94,10 @@ export function benchmarks({request,post,methods,table,replay,notice,families,ma
     clearTimeout(timer)
     if(job?.id!==data.id||job?.rows.length!==data.rows.length)results(data.rows)
     job=data
+    const recorded=job.rows.filter(r=>r.replay).length
+    $('openBatch').disabled=!recorded
+    $('batchCaption').textContent=job.id?(active(job)?'Current':'Most recent')+' benchmark · '+recorded+
+      ' recordings in Runs · 180 s simulated deadline. Errors without recordings appear here only.':'Only the current or most recent benchmark appears here.'
     $('cancelBatch').hidden=job.status!=='running'
     $('exportBatch').disabled=!job.rows.length
     $('jobStatus').textContent=job.status==='idle'?'Ready for a local MuJoCo batch.':

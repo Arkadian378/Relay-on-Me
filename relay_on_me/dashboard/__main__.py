@@ -188,6 +188,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/runs":
             control = ARCHIVE.is_file() or (ROOT / ".dist" / "scene.zip").is_file()
             return self.json(dict(runs=[r[0] for r in server.runs.values()], control=control,
+                                  origins={**server.maps.origins(), **server.mission.origins()},
                                   boxes=list(boxes()), base=BASE, panels=PANELS))
         run = server.runs.get(params.get("id"))
         if run and path == "/api/trace":

@@ -73,7 +73,9 @@ class DashboardTest(unittest.TestCase):
             else:
                 self.assertEqual(run["acks"], 3)
             self.assertEqual(self.request("/api/maps/batch")["status"], "idle")
-            record = next(r for r in self.request("/api/runs")["runs"] if r["id"] == run["replay"])
+            catalog = self.request("/api/runs")
+            self.assertEqual(catalog["origins"][run["replay"]], {"kind":"mission", "job":job["id"]})
+            record = next(r for r in catalog["runs"] if r["id"] == run["replay"])
             self.assertEqual(record["outcome"], run["outcome"])
             self.assertEqual(record["events"], result["events"])
             self.assertEqual(record["seed"], 11 if spec else 7)

@@ -1,0 +1,124 @@
+/* Shared source labels and expandable run archive */
+#runs,#telemetry,#feedback{min-width:0}
+#runs .catalogTop,.dataSource{background:linear-gradient(112deg,#22151d,#151519 57%,#131419);border-color:#44232e}
+#runs .catalogTop p,#feedback .dataSource p,#telemetry .dataSource p{color:#acaebc;font-size:13px;margin:6px 0 0}
+#count{font:13px var(--mono)}
+.archiveFilters{display:grid;grid-template-columns:1.2fr 1fr 1.15fr 1fr .9fr auto;align-items:end;gap:12px;margin-top:18px}
+.archiveFilters label{display:grid;gap:7px;min-width:0;font-size:12px;color:#bbbcc9}
+.archiveFilters select,.archiveFilters input{
+  appearance:none;width:100%;min-width:0;height:39px;padding:0 12px;
+  font:14px "Segoe UI",sans-serif;color:#f0f0f4;
+  border-radius:8px;border:1px solid #ffffff24;background-color:#ffffff08;
+  backdrop-filter:blur(14px);transition:background-color .15s,border-color .15s
+}
+.archiveFilters input{cursor:text;background:#0a0a0e73}
+.archiveFilters select{padding-right:33px;text-overflow:ellipsis;
+  background-image:linear-gradient(45deg,transparent 50%,#b1b1bd 50%),linear-gradient(135deg,#b1b1bd 50%,transparent 50%);
+  background-position:calc(100% - 17px) 17px,calc(100% - 12px) 17px;
+  background-size:5px 5px;background-repeat:no-repeat}
+.archiveFilters option{background:#1b1c22;color:white}
+@supports (appearance:base-select){
+  .archiveFilters select,.archiveFilters select::picker(select){appearance:base-select}
+  .archiveFilters select{display:flex;align-items:center;justify-content:space-between;background-image:none;padding-right:12px}
+  .archiveFilters select::picker-icon{color:#babac7}
+  .archiveFilters select::picker(select){margin-block:5px;padding:5px;border:1px solid #ffffff26;border-radius:10px;
+    background:#16171de6;backdrop-filter:blur(20px);box-shadow:0 12px 35px #0008;max-height: min(45vh,360px)}
+  .archiveFilters option{padding:9px 12px;background:transparent;color:#dddde5;border-radius:6px;cursor:pointer}
+  .archiveFilters option:hover{background:#ffffff10}
+  .archiveFilters option:checked{background:#f3295426;color:#ff859f}
+}
+.archiveFilters :is(select,input):hover{background-color:#ffffff10;border-color:#ffffff45}
+.archiveFilters :is(select,input):focus,.runGroup summary:focus-visible{outline:2px solid #f32954;outline-offset:2px}
+#runGroups{display:grid;gap:11px;grid-template-columns:minmax(0,1fr)}
+.runGroup{border:1px solid var(--line);border-radius:13px;overflow:clip;background:#131418}
+.runGroup.activeLayout{border-color:#743044}
+.runGroup>summary{list-style:none;padding:15px 22px;cursor:pointer;display:grid;align-items:center;
+  grid-template-columns:118px minmax(235px,1.9fr) .55fr .75fr minmax(146px,1fr) 22px;
+  gap:clamp(14px,2.2vw,40px);background:linear-gradient(105deg,#ffffff03,transparent);transition:background-color .15s}
+.runGroup>summary::-webkit-details-marker{display:none}
+.runGroup>summary:hover,.runGroup[open]>summary{background-color:#ffffff05}
+.runGroup.activeLayout>summary{background-image:linear-gradient(110deg,#3b1322a6,transparent 55%)}
+.runGroup>summary:focus-visible{outline-offset:-3px;border-radius:12px}
+.miniPlan{display:grid;place-items:center;overflow:hidden;border:1px solid #ffffff18;border-radius:8px;
+  background-color:#0b0c11;background-image:linear-gradient(#fff1 .5px,transparent .5px),linear-gradient(90deg,#fff1 .5px,transparent .5px);background-size:14px 14px}
+.miniPlan svg{width:116px;height:73px;padding:7px;fill:#b0b3c2}
+.layoutName,.runStat,.winRate,.record>div{display:grid;gap:5px;min-width:0}
+.layoutName b,.runStat b,.winRate b{font-size:18px;letter-spacing:-.3px;font-weight:600}
+.layoutName b{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.layoutName small:first-letter{text-transform:uppercase}
+.layoutName em,.sourceTag,.outcome{font-size:11px;line-height:1.55;font-weight:600;letter-spacing:.25px;border:1px solid #ff3d6c38;
+  border-radius:6px;background:#ff275615;color:#ff7796;padding:3px 8px;font-style:normal;white-space:nowrap;width:fit-content}
+.runStat b{font-size:17px}
+.winRate b{font-size:16px}
+.winRate small{letter-spacing:0}
+.winRate>span{display:block;height:5px;border-radius:6px;background:#37373f;overflow:hidden}
+.winRate i{display:block;height:100%;background:var(--green);border-radius:inherit}
+.chevron{width:9px;height:9px;border:solid #b1b1bd;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .16s;justify-self:center}
+.runGroup[open] .chevron{transform:rotate(225deg)}
+.groupItems{background:#101115}
+.record{display:grid;align-items:center;grid-template-columns:1.4fr 1fr 1fr .75fr .7fr .75fr auto;gap:7px 18px;
+  border-top:1px solid var(--line);padding:16px 22px 12px;font-size:14px}
+.record.now{box-shadow:inset 3px 0 var(--red);background:#f3295409}
+.record small,.runConfig{font-size:12px;color:var(--muted)}
+.record b{font-weight:550}
+.record button,.pageControls button{height:33px;font-size:13px}
+.record button svg{width:14px;color:#ff506f}
+.record .runMain b{font-size:15px}
+.runConfig{grid-column:1/-1}
+.runConfig summary{cursor:pointer;width:fit-content}
+.runConfig summary:hover{color:white}
+.runConfig>div{display:flex;gap:8px 18px;flex-wrap:wrap;margin:10px 0 4px;color:#d4d5dd}
+.runConfig code{overflow-wrap:anywhere;color:var(--muted)}
+.outcome{text-transform:capitalize}
+.outcome.success{color:var(--green);background:#57dab111;border-color:#57dab130}
+.outcome.timeout{color:#f7b76c;background:#f7b76c12;border-color:#f7b76c33}
+.pageControls{display:flex;gap:14px;align-items:center;justify-content:flex-end;padding:12px 22px;border-top:1px solid var(--line)}
+.noRuns{text-align:center;color:#bbbcc8;padding:40px 18px}
+.dataSource{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.dataSource>div:not(.sourceIcon){flex:1;min-width:min(100%,230px)}
+.dataSource small{display:block;font-size:12px;color:#ff7796;font-weight:550;letter-spacing:.6px;text-transform:uppercase;margin-bottom:5px}
+.dataSource h2{font-size:20px}
+.sourceTag{font-size:12px;padding:5px 10px}
+.remote{background:linear-gradient(112deg,#142130,#14161c 68%);border-color:#243b52}
+.remote small,.remote .sourceTag,.sourceIcon{color:#83c9ff}
+.remote .sourceTag,.sourceIcon{border-color:#83c9ff33;background:#83c9ff0e}
+.sourceIcon{display:grid;place-items:center;border:1px solid #83c9ff30;border-radius:12px;padding:14px}
+.sourceIcon svg{height:26px;width:26px}
+#feedback,#telemetry{grid-template-columns:minmax(0,1fr)}
+@media(max-width:1180px){
+  .archiveFilters{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .runGroup>summary{grid-template-columns:108px 1.7fr .55fr .8fr 1fr 12px;padding:14px 16px;gap:14px}
+  .record{gap:9px;padding:14px 16px}
+  .layoutName b{font-size:16px}
+}
+@media(max-width:950px){
+  .runGroup>summary{grid-template-columns:96px 1fr 65px 154px 14px}
+  .runGroup .runStat:nth-child(4){display:none}
+  .miniPlan svg{width:96px;height:65px}
+  .record{grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:16px}
+  .record button{grid-column:4;grid-row:2}
+  .record .outcome{grid-row:1;grid-column:4}
+  .record .runConfig{grid-column:3;grid-row:2}
+}
+@media(max-width:700px){
+  .archiveFilters{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .archiveFilters select,.archiveFilters input{font-size:13px}
+  .runGroup>summary{grid-template-columns:75px minmax(0,1fr) 16px;gap:10px 12px;padding:12px}
+  .runGroup .runStat{display:none}
+  .miniPlan svg{width:75px;height:54px}
+  .layoutName small{font-size:12px}
+  .winRate{grid-column:1/3;grid-row:2;display:flex;align-items:center;gap:12px}
+  .winRate>span{flex:1}.winRate b{font-size:14px}
+  .chevron{grid-column:3;grid-row:1}
+  .record{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:14px}
+  .record .runConfig,.record .outcome,.record button{grid-column:auto;grid-row:auto}
+  .record button{grid-column:2;grid-row:4}
+  .record .runConfig{grid-column:1/-1;grid-row:5}
+  .record .outcome{grid-row:1;grid-column:2;justify-self:end}
+  .sourceTag{font-size:11px}.dataSource{gap:12px}
+}
+@media(max-width:480px){
+  .dataSource .miniPlan,.dataSource .sourceIcon{display:none}
+  .record{font-size:13px}.record .runMain b{font-size:14px}
+  .record small{font-size:11px}
+}

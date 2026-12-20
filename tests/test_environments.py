@@ -96,6 +96,8 @@ class EnvironmentTest(unittest.TestCase):
             self.assertEqual(job["status"], "complete")
             self.assertEqual(job["total"], 1)
             row, = job["rows"]
+            self.assertEqual(MapLibrary(root).origins()[row["replay"]],
+                             {"kind": "benchmark", "job": job["id"]})
             self.assertEqual(row["outcome"], "success")
             self.assertEqual(row["acks"], 3)
             self.assertEqual(recordings(root)[row["replay"]][0]["environment"]["spec"], spec)

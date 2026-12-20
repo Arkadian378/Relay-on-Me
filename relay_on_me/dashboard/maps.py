@@ -70,6 +70,7 @@ class MapLibrary:
         self.single = single
         self.history = self.root/("missions" if single else "batches")
         self.samples, self.events = [], {}
+        self._reports = {}
         self.cancel = threading.Event()
         self.lock = threading.Lock()
         self.job = dict(status="idle", rows=[], total=0)
@@ -90,6 +91,22 @@ class MapLibrary:
 
     def catalog(self):
         return dict(manifest=manifest(), favorites=self.saved(), job=self.status())
+
+    def origins(self):
+        """Associate archived recordings with their actual job, including older batches."""
+        result = {}
+        for path in self.history.glob("*.json"):
+            try:
+                modified = path.stat().st_mtime_ns
+                if self._reports.get(path, (None,))[0] != modified:
+                    report = json.loads(path.read_text(encoding="utf-8"))
+                    ids = [row["replay"] for row in report["rows"] if isinstance(row.get("replay"), str)]
+                    self._reports[path] = modified, ids
+                origin = dict(kind="mission" if self.single else "benchmark", job=path.stem)
+                result.update(dict.fromkeys(self._reports[path][1], origin))
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                continue
+        return result
 
     def status(self):
         with self.lock:

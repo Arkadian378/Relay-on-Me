@@ -110,6 +110,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&!live)paus
 function selectMode(isLive,request){
   const token=++session
   pause();live=isLive;frames=[];cursor=0
+  $('cloudMode').textContent=live?'SDK v0 · Live position stream':'SDK v0 · Recorded positions'
+  $('cloudBadge').textContent=live?'Live · Read only':replay?'Recording':'No recording'
   $('recordedV0').classList.toggle('active',!live)
   $('liveV0').classList.toggle('active',live)
   $('v0Player').hidden=live
@@ -139,6 +141,7 @@ function selectMode(isLive,request){
       if(session!==token)return
       if(performance.now()-started>=f.limit_ms)throw Error('Delayed response')
       limit=f.limit_ms
+      $('cloudBadge').textContent=f.connected?'Live · Read only':'Disconnected'
       $('v0Source').textContent=f.connected?'MQTT · live positions · read only':'MQTT disconnected'
       frames.push(f)
       if(frames.length>300)frames.shift()
@@ -147,6 +150,7 @@ function selectMode(isLive,request){
     }catch{
       if(session!==token)return
       $('v0Content').hidden=true
+      $('cloudBadge').textContent='Unavailable'
       $('v0Source').textContent='STOP · monitor unavailable. Retrying…'
       frames=[]
     }
@@ -159,6 +163,8 @@ export async function feedback(visible,request){
   const token=++session
   pause()
   if(!visible)return
+  $('cloudMode').textContent='SDK v0 positions'
+  $('cloudBadge').textContent='Loading…'
   $('v0Source').textContent='Loading position logs…'
   $('v0Content').hidden=$('snapshots').hidden=true
   $('recordedV0').disabled=$('liveV0').disabled=true
@@ -173,6 +179,9 @@ export async function feedback(visible,request){
     $('recordedV0').onclick=()=>selectMode(false,request)
     selectMode(data.live,request)
   }catch{
-    if(token===session)$('v0Source').textContent='SDK v0 unavailable. Restart the dashboard server with the updated code.'
+    if(token===session){
+      $('cloudBadge').textContent='Unavailable'
+      $('v0Source').textContent='SDK v0 unavailable. Restart the dashboard server with the updated code.'
+    }
   }
 }
