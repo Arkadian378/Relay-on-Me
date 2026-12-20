@@ -9,6 +9,8 @@ from zipfile import BadZipFile
 
 from relay_on_me import ROOT
 from relay_on_me.dashboard.feedback import LiveMonitor, latest_recording
+from relay_on_me.dashboard.maps import MapLibrary
+from relay_on_me.inspection02.environments import Layout, build
 from relay_on_me.inspection02.warehouse import ARCHIVE, BASE, PANELS, boxes
 
 STATIC = Path(__file__).with_name("static")
@@ -33,7 +35,7 @@ def validate_trace(folder, summary):
             raise ValueError("Incompatible trace")
 
 
-def recordings(root):
+def recordings(root, checked=None):
     """Only serve recorded paths from this index. Never resolve request IDs as paths."""
     runs = {}
     for path in sorted(root.glob("*/*/summary.json"),
@@ -58,7 +60,12 @@ def recordings(root):
                         or not (folder / f"scout_{panel}.jpg").is_file()
                         or ("received" in event and not (folder / f"base_{panel}.jpg").is_file())):
                     raise ValueError("Missing or invalid inspection image")
-            validate_trace(folder, summary)
+            trace = (folder/"trace.jsonl").stat()
+            signature = (trace.st_mtime_ns, trace.st_size, path.stat().st_mtime_ns)
+            if checked is None or checked.get(folder) != signature:
+                validate_trace(folder, summary)
+                if checked is not None:
+                    checked[folder] = signature
             key = folder.relative_to(root).as_posix()
             runs[key] = (dict(summary, id=key), folder)
         except (OSError, KeyError, TypeError, ValueError, AttributeError, ArithmeticError):
@@ -77,6 +84,8 @@ class Dashboard(HTTPServer):
         self.runs = None
         self.control = None
         self.monitor = None
+        self.maps = MapLibrary(self.root)
+        self.checked = {}
 
     def controller(self):
         if self.control is None:
@@ -86,6 +95,9 @@ class Dashboard(HTTPServer):
 
     def server_close(self):
         super().server_close()
+        if hasattr(self, "maps") and self.maps.thread:
+            self.maps.cancel.set()
+            self.maps.thread.join(timeout=15)
         if getattr(self, "monitor", None) is not None:
             self.monitor.client.disconnect()
             self.monitor = None
@@ -126,6 +138,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json({"error": "Same-origin requests only"}, 403)
                 if url.path == "/api/control":
                     return self.command_rover()
+                if url.path.startswith("/api/maps/"):
+                    return self.map_operation(url.path.removeprefix("/api/maps/"))
             elif url.path.startswith("/api/"):
                 return self.api(url.path, params)
             else:
@@ -135,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
                     if path.suffix in TYPES and not path.is_symlink() and path.is_file():
                         return self.send(path.read_bytes(), TYPES[path.suffix])
             self.json({"error": "Not found"}, 404)
-        except (KeyError, ValueError, TypeError):
+        except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
             self.json({"error": "Invalid request"}, 400)
         except (ConnectionError, TimeoutError):
             pass
@@ -147,6 +161,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def api(self, path, params):
         server = self.server
+        if path == "/api/maps":
+            return self.json(server.maps.catalog())
+        if path == "/api/maps/batch":
+            return self.json(server.maps.status())
         if path == "/api/v0":
             return self.json(dict(recording=latest_recording(server.root.parent/"runs"),
                                   live=server.monitor is not None))
@@ -160,7 +178,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
             return self.send(server.controller().frame(role), "image/jpeg")
         if path == "/api/runs" or server.runs is None:
-            server.runs = recordings(server.root)
+            server.runs = recordings(server.root,server.checked)
         if path == "/api/runs":
             control = ARCHIVE.is_file() or (ROOT / ".dist" / "scene.zip").is_file()
             return self.json(dict(runs=[r[0] for r in server.runs.values()], control=control,
@@ -179,18 +197,39 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(image.read_bytes(), "image/jpeg")
         self.json({"error": "Recording not found"}, 404)
 
-    def command_rover(self):
+    def body_json(self, limit):
         size = int(self.headers["Content-Length"])
-        if (not 0 < size <= 1024 or self.headers.get_content_type() != "application/json"
+        if (not 0 < size <= limit or self.headers.get_content_type() != "application/json"
                 or self.headers.get("Transfer-Encoding")):
             raise ValueError
-        data = json.loads(self.rfile.read(size))
+        return json.loads(self.rfile.read(size))
+
+    def map_operation(self, name):
+        data = self.body_json(512*1024)
+        try:
+            if name == "drive":
+                from relay_on_me.inspection02.control import LocalControl
+                layout = None if data == {} else build(data)
+                new = LocalControl(layout)
+                if self.server.control:
+                    self.server.control.close()
+                self.server.control = new
+                return self.json(dict(**new.state(),environment=layout.geometry() if layout else None))
+            return self.json(self.server.maps.action(name,data))
+        except ValueError as exc:
+            return self.json({"error": str(exc)[:160]},400)
+
+    def command_rover(self):
+        data = self.body_json(1024)
         role, action = data["role"], data["action"]
         if role not in ROLES or action not in ACTIONS:
             raise ValueError
         controller = self.server.controller()
         if action == "state":
-            return self.json(controller.state())
+            result = controller.state()
+            if isinstance(getattr(controller,"layout",None), Layout):
+                result = dict(result,environment=controller.layout.geometry())
+            return self.json(result)
         if action == "reset":
             return self.json(controller.reset())
         self.json(controller.step(role, action))

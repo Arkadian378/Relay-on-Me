@@ -25,14 +25,14 @@ WALLS = {
 }
 
 
-def boxes():
+def boxes(walls=WALLS, base=BASE, panels=PANELS):
     """Name, centre XYZ, full XYZ dimensions, colour."""
-    for name, (x, y, w, d, h) in WALLS.items():
+    for name, (x, y, w, d, h) in walls.items():
         yield name, (x, y, h/2), (w, d, h), "#52677b" if h > 1.5 else "#a5b6c3"
-    yield "Base station", (*BASE, 0.325), (0.38, 0.42, 0.65), "#008b87"
-    yield "Base mast", (*BASE, 0.91), (0.06, 0.06, 0.52), "#244361"
-    yield "Base beacon", (*BASE, 1.23), (0.12, 0.12, 0.10), "#43efca"
-    for i, (name, (x, y)) in enumerate(PANELS.items()):
+    yield "Base station", (*base, 0.325), (0.38, 0.42, 0.65), "#008b87"
+    yield "Base mast", (*base, 0.91), (0.06, 0.06, 0.52), "#244361"
+    yield "Base beacon", (*base, 1.23), (0.12, 0.12, 0.10), "#43efca"
+    for i, (name, (x, y)) in enumerate(panels.items()):
         color = ("#ec8c1d", "#3676cf", "#a14acf")[i]
         yield f"Panel {name}", (x, y-0.74, 0.575), (0.85, 0.28, 1.15), color
         yield f"Face {name}", (x, y-0.57, 0.47), (0.63, 0.05, 0.58), "#182c46"
@@ -48,15 +48,18 @@ def objects():
                         fixed_base=True, parameters=dict(color=color, width=w, depth=d, height=h))
 
 
-def offline_scene(path):
-    """Rebuild the boxes in memory on a two-Beast Playground export."""
+def offline_scene(path, geometry=None):
+    """Rebuild boxes in memory. An explicit layout replaces exported primitives."""
     data = BytesIO()
     with ZipFile(path) as src, ZipFile(data, "w") as dst:
         scene = ET.fromstring(src.read("mujoco_scene.xml"))
         world = scene.find("worldbody")
-        if any(c.get("name", "").startswith("procedural__") for c in world):
+        existing = [c for c in world if c.get("name", "").startswith("procedural__")]
+        if existing and geometry is None:
             raise ValueError("Expected the original empty Playground export")
-        for name, pos, size, color in boxes():
+        for body in existing:
+            world.remove(body)
+        for name, pos, size, color in boxes() if geometry is None else geometry:
             body = ET.SubElement(world, "body", name=name, pos=" ".join(map(str, pos)))
             rgb = [v/255 for v in bytes.fromhex(color[1:])]
             ET.SubElement(body, "geom", type="box", size=" ".join(str(s/2) for s in size),

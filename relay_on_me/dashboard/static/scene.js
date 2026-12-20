@@ -90,21 +90,24 @@ export function portrait(canvas,color){
   c.shadowBlur=0
   rover(c,w*.5,h*.78,.74,.46,s,color)
 }
-export function world(canvas,geo){
-  let angle=.26,elevation=.66,zoom=1,flat=false,dx=0,dy=0,drag,frame
-  const by=id=>document.getElementById(id)
+export function world(canvas,defaultGeo,prefix=''){
+  let angle=.26,elevation=.66,zoom=1,flat=false,dx=0,dy=0,drag,frame,pick,sketch
+  const by=id=>document.getElementById(prefix+id)
   const flags=['links','paths','names','cut']
   function draw(){
     const {c,w,h}=surface(canvas)
     if(!frame||!w||!h)return
-    const {rows,index,direct,limit}=frame, row=rows[index]
-    const [links,paths,names,cut]=flags.map(key=>by(key).checked)
+    const {rows,index,direct,limit}=frame, row=rows[index], geo=frame.geometry||defaultGeo
+    const [links,paths,names,cut]=flags.map(key=>by(key)?.checked??true)
+    const [left,bottom,right,top]=geo.bounds||[-1.5,-4.95,9,1.5]
+    const width=right-left,height=top-bottom,mx=(left+right)/2,my=(bottom+top)/2
     const a=flat?0:angle,e=flat?PI/2:elevation
     const X=Math.abs(cos(a)),Y=Math.abs(sin(a))
-    const fit=Math.min((w-65)/(10.8*X+6.65*Y), (h-78)/((6.65*X+10.8*Y)*sin(e)+(cut?1.12:1.9)*cos(e)))
+    const fit=Math.min((w-65)/((width+.3)*X+(height+.2)*Y), (h-78)/(((height+.2)*X+(width+.3)*Y)*sin(e)+(cut?1.12:1.9)*cos(e)))
     const s=fit*zoom
     const base=camera(w*.485+dx,h*.51+dy+s*.45*cos(e),a,e,s)
-    const p=(x,y,z)=>base(x-3.75,y+1.725,z)
+    const p=(x,y,z)=>base(x-mx,y-my,z)
+    pick=event=>[(event.offsetX-w*.485-dx)/s+mx,(h*.51+dy-event.offsetY)/s+my]
     Object.assign(p,base)
     const line=(u,v,col,l=1)=>path(c,[p(...u),p(...v)],null,col,l)
     const quad=(x,y,r,d,z=0)=>[[x,y,z],[x+r,y,z],[x+r,y+d,z],[x,y+d,z]].map(t=>p(...t))
@@ -121,25 +124,40 @@ export function world(canvas,geo){
       }
     }
     c.shadowColor='#030306';c.shadowBlur=30;c.shadowOffsetY=12
-    path(c,quad(-1.64,-5.09,10.78,6.73,-.12),'#090a0d')
+    path(c,quad(left-.14,bottom-.14,width+.28,height+.28,-.12),'#090a0d')
     c.shadowBlur=0;c.shadowOffsetY=0
-    box(c,p,[3.75,-1.725,-.105],[10.9,6.86,.21],['#32353f','#16181f','#21232e'],'#646975')
-    for(let i=-1.5;i<9;i+=.5)line([i,-5],[i,1.5],'#ffffff11',.75)
-    for(let i=-5;i<1.6;i+=.5)line([-1.5,i],[9,i],'#ffffff11',.75)
+    box(c,p,[mx,my,-.105],[width+.4,height+.41,.21],['#32353f','#16181f','#21232e'],'#646975')
+    if(frame.heat&&geo.heat){
+      const {nx,ny,grid}=geo.heat, b=width/nx, d=height/ny
+      grid.forEach((v,i)=>{
+        const margin=v[frame.heat-1]-limit
+        const color=margin>=12?'#19cda380':margin>=0?'#64bfb487':margin>=-10?'#f0aa447a':'#e622517d'
+        path(c,quad(left+i%nx*b,bottom+Math.floor(i/nx)*d,b+.012,d+.012),color)
+      })
+    }
+    for(let i=left;i<right;i+=.5)line([i,bottom],[i,top],'#ffffff11',.75)
+    for(let i=top;i>bottom;i-=.5)line([left,i],[right,i],'#ffffff11',.75)
     c.setLineDash([s*.22,s*.15])
-    line([-.8,0],[8.65,0],'#afb4c25e',1.25)
-    for(const [x] of Object.values(geo.panels)){
+    line([-.8,0],[right-.35,0],'#afb4c25e',1.25)
+    if(!geo.routes)for(const [x] of Object.values(geo.panels)){
       for(const d of [-1.03,1.03])line([x+d,-1.5],[x+d,-4.7],'#9da2b249')
+    }
+    if(geo.routes&&prefix&&paths){
+      let prev=[0,-.75]
+      for(const route of Object.values(geo.routes)){
+        path(c,[prev,...route].map(q=>p(...q)),null,'#fef5ffb3',1.8)
+        prev=route[0]
+      }
     }
     c.setLineDash([])
     const depth=([x,y])=>x*sin(a)-y*cos(a)
     const structures=geo.boxes.map(([name,pos,size,color])=>({name,pos:[...pos],size:[...size],color}))
     for(const o of structures){
       let [x,y,z]=o.pos,[b,d,t]=o.size
-      o.wall=['West','North','East','South'].includes(o.name)||o.name.startsWith('Divider')
+      o.wall=['West','North','East','South'].includes(o.name)||o.name.startsWith('Divider')||o.name.startsWith('Obstacle')
       if(o.wall&&cut){
-        const near=depth([x-3.75,y+1.725])>0
-        o.size[2]=o.name.startsWith('Divider')?1.13:near?.18:.7
+        const near=depth([x-mx,y-my])>0
+        o.size[2]=o.name.startsWith('Obstacle')?Math.min(t,1.02):o.name.startsWith('Divider')?1.13:near?.18:.7
         o.pos[2]=o.size[2]/2
       }
       if(o.wall||o.name.startsWith('Panel')){
@@ -168,8 +186,13 @@ export function world(canvas,geo){
     for(const o of structures.sort((u,v)=>depth(u.pos)-depth(v.pos))){
       const {name,pos,size,color}=o,[x,y,z]=pos
       if(o.wall){
-        const mat=['#a2a8b7','#606776','#494f5e']
+        const machine=name.startsWith('Obstacle')&&Math.min(size[0],size[1])>.28
+        const mat=machine?['#778497','#414e60','#273241']:['#a2a8b7','#606776','#494f5e']
         box(c,p,pos,size,mat,'#c7cfe177')
+        if(machine){
+          for(let j=1;j<=4;j++)line([x-size[0]*.32,y+size[1]*(j-2.5)*.16,z*2],
+            [x+size[0]*.32,y+size[1]*(j-2.5)*.16,z*2],'#262d39',1.5)
+        }
         const wide=size[0]>size[1],n=Math.floor(Math.max(...size.slice(0,2))/.78)
         for(let i=1;i<n;i++){
           const tx=x+(wide?(i/n-.5)*size[0]:Math.sign(sin(a))*.081)
@@ -202,7 +225,7 @@ export function world(canvas,geo){
     }
     const unit=Math.max(26,s*.78)
     const topOf=role=>p(...row[role].slice(0,2),unit*.6/s)
-    if(links){
+    if(links&&!prefix){
       const edges=direct?[[topOf('scout'),p(...basePos),'sb',red]]:
         [[topOf('scout'),topOf('relay'),'sr',red],[topOf('relay'),p(...basePos),'rb',blue]]
       for(const [u,v,k,color] of edges){
@@ -231,6 +254,10 @@ export function world(canvas,geo){
         label(...l)
       }
     }
+    if(sketch){
+      const [[x,y],[u,v]]=sketch
+      path(c,quad(x,y,u-x,v-y,.02),'#ef194957','#ff6684',2)
+    }
     by('scale').style.width=s+'px'
   }
   function changeZoom(factor){zoom=Math.max(.56,Math.min(3.2,zoom*factor));draw()}
@@ -240,21 +267,33 @@ export function world(canvas,geo){
   }
   by('plus').onclick=()=>changeZoom(1.2);by('minus').onclick=()=>changeZoom(1/1.2)
   by('home').onclick=()=>view(flat);by('top').onclick=()=>view(true);by('orbit').onclick=()=>view(false)
-  by('layers').onclick=()=>{const el=document.querySelector('.layerbox');el.hidden=!el.hidden}
-  for(const f of flags)by(f).onchange=draw
+  if(by('layers'))by('layers').onclick=()=>{const el=document.querySelector('.layerbox');el.hidden=!el.hidden}
+  for(const f of flags)if(by(f))by(f).onchange=draw
   canvas.onwheel=event=>{event.preventDefault();changeZoom(Math.exp(-event.deltaY*.001))}
   canvas.onpointerdown=event=>{
     canvas.setPointerCapture(event.pointerId)
+    if(flat&&frame?.edit&&!event.shiftKey){
+      sketch=[pick(event),pick(event)]
+      return
+    }
     drag=[event.clientX,event.clientY,angle,elevation,dx,dy]
   }
   canvas.onpointermove=event=>{
+    if(sketch){sketch[1]=pick(event);draw();return}
     if(!drag)return
     const x=event.clientX-drag[0],y=event.clientY-drag[1]
     if(event.shiftKey||flat){dx=drag[4]+x;dy=drag[5]+y}
     else{angle=drag[2]+x*.009;elevation=Math.max(.24,Math.min(1.5,drag[3]+y*.006))}
     draw()
   }
-  canvas.onlostpointercapture=()=>drag=null
+  canvas.onpointerup=event=>{
+    if(sketch){
+      const first=sketch[0]
+      sketch=null;draw()
+      frame.edit?.(first,pick(event))
+    }
+  }
+  canvas.onlostpointercapture=()=>{drag=sketch=null;draw()}
   new ResizeObserver(draw).observe(canvas)
   return data=>{frame=data;draw()}
 }

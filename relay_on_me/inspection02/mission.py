@@ -25,26 +25,29 @@ MAX_X = 8.5
 DWELL = 16
 
 
-def calibrate(channel):
+def calibrate(channel, layout=None):
     """Choose one position on the accessible relay lane, before sampling any noise."""
+    base = layout.base if layout else BASE
+    panels = layout.panels if layout else PANELS
     def score(i):
         point = (i / 10, LANE_Y)
-        backhaul = channel.link(point, BASE)["p"]
-        p = [(backhaul * channel.link(target, point)["p"])**2 for target in PANELS.values()]
+        backhaul = channel.link(point, base)["p"]
+        p = [(backhaul * channel.link(target, point)["p"])**2 for target in panels.values()]
         # Approximate service time for a nominal 15-fragment image.
         # A and B allow retries on departure. At C the Scout stays put.
         service = [6 / max(v, 1e-12) for v in p]
         wait = sum(min(t, DWELL) for t in service[:-1]) + service[-1]
         return -wait, sum(p), -i
 
-    i = max(range(int(MAX_X * 10) + 1), key=score)
+    i = max(range(int((layout.max_x if layout else MAX_X) * 10) + 1), key=score)
     return i / 10
 
 
 class Radio:
     """Synthetic Gaussian shadowing with a 2 s correlation time on each link."""
-    def __init__(self, channel, seed, sigma, loss):
+    def __init__(self, channel, seed, sigma, loss, base=BASE):
         self.channel = channel
+        self.base = base
         self.rng = random.Random(seed + 500)
         self.sigma, self.loss = sigma, loss
         self.rho = math.exp(-1 / (2 * HZ))
@@ -52,7 +55,7 @@ class Radio:
 
     def sample(self, scout, relay):
         links = {}
-        for edge, a, b in (("sr", scout, relay), ("rb", relay, BASE), ("sb", scout, BASE)):
+        for edge, a, b in (("sr", scout, relay), ("rb", relay, self.base), ("sb", scout, self.base)):
             link = self.channel.link(a, b)
             self.shadow[edge] = (self.rho * self.shadow[edge]
                                  + math.sqrt(1-self.rho**2) * self.rng.gauss(0, self.sigma))
@@ -69,14 +72,14 @@ class Probe:
         self.hits = self.misses = 0
         self.moving = False
 
-    def command(self, scout_heard, base_heard, x):
+    def command(self, scout_heard, base_heard, x, max_x=MAX_X):
         self.hits = self.hits + 1 if scout_heard else 0
         self.misses = 0 if scout_heard else self.misses + 1
         if self.misses >= 5:
             self.moving = True
         elif self.hits >= 4:
             self.moving = False
-        return 0.36 if self.moving and base_heard and x < MAX_X else 0.0
+        return 0.36 if self.moving and base_heard and x < max_x else 0.0
 
 
 def command(state, xyh, target):
@@ -106,10 +109,41 @@ def command(state, xyh, target):
     return state, (-speed if state == "reverse" else speed), max(-0.15, min(0.15, error*0.42))
 
 
-def verify_scene(model, data):
+class RouteFollower:
+    """Track a collision-checked path, then back out to the shared access lane."""
+    def __init__(self, routes):
+        self.routes = routes
+        self.index = 0
+
+    def command(self, state, pose_now, name):
+        if state in ("hold", "parked"):
+            return state, 0, 0
+        reverse = state == "reverse"
+        points = self.routes[name]
+        x, y, theta = pose_now
+        tx, ty = points[self.index]
+        dx, dy = tx-x, ty-y
+        distance = math.hypot(dx,dy)
+        if distance <= .037:
+            if reverse and self.index == 0:
+                return "east", 0, 0
+            if not reverse and self.index == len(points)-1:
+                self.index -= 1
+                return "hold", 0, 0
+            self.index += -1 if reverse else 1
+            return ("reverse" if reverse else "approach"), 0, 0
+        error = math.atan2(dy,dx)-theta-(math.pi if reverse else 0)
+        error = math.atan2(math.sin(error),math.cos(error))
+        if abs(error) > .085:
+            return state, 0, math.copysign(min(.30,max(.105,1.3*abs(error))),error)
+        speed = min(.46,3*distance)
+        return state, (-speed if reverse else speed), error*.65
+
+
+def verify_scene(model, data, layout=None):
     cuboids = [(data.geom_xpos[i], model.geom_size[i] * 2) for i in range(model.ngeom)
                if model.geom_type[i] == mj.mjtGeom.mjGEOM_BOX]
-    for name, pos, size, _ in boxes():
+    for name, pos, size, _ in (layout.boxes if layout else boxes()):
         if not any(np.allclose(p, pos) and np.allclose(s, size) for p, s in cuboids):
             raise ValueError(f"{name} missing or misplaced. Check the Inspection 02 export.")
 
@@ -127,7 +161,7 @@ def coverage(samples, via_relay, threshold):
                 above_threshold_fraction=1-outages/len(samples) if samples else None)
 
 
-def run(model, prefixes, renderer, method, args, channel, fixed_x, folder):
+def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layout=None):
     depart = method == "return" or args.depart
     configure_drive(model)
     configure_camera(model, prefixes)
@@ -137,13 +171,15 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder):
     steps = round(1 / (HZ * model.opt.timestep))
     mj.mj_step(model, data, nstep=steps*HZ)
     mj.mj_forward(model, data)
-    verify_scene(model, data)
+    verify_scene(model, data, layout)
     floor = model.body("cyberwave_ground_plane").id
     rng = random.Random(args.seed)
-    radio = Radio(channel, args.seed, args.sigma, args.loss)
+    radio = Radio(channel, args.seed, args.sigma, args.loss, layout.base if layout else BASE)
+    targets = layout.panels if layout else PANELS
+    follower = RouteFollower(layout.routes) if layout else None
     probe = Probe()
     folder.mkdir()
-    panels = list(PANELS)
+    panels = list(targets)
     state, index, wait = "cruise", 0, 0
     transfers, photos, events = {}, {}, {}
     distance = {"Scout": 0.0, "Relay": 0.0}
@@ -163,7 +199,7 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder):
             heard = [rng.random() < links[k]["p"] for k in ("sr", "rb")]
             relay_v = 0
             if method == "reactive":
-                relay_v = probe.command(*heard, relay[0])
+                relay_v = probe.command(*heard, relay[0], layout.max_x if layout else MAX_X)
             elif method == "deploy":
                 relay_v = min(0.36, max(0, 3*(fixed_x-relay[0])))
 
@@ -179,11 +215,14 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder):
                     events[pending]["received"] = t
                 elif event == "confirmed":
                     events[pending].update(confirmed=t, latency_s=round(t-events[pending]["capture"], 1),
-                                           ack_at_panel=math.dist(scout[:2], PANELS[pending]) <= 0.10)
+                                           ack_at_panel=math.dist(scout[:2], targets[pending]) <= 0.10)
             name = panels[index]
-            target = PANELS[name]
+            target = targets[name]
             previous_state = state
-            state, speed, differential = command(state, scout, target)
+            if follower:
+                state, speed, differential = follower.command(state, scout, name)
+            else:
+                state, speed, differential = command(state, scout, target)
             if state == "hold":
                 wait += 1
                 if wait == 4:
@@ -230,6 +269,8 @@ def run(model, prefixes, renderer, method, args, channel, fixed_x, folder):
                    wheel_torque_nm=WHEEL_TORQUE_NM,
                    mujoco=mj.__version__, radio=dict(**vars(channel), sigma=args.sigma, loss=args.loss),
                    source="playground" if args.from_playground else "inspection02")
+    if layout:
+        summary.update(source="generated", environment=layout.geometry())
     (folder/"summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(method, outcome, t, {k: [e['capture'], e.get('confirmed')] for k,e in events.items()},
           "distance", distance, flush=True)

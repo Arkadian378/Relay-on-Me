@@ -31,7 +31,8 @@ class Channel:
         hits = sum(crosses(a, b, wall) for wall in self.walls)
         rssi = (self.reference_dbm - 10*self.exponent*log10(max(dist(a, b), 1.0))
                 - hits*self.wall_db)
-        probability = 1 / (1 + exp((self.midpoint_dbm - rssi) / self.slope_db))
+        # Dense custom layouts can put dozens of barriers on a single link.
+        probability = 1 / (1 + exp(min(700, (self.midpoint_dbm - rssi) / self.slope_db)))
         return {"dbm": round(rssi, 3), "p": probability, "walls": hits}
 
 

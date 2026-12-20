@@ -1,6 +1,7 @@
 import {world,portrait,red,blue} from './scene.js'
 import {$,icon,time,chart,edges} from './ui.js'
 import {feedback} from './feedback.js'
+import {initMaps,mapName} from './maps.js'
 
 const methods={direct:'Direct',return:'Return to coverage',fixed:'Fixed relay',deploy:'Deploy relay',reactive:'Reactive relay'}
 const states={cruise:'Cruising',south:'Turning',east:'Turning',approach:'Approaching',reverse:'Reversing',hold:'Holding',parked:'Parked'}
@@ -20,6 +21,13 @@ let playing=false,origin,offset,saved,revision=0
 let drive=null,pending=false,timer,brake=false
 
 all('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
+const maps=initMaps({request,show,methods,table,notice,drive:toggleMode,
+  replay:async id=>{
+    catalog=await request('runs')
+    const r=catalog.runs.find(r=>r.id===id)
+    if(!r)throw Error('Recording unavailable')
+    await openRun(r)
+  }})
 function notice(message=''){
   $('notice').textContent=message
   $('notice').hidden=!message
@@ -53,10 +61,12 @@ function navigate(name){
     b.classList.toggle('selected',selected)
     b.setAttribute('aria-current',selected?'page':'false')
   }
-  $('title').textContent={mission:'Inspection 02',telemetry:'Telemetry',feedback:'Inspection 02 · SDK v0',runs:'Run archive'}[tab]
-  $('meta').hidden=tab==='runs'||tab==='feedback'
-  $('strategy').hidden=manual||tab==='runs'||tab==='feedback'
-  $('mode').hidden=tab==='feedback'
+  $('title').textContent={mission:mapName(run?.environment?.spec),maps:'Environments',telemetry:'Telemetry',feedback:'Inspection 02 · SDK v0',runs:'Run archive'}[tab]
+  $('meta').hidden=!['mission','telemetry'].includes(tab)
+  $('strategy').hidden=manual||$('meta').hidden
+  $('mode').hidden=tab==='feedback'||tab==='maps'
+  document.querySelector('.actions').hidden=tab==='maps'
+  maps.visible(tab==='maps')
   document.querySelector('.local').hidden=tab==='feedback'
   feedback(tab==='feedback',request)
   if(tab==='runs')archive()
@@ -85,7 +95,7 @@ async function openRun(r,position=0){
     rows.forEach(preprocess)
     index=Math.round(position*(rows.length-1))
     configure()
-    if(tab!=='feedback')navigate(tab==='runs'?'mission':tab)
+    if(tab!=='feedback')navigate(['runs','maps'].includes(tab)?'mission':tab)
   }catch(err){notice(err.message)}
 }
 function configure(){
@@ -187,7 +197,7 @@ function paint(){
     $('clock').innerHTML=time(t)+' <span>/ '+time(run.elapsed_s)+'</span>'
     shots(row)
   }
-  render({rows,index,direct:isDirect(run),limit,acks})
+  render({rows,index,direct:isDirect(run),limit,acks,geometry:run.environment})
   $('readings').innerHTML=required().map(k=>`<span style="--color:${edges[k][1]}">${edges[k][0]}<b>${number(row.links[k].dbm)} dBm</b></span>`).join('')
   chart(rows,index,required(),limit,manual)
 }
@@ -220,14 +230,14 @@ function table(headers,body){
     '</tr></thead><tbody>'+body.join('')+'</tbody></table></div>'
 }
 function archive(){
-  const columns=['Recorded · UTC','Strategy','Seed','Wall loss','Departure','Camera','Wheel limit','ACK','Coverage','Elapsed','Outcome','']
+  const columns=['Recorded · UTC','Environment','Strategy','Radio seed','Wall loss','Departure','Camera','Wheel limit','ACK','Coverage','Elapsed','Outcome','']
   $('runs').innerHTML=`<article><div class="heading"><h2>${icon('archive')}Recorded missions</h2>
     <div class="filters"><input type="search" aria-label="Filter runs" id="filter" placeholder="Filter by strategy, seed, camera…">
     <small id="count"></small><button id="refresh">${icon('reset')}Refresh</button></div></div>
     <p>Compare runs with the same seed, wall loss, departure rule, camera and wheel torque limit. Earlier recordings used 0.10 N·m per wheel.</p>`+
     table(columns,catalog.runs.map((r,i)=>{
       const date=batch(r).split('-').at(-1).replace(/(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d).*/,'$1-$2-$3 · $4:$5:$6')
-      return `<tr class="${r===run?'current':''}"><td>${date}</td><td>${methods[r.method]}</td><td>${+r.seed}</td>
+      return `<tr class="${r===run?'current':''}"><td>${date}</td><td>${escapeHTML(mapName(r.environment?.spec))}</td><td>${methods[r.method]}</td><td>${+r.seed}</td>
         <td>${+r.radio.wall_db} dB</td><td>${r.depart_immediately?'Immediate':'Wait'}</td><td>${setup(r)}</td><td>${torque(r)}</td>
         <td>${Object.values(r.events).filter(e=>e.confirmed!=null).length}/3</td>
         <td>${number(100*r.coverage.above_threshold_fraction)}%</td><td>${number(r.elapsed_s)} s</td>
@@ -292,8 +302,8 @@ $('camera').onclick=()=>show(role+' · Front camera','<img src="'+$('frame').src
 function command(action){
   return request('control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role,action})})
 }
-async function toggleMode(){
-  if(manual){
+async function toggleMode(spec){
+  if(manual&&spec===undefined){
     release()
     if(saved){
       manual=false;run=saved.run;rows=saved.rows;index=saved.index
@@ -305,15 +315,18 @@ async function toggleMode(){
   $('mode').disabled=true
   const token=++revision
   try{
-    const r=await command('state')
+    const target=spec??run?.environment?.spec
+    let r=target?null:await command('state')
+    if(target||r.environment)r=await request('maps/drive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(target||{})})
     if(token!==revision)return
-    if(run)saved={run,rows,index}
+    if(run&&!manual)saved={run,rows,index}
     manual=true;rows=[r];index=0
-    run={method:'manual',seed:7,radio:{wall_db:38,midpoint_dbm:-72,sigma:2,loss:.02},events:{},hz:10,wheel_torque_nm:r.wheel_torque_nm}
+    const radio=r.environment?.spec.radio||{seed:7,wall_db:38,midpoint_dbm:-72,sigma:2,loss:.02}
+    run={method:'manual',seed:radio.seed,radio,environment:r.environment,events:{},hz:10,wheel_torque_nm:r.wheel_torque_nm}
     preprocess(r,0);configure();navigate('mission');camera()
   }catch(err){notice(err.message);$('mode').disabled=false}
 }
-$('mode').onclick=toggleMode
+$('mode').onclick=()=>toggleMode()
 async function pulse(action){
   if(!manual||pending)return
   const token=revision,start=performance.now()
@@ -392,10 +405,11 @@ async function init(){
   catalog=await request('runs')
   render=world($('scene'),catalog)
   const list=catalog.runs
-  const first=list.find(r=>r.method==='reactive'&&r.camera&&r.seed===7&&!r.depart_immediately&&r.radio.wall_db===38&&
+  const first=list.find(r=>!r.environment&&r.method==='reactive'&&r.camera&&r.seed===7&&!r.depart_immediately&&r.radio.wall_db===38&&
     list.some(other=>batch(other)===batch(r)&&other.method==='direct'))||list.find(r=>r.method==='reactive')||list[0]
   if(first)await openRun(first,.78)
   else if(catalog.control)await toggleMode()
   else notice('No recordings or local scene found. Run the Inspection 02 mission and refresh this page.')
+  if(location.hash==='#maps')navigate('maps')
 }
 init().catch(err=>notice(err.message))

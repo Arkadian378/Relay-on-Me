@@ -7,6 +7,7 @@
   <title>Relay on Me · Mission control</title>
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="maps.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -14,6 +15,7 @@
   <div class="brand"><img src="mark.svg" alt="">Relay on Me</div>
   <nav>
     <button data-tab="mission" class="selected"><i data-icon="grid"></i>Mission control</button>
+    <button data-tab="maps"><i data-icon="layers"></i>Environments</button>
     <button data-tab="telemetry"><i data-icon="wave"></i>Telemetry</button>
     <button data-tab="feedback"><i data-icon="radio"></i>SDK v0</button>
     <button data-tab="runs"><i data-icon="archive"></i>Runs</button>
@@ -25,6 +27,14 @@
   <div class="intro">
     <h1 id="title">Inspection 02</h1>
     <div class="meta" id="meta"></div>
+    <div class="switch" id="mapTabs" hidden>
+      <button id="designerTab" class="active">Designer</button><button id="benchmarkTab">Benchmarks</button>
+    </div>
+    <div id="mapActions" hidden>
+      <select id="favorites" aria-label="Favorite environments"><option value="">★ Favorites</option></select>
+      <button id="saveMap" title="Save this environment">☆ Save</button>
+      <button id="driveMap" class="primary"><i data-icon="game"></i>Drive here</button>
+    </div>
     <div class="actions">
       <label id="strategy"><i data-icon="branch"></i><select id="method" aria-label="Strategy"></select></label>
       <button id="mode" class="primary" disabled><i data-icon="game"></i>Drive rovers</button>
@@ -92,6 +102,105 @@
         <button id="camera" hidden aria-label="Enlarge rover camera"><img id="frame" alt="Front camera"></button>
       </article>
     </aside>
+  </section>
+  <section id="maps" hidden>
+    <section id="designer">
+      <div id="families"></div>
+      <div id="workshop">
+        <div class="column">
+          <article id="mapView">
+            <div class="world">
+              <canvas id="preview" aria-label="Environment preview. Drag in 3D to orbit or use the 2D editor."></canvas>
+              <div class="hud">
+                <h2><i data-icon="cube"></i><span id="mapLabel">Preview</span></h2>
+                <div class="switch"><button id="maporbit" class="active">3D</button><button id="maptop">2D</button></div>
+              </div>
+              <div class="tools">
+                <button id="mapplus" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+                <button id="mapminus" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+                <button id="maphome" title="Reset view" aria-label="Reset view"><i data-icon="focus"></i></button>
+              </div>
+              <div id="mapLegend"></div><div id="mapscale">1 m</div>
+            </div>
+            <div class="mapBar">
+              <label>Coverage <select id="heat"><option value="0">Off</option><option value="1">Direct</option><option value="2">Fixed relay</option></select></label>
+              <label><input id="mappaths" type="checkbox" checked>Route</label>
+              <label><input id="mapnames" type="checkbox" checked>Labels</label>
+              <label><input id="mapcut" type="checkbox" checked>Cutaway</label>
+            </div>
+          </article>
+          <article id="builder">
+            <div class="heading"><h2><i data-icon="layers"></i>Map editor</h2>
+              <div class="toolsRow"><button id="undoMap"><i data-icon="reset"></i>Undo</button><button id="clearMap">Clear obstacles</button></div>
+            </div>
+            <div id="brushes">
+              <button data-tool="" class="active">Orbit / pan</button>
+              <button data-tool="wall">Wall</button><button data-tool="block">Block</button>
+              <button data-tool="erase">Erase</button><button data-tool="base">Base</button>
+              <button data-tool="A">A</button><button data-tool="B">B</button><button data-tool="C">C</button>
+            </div>
+            <p id="mapHint"></p>
+            <div id="mapError" role="alert" hidden></div>
+          </article>
+        </div>
+        <div class="column">
+          <article class="settings">
+            <div class="heading"><h2><i data-icon="grid"></i>Layout</h2><button id="randomMap" class="primary">⚄ Random</button></div>
+            <div class="fields">
+              <label>Dataset<select id="dataset"><option value="custom">Custom</option><option value="train">Train · 100</option><option value="eval">Eval · 20</option><option value="test">Test · 30</option><option value="ood">OOD · 10</option></select></label>
+              <label>Map seed<input type="number" id="layoutSeed" min="0" max="2147483647" value="7"><select id="reservedSeed" hidden aria-label="Dataset seed"></select></label>
+              <label>Width · m<input type="number" id="width" min="10" max="14" step=".1"></label>
+              <label>Depth · m<input type="number" id="depth" min="6.4" max="9.5" step=".1"></label>
+            </div>
+            <label class="density">Density<input id="density" type="range" min="1" max="5" value="3"><output id="densityValue">3</output></label>
+            <button id="generate">Generate layout</button>
+          </article>
+          <article class="settings">
+            <div class="heading"><h2><i data-icon="radio"></i>Radio model</h2><button id="resetRadio" class="plain">Defaults</button></div>
+            <div class="fields" id="mapRadio">
+              <label>Wall loss · dB<input id="wall_db" type="number" min="0" max="100"></label>
+              <label>Power at 1 m · dBm<input id="reference_dbm" type="number" min="-90" max="-10"></label>
+              <label>Path loss exponent<input id="exponent" type="number" min="1" max="5" step=".1"></label>
+              <label>Threshold · dBm<input id="midpoint_dbm" type="number" min="-110" max="-30"></label>
+              <label>Shadowing σ · dB<input id="sigma" type="number" min="0" max="20" step=".5"></label>
+              <label>Extra loss · %<input id="loss" type="number" min="0" max="100" step=".1"></label>
+              <label>Radio seed<input id="seed" type="number" min="0" max="2147483647"></label>
+              <button id="applyRadio">Apply radio</button>
+            </div>
+            <p id="radioNote"></p>
+          </article>
+        </div>
+      </div>
+    </section>
+    <section id="benchmarks" hidden>
+      <article class="settings">
+        <div class="heading"><h2><i data-icon="branch"></i>Run a comparison</h2><button id="manifest"><i data-icon="download"></i>Split manifest</button></div>
+        <div class="batchControls">
+          <label>Environments<select id="scope">
+            <option value="one">Current map</option><option value="mix" selected>Five families</option>
+            <option value="generated">New seeds · selected family</option>
+            <option value="saved">All favorites</option>
+            <option value="train">Train · 100 maps</option><option value="eval">Eval · 20 maps</option>
+            <option value="test">Test · 30 maps</option><option value="ood">OOD · 10 maps</option>
+          </select></label>
+          <label hidden id="amountLabel">Map count<input type="number" id="amount" min="1" max="160" value="5"></label>
+          <label>Departure<select id="departure"><option value="wait">Default · wait for ACK</option><option value="depart">All depart immediately</option></select></label>
+          <label>Radio seeds · comma separated<input type="text" id="radioSeeds" value="7" maxlength="128"></label>
+          <button id="runBatch" class="primary"><i data-icon="play"></i>Start batch</button>
+        </div>
+        <div id="strategies"></div>
+        <p id="planInfo"></p>
+      </article>
+      <article>
+        <div class="heading"><h2><i data-icon="wave"></i>Strategy results</h2>
+          <div class="toolsRow"><button id="cancelBatch" hidden>Stop after run</button><button id="exportBatch" disabled><i data-icon="download"></i>Export CSV</button></div>
+        </div>
+        <p id="jobStatus" role="status"></p><progress id="jobProgress" value="0" max="1"></progress>
+        <div class="table" id="aggregate"></div>
+      </article>
+      <article><div class="heading"><h2><i data-icon="archive"></i>Individual runs</h2><small>180 s simulated deadline</small></div>
+        <div class="table" id="batchRows"></div></article>
+    </section>
   </section>
   <section id="telemetry" hidden></section>
   <section id="feedback" hidden>

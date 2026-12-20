@@ -30,8 +30,9 @@ class LocalControl:
     time stands still between calls. A collision freezes the run until reset.
     """
 
-    def __init__(self):
-        source = ARCHIVE if ARCHIVE.exists() else offline_scene(ROOT / ".dist" / "scene.zip")
+    def __init__(self, layout=None):
+        self.layout = layout
+        source = layout.scene() if layout else (ARCHIVE if ARCHIVE.exists() else offline_scene(ROOT / ".dist" / "scene.zip"))
         self.model, self.prefixes = load_scene(source)
         configure_drive(self.model)
         configure_camera(self.model, self.prefixes)
@@ -40,14 +41,18 @@ class LocalControl:
         self.floor = self.model.body("cyberwave_ground_plane").id
         self.renderer = None
         self.reset()
-        verify_scene(self.model, self.data)
+        verify_scene(self.model, self.data, layout)
 
     def reset(self):
         mj.mj_resetData(self.model, self.data)
         mj.mj_step(self.model, self.data, nstep=HZ * self.steps)
         mj.mj_forward(self.model, self.data)
         self.start = self.data.time
-        self.radio = Radio(Channel(tuple(WALLS.values())), seed=7, sigma=2, loss=.02)
+        if self.layout:
+            cfg = self.layout.spec["radio"]
+            self.radio = Radio(self.layout.channel, cfg["seed"], cfg["sigma"], cfg["loss"], self.layout.base)
+        else:
+            self.radio = Radio(Channel(tuple(WALLS.values())), seed=7, sigma=2, loss=.02)
         self.distance = dict.fromkeys(ROLES, 0.0)
         self.poses = {}
         self.action = "stop"
