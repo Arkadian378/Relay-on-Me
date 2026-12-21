@@ -71,25 +71,33 @@ def write_json(path, value):
     tmp.replace(path)
 
 
+def eval_cases(seed, count):
+    from relay_on_me.inspection02.environments import radio_config
+    from .trainer import schedule
+
+    specs = schedule("eval", seed, 0, count)
+    for spec in specs:
+        spec["radio"] = radio_config(spec["radio"])
+    return specs
+
+
 def evaluate(paths, *, name, workers=6, count=20, root=ROOT / ".dist" / "evaluations"):
     import mujoco
     import torch
     from relay_on_me.dashboard.training import safe_name
-    from relay_on_me.inspection02.environments import radio_config
     from relay_on_me.inspection02.mission import DEADLINE
     from relay_on_me.inspection02.physics import WHEEL_TORQUE_NM
     from relay_on_me.inspection02.warehouse import ARCHIVE
     from relay_on_me.local_motion import HZ
-    from .trainer import append, schedule
+    from .trainer import append
+    from .references import references
 
     if not 1 <= workers <= 20 or not 1 <= count <= 20:
         raise ValueError("Expected 1 to 20 workers and 1 to 20 eval maps")
     torch.set_num_threads(1)
     models, sources = policies(paths)
     seed, mode = sources["initial"]["seed"], sources["initial"]["mode"]
-    specs = schedule("eval", seed, 0, count)
-    for spec in specs:
-        spec["radio"] = radio_config(spec["radio"])
+    specs = eval_cases(seed, count)
     methods = [n + suffix for n in models for suffix in ("", "-parked")]
     scene = ARCHIVE if ARCHIVE.exists() else ROOT / ".dist" / "scene.zip"
     config = dict(version=1, mode=mode, seed=seed, sources=sources, cases=specs, methods=methods,
@@ -105,6 +113,7 @@ def evaluate(paths, *, name, workers=6, count=20, root=ROOT / ".dist" / "evaluat
         append(folder / "episodes.jsonl", row)
         print(f"{i}/{total} | {row['method']} | map {row['spec']['seed']} | "
               f"{row['outcome']} | {row['acks']} ACKs | {row['elapsed_s']} s", flush=True)
+    references(folder, workers)
     return folder
 
 

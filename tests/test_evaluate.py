@@ -9,7 +9,8 @@ from tests.test_trainer import ShortPool
 HAS_TORCH = importlib.util.find_spec("torch") is not None
 if HAS_TORCH:
     import torch
-    from relay_on_me.learning.evaluate import policies, policy_episodes
+    from relay_on_me.learning.evaluate import eval_cases, policies, policy_episodes
+    from relay_on_me.learning.references import check_config
     from relay_on_me.learning.networks import MAPPO
     from relay_on_me.learning.trainer import collect, schedule
 
@@ -43,6 +44,19 @@ class EvaluationTest(unittest.TestCase):
         torch.save(dict(self.payload, config=dict(seed=7), update=2), other)
         with self.assertRaisesRegex(ValueError, "seed"):
             policies([self.path, other])
+
+    def test_reference_schedule_rejects_split_and_radio_changes(self):
+        cases = eval_cases(19, 20)
+        self.assertEqual(len({s["seed"] for s in cases}), 20)
+        self.assertEqual({s["split"] for s in cases}, {"eval"})
+        self.assertTrue(all("midpoint_dbm" in s["radio"] for s in cases))
+        for split in ("test", "ood"):
+            altered = [dict(cases[0], split=split)]
+            with self.assertRaisesRegex(ValueError, "scenarios"):
+                check_config(dict(seed=19, cases=altered))
+        cases[-1]["radio"]["seed"] += 1
+        with self.assertRaisesRegex(ValueError, "scenarios"):
+            check_config(dict(seed=19, cases=cases))
 
     @patch("relay_on_me.inspection02.parallel.ParallelEnv", ShortPool)
     def test_paired_episodes_partial_batch_and_intervention(self):
