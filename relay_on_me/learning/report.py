@@ -1,6 +1,7 @@
 """Build paired mission statistics from complete evaluation logs. No model loading."""
 import argparse
 import csv
+from itertools import takewhile
 import json
 from pathlib import Path
 from statistics import mean
@@ -26,12 +27,24 @@ def flatten(row):
             or not 0 < row["elapsed_s"] <= DEADLINE
             or len({e["sha256"] for e in events.values()}) != len(events)):
         raise ValueError("Inconsistent terminal mission or duplicate photo")
-    if row["method"].endswith("-parked") and any(b for a, b in row["actions"]):
+    actions = row["actions"]
+    if row["method"].endswith("-parked") and any(b for a, b in actions):
         raise ValueError("Parked Relay received a non-hold action")
+    # Classify the unfinished milestone without inferring the cause of the timeout.
+    stage = None
+    if outcome == "timeout":
+        if len(events) < 3:
+            stage = "capture"
+        elif any("received" not in e for e in events.values()):
+            stage = "delivery"
+        else:
+            stage = "ack"
+    holds = sum(1 for _ in takewhile(lambda pair: pair[0] == 0, reversed(actions)))
     result = dict(case=row["case"], method=row["method"], family=spec["family"],
                   shape=spec["shape"], map_seed=spec["seed"], radio_seed=radio["seed"],
                   wall_db=radio["wall_db"], departure=row.get("departure", "adaptive"),
-                  outcome=outcome, elapsed_s=row["elapsed_s"], reward=row["reward"],
+                  outcome=outcome, timeout_stage=stage, final_scout_hold_steps=holds,
+                  elapsed_s=row["elapsed_s"], reward=row["reward"],
                   captured=len(events), acks=len(confirmed),
                   on_site=sum(e["ack_at_panel"] for e in confirmed),
                   latency_s=average(e["latency_s"] for e in confirmed),
@@ -73,6 +86,8 @@ def aggregate(rows):
         "relay_m", "reward")}
     return dict(count=len(rows), successes=len(wins), success_rate=len(wins)/len(rows),
                 timeouts=sum(r["outcome"] == "timeout" for r in rows),
+                timeout_stages={stage:sum(r["timeout_stage"] == stage for r in rows)
+                                for stage in ("capture", "delivery", "ack")},
                 collisions=sum(r["outcome"] == "collision" for r in rows),
                 total_acks=len(latencies), total_on_site=sum(r["on_site"] for r in rows),
                 latency_s=average(latencies), time_s=average(r["elapsed_s"] for r in wins),

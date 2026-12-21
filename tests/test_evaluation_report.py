@@ -4,11 +4,11 @@ import unittest
 from pathlib import Path
 
 from relay_on_me.inspection02.mission import METHODS
-from relay_on_me.learning.report import matrix, report, summarize
+from relay_on_me.learning.report import flatten, matrix, report, summarize
 
 
 def episode(spec, method, case, acks, latency=3, elapsed=100):
-    events = {k:dict(sha256=k, capture=1, latency_s=latency, confirmed=1+latency,
+    events = {k:dict(sha256=k, capture=1, received=latency, latency_s=latency, confirmed=1+latency,
                      ack_at_panel=True) for k in "ABC"[:acks]}
     return dict(case=case, spec=spec, method=method, events=events, acks=acks, actions=[[1,0]],
                 outcome="success" if acks == 3 else "timeout", elapsed_s=elapsed if acks == 3 else 180,
@@ -46,6 +46,17 @@ class ReportTest(unittest.TestCase):
                      [self.rows[0],dict(self.rows[1], actions=[[1,3]])]+self.rows[2:]):
             with self.assertRaises(ValueError):
                 matrix(self.config, rows)
+
+    def test_timeout_milestones_and_trailing_scout_holds(self):
+        trial = episode(self.config["cases"][0], "initial", 0, 2)
+        trial["actions"] = [[0,0],[1,0],[0,2],[0,0]]
+        self.assertEqual(flatten(trial)["timeout_stage"], "capture")
+        self.assertEqual(flatten(trial)["final_scout_hold_steps"], 2)
+        trial["events"]["C"] = dict(sha256="C", capture=155)
+        self.assertEqual(flatten(trial)["timeout_stage"], "delivery")
+        trial["events"]["C"]["received"] = 179.4
+        self.assertEqual(flatten(trial)["timeout_stage"], "ack")
+        self.assertIsNone(flatten(self.rows[0])["timeout_stage"])
 
     def test_write_and_read_summaries_with_failed_trials(self):
         with tempfile.TemporaryDirectory() as tmp:
