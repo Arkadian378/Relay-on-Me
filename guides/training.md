@@ -223,6 +223,55 @@ Use `--help` to see the options. A checkpoint stores both actors, the critic, Ad
 
 Training cycles through seeded permutations of the 100 V2 train maps. Radio seeds occupy the lower half of the 31-bit range for training and the upper half for validation. Each mission uses either 12 or 38 dB wall attenuation. At each save the trainer selects the most probable legal action on a fixed set of up to 20 V2 eval layouts. Use `--eval-episodes 0` to disable these evaluations. The test and OOD splits are excluded. The policy controls departure, so the monitor displays these validation results separately from fixed-rule baseline comparisons.
 
+## Matched mission evaluation
+
+After the `state-demo` run above, use the [offline evaluator](../relay_on_me/learning/evaluate.py) from the project root. With two checkpoints this schedules 220 missions. Use `--count 2` and a different name for a 22-mission check. Omit the name to create a timestamped folder.
+
+```powershell
+python -m relay_on_me.learning.evaluate --name state-eval --workers 6 --count 20 .dist/training/state-demo/checkpoints/update-000001.pt .dist/training/state-demo/checkpoints/update-000002.pt
+```
+
+Use checkpoints from one experiment. The evaluator checks the format, mode, initialization seed and unique update numbers. CPU inference selects the most probable legal action. The initial weights come from the trainer's seeded model constructor. To reproduce them, use the same code and PyTorch version. The trainer's V2 validation order fixes geometry, radio seed and 12 or 38 dB wall loss. Only the 20 eval maps are available. Each mission runs for at most 180 simulated seconds with 1 Hz decisions and 10 Hz control.
+
+| Comparison | What changes |
+|---|---|
+| Initial and checkpoint actors | Both actors use their own observations. The critic has no role in action selection. |
+| Each policy versus its parked run | Override the Relay action with hold at every decision. Keep the original starting position, PeerState and two-hop transfers. The same Scout actor can change actions in response to its observations. |
+| Direct and Return | Both use the direct link. Return leaves immediately and heads back after the last capture. |
+| Fixed, Deploy and Reactive | Fixed starts at its calibrated site. Deploy drives there. Reactive responds to beacons. All three use the reference waiting rule. |
+
+The five [reference controllers](../relay_on_me/diagnostics/validate_baselines.py) use simulator pose for their masks even in a Vision campaign. They differ in departure rules, link paths and available information. Use the paired parked runs to isolate the effect of allowing Relay motion. Coverage is the fraction of 0.1 s intervals with the direct link or **both** hops at or above the simulated reception threshold. A weak interval measures signal strength. Actual packet drops also depend on the radio draws.
+
+### Reading the results
+
+Open [Training → Matched missions](http://127.0.0.1:8765/#training) and select the campaign independently of the training log. Filter by family or wall attenuation. **All missions CSV** exports every case in the selected campaign. The files under `.dist/evaluations/<name>/` stay local.
+
+- `config.json` records the scenarios, software versions, scene and checkpoint digests, seed and clock settings.
+- `episodes.jsonl` and `references.jsonl` store the joint action sequence in Scout, Relay order, events, image digests, outcomes, team reward, distances and coverage.
+- `missions.csv` includes the capture, receipt and confirmation times for A, B and C. Timeout stages identify the first unfinished milestone among capture, delivery and ACK. The final Scout hold count is in decisions.
+- `summary.json` contains overall statistics and breakdowns by family and attenuation. Each paired difference is left minus right. Success includes all trials in the denominator. The time difference uses only joint successes. The latency difference uses the same panels confirmed in both runs. Missing observations remain null. Gained and lost maps are identified by geometry seed.
+
+Regenerate both reports without running physics with `python -m relay_on_me.learning.report .dist/evaluations/state-eval`. The report rejects missing, duplicate and mismatched missions. If all policy runs finished and the reference file has yet to be created, use `python -m relay_on_me.learning.references .dist/evaluations/state-eval` first. Use a fresh name for a new campaign.
+
+### State development run on 21 December 2026
+
+Seed 7, two training updates, six training episodes and 1,057 joint steps. The table covers four eval maps per family with one radio seed per map. Eleven maps used 12 dB and nine used 38 dB. All 220 trials used simulated wheel contacts and synthetic radio. There were no collisions. All failures were timeouts.
+
+| Controller | Successes / 20 | ACKs / 60 | On site / 60 |
+|---|---:|---:|---:|
+| Initial, mobile or parked (each) | 0 | 0 | 0 |
+| Update 1, mobile | 10 | 44 | 9 |
+| Update 1, parked | 9 | 43 | 7 |
+| Update 2, mobile | 16 | 53 | 1 |
+| Update 2, parked | 16 | 53 | 3 |
+| Direct | 10 | 49 | 42 |
+| Return | 19 | 58 | 0 |
+| Fixed | 14 | 53 | 47 |
+| Deploy | 13 | 52 | 46 |
+| Reactive | 12 | 51 | 45 |
+
+Update 2 gained map 604001 and lost map 604000 with motion enabled. It finished 1.83 s earlier on average across the 15 joint successes. Mean capture-to-ACK latency fell by 0.69 s across 51 shared confirmations. With a single training seed and one channel draw per map, these data do not establish a general advantage. A repeat on the first two layouts reproduced all 22 records.
+
 ## Training logs
 
 [Training](http://127.0.0.1:8765/#training) is a read-only local monitor. It polls every five seconds while visible. Curves and the metrics CSV cover the most recent 2,000 logged updates. Checkpoints remain listed across the full log. The checkpoint table includes validation success and mean ACK count when available.

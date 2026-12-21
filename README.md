@@ -10,7 +10,7 @@ Two UGV Beast twins inspect a warehouse in a Cyberwave environment. Local MuJoCo
 | [inspection01/](relay_on_me/inspection01/) | [Single-panel experiment](guides/inspection01.md), warehouse and replay |
 | [inspection02/](relay_on_me/inspection02/) | [Three-panel experiment](guides/inspection02.md), warehouse, Cyberwave sync and replay |
 | [dashboard/](relay_on_me/dashboard/) | Local mission viewer, manual driving, camera and telemetry |
-| [learning/](relay_on_me/learning/) | PyTorch actors, centralized critic and MAPPO trainer |
+| [learning/](relay_on_me/learning/) | PyTorch actors, centralized critic, MAPPO trainer and paired evaluator |
 | [diagnostics/](relay_on_me/diagnostics/) | Playground controls, passive pose monitor and optional cloud probe |
 | [tests/](tests/) | Offline tests |
 | `.dist/` | Local exports, logs, images and generated replays, excluded from Git |
@@ -39,6 +39,8 @@ Install the [optional training dependencies](guides/training.md#neural-networks)
 ```powershell
 .\.venv\Scripts\python.exe -m relay_on_me.learning.train --mode state --updates 2 --workers 3 --save-every 1
 ```
+
+Use the [paired evaluator](guides/training.md#matched-mission-evaluation) to compare saved actors, their initial weights and five reference strategies at 1 Hz. Each learned policy also runs with the Relay parked at launch and its radio active. Open **Training → Matched missions** for results and CSV export.
 
 ## Local dashboard
 
