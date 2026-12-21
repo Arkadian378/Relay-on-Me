@@ -1,4 +1,4 @@
-"""MAPPO-State v1 training rewards. Evaluate once per decision or physics tick."""
+"""Mission rewards. Evaluate once per decision or physics tick."""
 import math
 from dataclasses import dataclass
 
@@ -16,7 +16,10 @@ class Reward:
 
 class MissionRewards:
     """One instance per episode. Consume cumulative mission events and odometers."""
-    def __init__(self):
+    def __init__(self, *, state_version=1):
+        if state_version not in (1, 2):
+            raise ValueError("Invalid State reward version")
+        self.on_site_bonus = 20 if state_version == 2 else 10
         self.time = 0.
         self.distance = {"Scout": 0., "Relay": 0.}
         self.captures = {}
@@ -50,7 +53,7 @@ class MissionRewards:
         # Charge exact unconfirmed photo-seconds, even for sub-second ACKs.
         pending = sum(acks.get(p, (now, False))[0] - max(self.time, t)
                       for p, (t, _) in captures.items() if p not in self.acks)
-        team = 30 * len(new_acks) + 10 * sum(bool(acks[p][1]) for p in new_acks)
+        team = 30 * len(new_acks) + self.on_site_bonus * sum(bool(acks[p][1]) for p in new_acks)
         team -= .1 * (now - self.time) + .05 * pending
         if collision:
             self.outcome = "collision"

@@ -6,17 +6,56 @@ import numpy as np
 from relay_on_me import ROOT
 from relay_on_me.inspection02.environments import generate
 from relay_on_me.inspection02.multiagent import MultiAgentEnv
+from relay_on_me.inspection02.rewards import MissionRewards
 from relay_on_me.inspection02.scout_rules import (
-    ADVANCE, CAPTURE, HOLD, IDLE_COST, MAX_IDLE, RETURN, REVERSAL_COST, ScoutRules,
+    ACK_WINDOW_S, ADVANCE, CAPTURE, HOLD, IDLE_COST, MAX_IDLE, RETURN, REVERSAL_COST, ScoutRules,
 )
 from relay_on_me.inspection02.warehouse import ARCHIVE
 
 
 def decision(*legal):
-    return SimpleNamespace(mask=np.array([i in legal for i in range(4)]))
+    return SimpleNamespace(mask=np.array([i in legal for i in range(4)]), observation=np.zeros(43))
 
 
 class ScoutRulesTest(unittest.TestCase):
+    def test_wait_is_optional_and_expires_at_shutter_plus_eight(self):
+        rules = ScoutRules()
+        rules.record(CAPTURE, decision(HOLD, CAPTURE).mask, False)
+        for t in range(1, ACK_WINDOW_S):
+            view = decision(HOLD, ADVANCE, RETURN)
+            rules.restrict(view, True)
+            self.assertEqual(view.observation[-1], -1.)
+            self.assertTrue(view.mask[HOLD])
+            self.assertEqual(view.mask[ADVANCE], t == 1)
+            self.assertEqual(rules.record(HOLD, view.mask, True), 0)
+        expired = decision(HOLD, ADVANCE, RETURN)
+        rules.restrict(expired, True)
+        self.assertFalse(expired.mask[HOLD])
+        self.assertTrue(expired.mask[ADVANCE])
+        stopped = decision(HOLD)
+        rules.restrict(stopped, True)
+        self.assertTrue(stopped.mask[HOLD])
+
+    def test_early_ack_or_departure_releases_option(self):
+        for action in (ADVANCE, HOLD):
+            rules = ScoutRules()
+            rules.record(CAPTURE, decision(HOLD, CAPTURE).mask, False)
+            rules.record(action, decision(HOLD, ADVANCE, RETURN).mask, True)
+            after = decision(HOLD, ADVANCE)
+            rules.restrict(after, action == ADVANCE)
+            self.assertTrue(after.mask[ADVANCE])
+            self.assertEqual(after.observation[-1], 0.)
+
+    def test_bonus_requires_a_new_on_site_ack(self):
+        for onsite in (True, False):
+            scores = [MissionRewards(state_version=v) for v in (1,2)]
+            events = dict(A=dict(sha256="a", capture=1.))
+            for t in (1,2,3):
+                if t == 2:
+                    events["A"].update(confirmed=2., ack_at_panel=onsite)
+                a,b = [s.advance(t, events, dict(Scout=0., Relay=0.)) for s in scores]
+                self.assertAlmostEqual(b.team-a.team, 10. if onsite and t == 2 else 0.)
+
     def test_retreat_is_available_again_only_after_new_capture(self):
         rules = ScoutRules()
         view = decision(HOLD, ADVANCE, RETURN)

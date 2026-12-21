@@ -90,7 +90,7 @@ class MultiAgentEnv:
                 odometry.estimate = (*self.layout.fixed_xy, odometry.estimate[2])
         self.events, self.photos, self.transfers = {}, {}, {}
         self.scout_rules = ScoutRules() if self.state_version == 2 else None
-        self.score = MissionRewards()
+        self.score = MissionRewards(state_version=self.state_version)
         self.coverage = Coverage(self.setup != "direct", self.layout.channel.midpoint_dbm)
         self.radio = Radio(self.layout.channel, seed, cfg["sigma"], cfg["loss"], self.layout.base)
         self.beacons = random.Random(seed)
