@@ -62,8 +62,10 @@ def schedule(split, seed, start, count):
     return result
 
 
-def collect(pool, model, specs, *, evaluation=False):
+def collect(pool, model, specs, *, evaluation=False, park_relay=False, record_actions=False):
     """Run one complete episode per selected slot without padding after termination."""
+    if park_relay and not evaluation:
+        raise ValueError("Relay intervention is only available in evaluation")
     slots = dict(enumerate(specs))
     start = pool.reset({i: s["radio"]["seed"] for i, s in slots.items()}, specs=slots)
     obs = {i: row[0] for i, row in start.items()}
@@ -74,6 +76,13 @@ def collect(pool, model, specs, *, evaluation=False):
         # Snapshot before step replaces pool.states. Actors receive only local views.
         states = pool.states.copy()
         actions, logs = model.act(obs, deterministic=evaluation)
+        if park_relay:
+            # Keep the original spawn, radio hops, PeerState and Scout feedback loop.
+            for pair in actions.values():
+                pair["Relay"] = 0  # hold
+        if record_actions:
+            for i, pair in actions.items():
+                reports[i].setdefault("actions", []).append([pair[r] for r in ROLES])
         results = pool.step(actions)
         for j, i in enumerate(list(obs)):
             views, reward, done, truncated, info = results[i]
@@ -86,6 +95,8 @@ def collect(pool, model, specs, *, evaluation=False):
             reports[i]["reward"] += info["team_reward"]
             reports[i]["steps"] += 1
             if done:
+                if "coverage" in info:
+                    reports[i]["coverage"] = info["coverage"]
                 reports[i].update(outcome=info["outcome"], elapsed_s=info["elapsed_s"],
                                   acks=info["confirmed"], events=info["events"],
                                   distance_m=info["distance_m"])
