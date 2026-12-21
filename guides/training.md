@@ -321,6 +321,49 @@ With motion enabled, update 40 gained Office 603000, Office 603003 and Labyrinth
 
 Return completed the same 19 maps as update 40, averaging 129.57 s versus 133.47 s. Its 58 shared confirmations took 4.26 s less on average. Neither controller confirmed any photo on site. Both timed out on Warehouse 600002 after taking photo C at 173 s. Reactive achieved 45 on-site confirmations but completed only 12 missions. The selected checkpoint has a mobility advantage over its parked version on this validation set. A general advantage over Return or on unseen layouts remains unproven.
 
+## State v2 and repeated radio evaluation
+
+State v2 is opt-in. The trainer saves `state_version` in the checkpoint configuration. Checkpoints without that field use v1. The State network dimensions stay at 43 Scout inputs, 58 Relay inputs and 115 critic inputs. The following changes combine local action constraints and training incentives. The experiment measures their combined effect.
+
+- A Scout hold costs 0.75 individual reward points when no image is awaiting confirmation and advance or capture is available. After two such holds the next decision must make progress. Invalid pose or a forced stop incurs no idle cost.
+- On leaving a panel, the Scout can retreat while waiting for an ACK. After committing to advance it cannot turn back before the next capture. Resuming advance while retreat is still legal and an ACK is outstanding costs one Scout point. An ACK or reaching home can end a retreat without that cost.
+- The first decision after capture offers a bounded wait. The last Scout feature is −1 for this window, +1 when ready to capture and zero otherwise. Choosing hold keeps the Scout at the panel until the ACK arrives or eight seconds from capture, whichever comes first. After departure or expiry with photos pending, the Scout must move or capture when possible. The mask is applied before sampling and stored with each PPO transition.
+- A new on-site ACK earns both actors 20 bonus points, up from 10. Off-site ACKs, deadlines, collisions, latency charges and completion rewards are unchanged. Compare physical mission metrics across versions. Team return excludes the individual Scout costs and uses a different bonus in v2.
+
+Use the v1 run above as the baseline. Choose v2 on the original validation schedule before evaluating the new radio streams. The following commands reproduce the experiment in a clean output directory. Use new run names for later experiments.
+
+```powershell
+python -m relay_on_me.learning.radio_sweep state-radio-01 .dist/training/state-100-01/checkpoints/update-000040.pt --repeats 3 --workers 6
+python -m relay_on_me.learning.train --name state-v2-100-01 --mode state --state-version 2 --seed 7 --workers 6 --updates 100 --save-every 10 --eval-episodes 20 --device cpu
+python -m relay_on_me.learning.validation_report .dist/training/state-v2-100-01
+python -m relay_on_me.learning.radio_sweep state-radio-01 .dist/training/state-v2-100-01/checkpoints/update-000030.pt --candidate --repeats 3 --workers 6
+python -m relay_on_me.learning.sweep_report state-radio-01
+```
+
+The [radio sweep](../relay_on_me/learning/radio_sweep.py) preserves the 20 eval layouts and wall losses. Each repeat draws a distinct radio seed per layout from the validation range and excludes the original validation streams. All five methods share these same 60 cases. The raw records and checkpoint digests are in `.dist/sweeps/state-radio-01/`. The [report](../relay_on_me/learning/sweep_report.py) writes `missions.csv` and `summary.json` in `.dist/evaluations/state-radio-01/`. Training shows the aggregate and per-repeat comparisons. Each repeat reuses the same layouts, so 60 cases represent 20 geometries.
+
+Idle steps count holds before the last capture with no ACK outstanding at decision time. Switches count advance ↔ return transitions ignoring intervening holds. A capture starts a new leg. Repeated switches count changes beyond the first on that leg. These are behavioral metrics. A switch may be appropriate when a transfer completes.
+
+### State v2 validation
+
+The 100 updates used the same six-worker schedule as v1. Across 600 training episodes, v2 completed 494 missions in 87,452 joint decisions. On the original 20 validation scenarios, updates 20 and 30 both achieved 19 successes and 12 on-site confirmations. Update 30 ranked first with 13.18 s per confirmed photo versus 13.43 s. All 12 on-site confirmations were at C. Update 100 achieved 43 on-site confirmations but completed only 17 missions. Selection prioritized successful missions.
+
+### Three fresh radio streams per map
+
+The 300 trials used the same 20 eval layouts as checkpoint selection with three new radio seeds per layout. Time averages successful missions. Latency averages confirmed photos. No collisions occurred.
+
+| Method | Successes | ACKs | On site | Time (s) | Latency (s) | Mean idle steps | Total switches |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| State v1 update 40 | 57/60 | 174 | 0 | 133.44 | 12.05 | 1.63 | 4 |
+| State v1 parked | 52/60 | 162 | 0 | 132.75 | 12.79 | 11.40 | 0 |
+| State v2 update 30 | 57/60 | 174 | 38 | 132.15 | 12.67 | 0 | 0 |
+| State v2 parked | 54/60 | 171 | 37 | 130.07 | 12.88 | 0 | 0 |
+| Return | 57/60 | 174 | 0 | 129.99 | 8.12 | 0 | 0 |
+
+Both mobile policies and Return timed out only on Warehouse 600002 in all three repetitions. With the Relay mobile, v2 completed those 57 shared successes 1.30 s faster on average than v1. Capture-to-ACK latency increased by 0.62 s. Return finished 2.16 s faster than v2 and reduced mean latency by 4.56 s.
+
+All 38 on-site ACKs for mobile v2 came at C. The parked version already had 37. The three extra successes with Relay motion came from Office 603003 under all three radio seeds. This result is sensitive to layout. It does not show generalization to unseen geometry or establish which component of v2 caused each improvement.
+
 ## Diagnosing Scout holds
 
 The [Scout diagnostic](../relay_on_me/diagnostics/scout_holds.py) reruns deterministic State decisions using the checkpoint's original V2 eval schedule. Supply geometry seeds from that split. The following example uses update 2 from the short run above.
