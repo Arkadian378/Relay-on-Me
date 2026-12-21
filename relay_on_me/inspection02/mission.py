@@ -184,17 +184,31 @@ def verify_scene(model, data, layout=None):
             raise ValueError(f"{name} missing or misplaced. Check the Inspection 02 export.")
 
 
+class Coverage:
+    """Track weak radio intervals without retaining an episode of link samples."""
+    def __init__(self, via_relay, threshold):
+        self.edges = ("sr", "rb") if via_relay else ("sb",)
+        self.threshold = threshold
+        self.count = self.outages = self.current = self.longest = 0
+
+    def advance(self, links):
+        weak = any(links[k]["dbm"] < self.threshold for k in self.edges)
+        self.count += 1
+        self.outages += weak
+        self.current = self.current + 1 if weak else 0
+        self.longest = max(self.longest, self.current)
+
+    def summary(self):
+        return dict(below_threshold_s=self.outages/HZ, longest_below_threshold_s=self.longest/HZ,
+                    above_threshold_fraction=1-self.outages/self.count if self.count else None)
+
+
 def coverage(samples, via_relay, threshold):
     """Time below the median reception threshold, distinct from observed packet loss."""
-    edges = ("sr", "rb") if via_relay else ("sb",)
-    outages = current = longest = 0
+    tracker = Coverage(via_relay, threshold)
     for links in samples:
-        weak = any(links[k]["dbm"] < threshold for k in edges)
-        outages += weak
-        current = current + 1 if weak else 0
-        longest = max(longest, current)
-    return dict(below_threshold_s=outages/HZ, longest_below_threshold_s=longest/HZ,
-                above_threshold_fraction=1-outages/len(samples) if samples else None)
+        tracker.advance(links)
+    return tracker.summary()
 
 
 def run(model, prefixes, renderer, method, args, channel, fixed_x, folder, layout=None, observe=None):

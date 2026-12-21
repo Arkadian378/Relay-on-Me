@@ -11,7 +11,7 @@ import numpy as np
 from relay_on_me.local_motion import HZ, ROLES, load_scene, pose, steer
 from relay_on_me.radio import Transfer
 from .camera import configure_camera, inspection_frame
-from .mission import Radio, verify_scene
+from .mission import Coverage, Radio, verify_scene
 from .navigation import Navigator
 from .peer import LocalState, PeerNetwork
 from .physics import configure_drive
@@ -86,6 +86,7 @@ class MultiAgentEnv:
                 odometry.estimate = (*self.layout.fixed_xy, odometry.estimate[2])
         self.events, self.photos, self.transfers = {}, {}, {}
         self.score = MissionRewards()
+        self.coverage = Coverage(self.setup != "direct", self.layout.channel.midpoint_dbm)
         self.radio = Radio(self.layout.channel, seed, cfg["sigma"], cfg["loss"], self.layout.base)
         self.beacons = random.Random(seed)
         self.relay_beacons = deque(maxlen=HZ)
@@ -201,6 +202,8 @@ class MultiAgentEnv:
 
     def _advance_physics(self):
         """Integrate one pair of motor commands, also used to verify recorded controls."""
+        # Each interval uses its left endpoint, matching mission.run's samples[:-1].
+        self.coverage.advance(self.links)
         mj.mj_step(self.model, self.data, nstep=self.substeps)
         mj.mj_forward(self.model, self.data)
         self.tick += 1
@@ -217,8 +220,11 @@ class MultiAgentEnv:
         return self.score.advance(self.time, self.events, self.distance, collision=collision)
 
     def _info(self, team=0.):
-        return dict(elapsed_s=self.time, outcome=self.score.outcome, team_reward=team,
+        info = dict(elapsed_s=self.time, outcome=self.score.outcome, team_reward=team,
                     seed=self.seed, confirmed=len(self.score.acks))
+        if self.score.outcome:
+            info["coverage"] = self.coverage.summary()
+        return info
 
     def step(self, actions):
         """Advance up to one second. A terminal physics tick stops both drives immediately."""

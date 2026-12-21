@@ -5,7 +5,7 @@ import numpy as np
 
 from relay_on_me import ROOT
 from relay_on_me.inspection02.environments import generate
-from relay_on_me.inspection02.mission import DEADLINE
+from relay_on_me.inspection02.mission import Coverage, DEADLINE
 from relay_on_me.inspection02.multiagent import MultiAgentEnv
 from relay_on_me.inspection02.warehouse import ARCHIVE
 from relay_on_me.local_motion import HZ, ROLES
@@ -16,6 +16,18 @@ def warehouse(**radio):
 
 
 HOLD = {"Scout": 0, "Relay": 0}
+
+
+class CoverageTest(unittest.TestCase):
+    def test_threshold_route_and_consecutive_intervals(self):
+        direct, relay = Coverage(False, -72), Coverage(True, -72)
+        self.assertIsNone(direct.summary()["above_threshold_fraction"])
+        for sb, sr, rb in [(-73,-72,-72), (-72,-73,-73), (-73,-72,-74), (-72,-72,-72)]:
+            for tracker in (direct, relay):
+                tracker.advance(dict(sb=dict(dbm=sb), sr=dict(dbm=sr), rb=dict(dbm=rb)))
+        self.assertEqual(relay.summary(), dict(below_threshold_s=2/HZ,
+                         longest_below_threshold_s=2/HZ, above_threshold_fraction=.5))
+        self.assertEqual(direct.summary()["longest_below_threshold_s"], 1/HZ)
 
 
 @unittest.skipUnless(ARCHIVE.exists() or (ROOT / ".dist/scene.zip").exists(), "No local scene")
@@ -29,6 +41,7 @@ class MultiAgentTest(unittest.TestCase):
         env = self.env
         def replay():
             obs, info = env.reset(seed=19)
+            self.assertEqual(env.coverage.count, 0)
             self.assertEqual(info["elapsed_s"], 0)
             self.assertEqual(env.events, {})
             self.assertFalse(any(v["valid"] for v in env.inboxes.values()))
@@ -39,6 +52,7 @@ class MultiAgentTest(unittest.TestCase):
                 self.assertFalse(done or truncated)
                 self.assertFalse(env.data.ctrl.any())
             self.assertEqual(env.peers.tick, 5 * HZ)
+            self.assertEqual(env.coverage.count, env.tick)
             self.assertEqual(info["elapsed_s"], 5)
             self.assertEqual(set(rewards), set(ROLES))
             self.assertEqual(env.state().shape, (115,))

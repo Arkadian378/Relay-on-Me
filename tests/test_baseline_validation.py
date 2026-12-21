@@ -80,6 +80,7 @@ class ReferenceSetupTest(unittest.TestCase):
                           self.layout.channel, self.layout.fixed_xy[0], folder, self.layout)
             trace = folder / "trace.jsonl"
             result = replay(env, summary, trace)
+            self.assertEqual(env.coverage.summary(), summary["coverage"])
             self.assertFalse(result["first_mismatch_s"])
             self.assertFalse(result["different_jpegs"])
             self.assertEqual(result["samples"], int(summary["elapsed_s"] * summary["hz"]) + 1)
