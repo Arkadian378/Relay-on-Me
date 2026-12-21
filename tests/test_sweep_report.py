@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from relay_on_me.dashboard.training import monitor
 from relay_on_me.learning.sweep_report import assemble, behavior, report, summarize
 from tests.test_evaluation_report import episode
 
@@ -40,7 +41,7 @@ class SweepReportTest(unittest.TestCase):
     def test_files_and_summaries(self, cases):
         cases.return_value = self.specs
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             folder = root/"sweeps"/"test"
             folder.mkdir(parents=True)
             (folder/"config.json").write_text(json.dumps(dict(seed=7, repeats=2, cases=self.specs)))
@@ -54,3 +55,7 @@ class SweepReportTest(unittest.TestCase):
             self.assertEqual(result["by_repeat"]["2"]["methods"]["baseline"]["successes"], 19)
             self.assertEqual(result["overall"]["methods"]["candidate"]["successes"], 40)
             self.assertEqual(len((root/"evaluations/test/missions.csv").read_text().splitlines()),201)
+            self.assertEqual(monitor(root, {})["evaluation"], result)
+            result["repeats"] = 1
+            (root/"evaluations/test/summary.json").write_text(json.dumps(result))
+            self.assertIsNone(monitor(root,{})["evaluation"])

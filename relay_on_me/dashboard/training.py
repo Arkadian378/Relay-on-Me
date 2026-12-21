@@ -151,11 +151,18 @@ def evaluation_summary(root, name):
         data = json.loads(path.read_bytes())
         if data["version"] != 1 or data["mode"] not in ("state", "vision"):
             return None
-        groups = [data["overall"], *data["by_family"].values(), *data["by_wall_db"].values()]
+        repeats = data.get("repeats", 1)
+        if type(repeats) is not int or not 1 <= repeats <= 100:
+            return None
+        by_repeat = data.get("by_repeat", {})
+        if "repeats" in data and set(by_repeat) != {str(i+1) for i in range(repeats)}:
+            return None
+        groups = [data["overall"], *data["by_family"].values(), *data["by_wall_db"].values(),
+                  *by_repeat.values()]
         for group in groups:
             for method, row in group["methods"].items():
                 safe_name(method)
-                if not 0 <= row["successes"] <= row["count"] <= 20:
+                if not 0 <= row["successes"] <= row["count"] <= 20 * repeats:
                     return None
             for pair in group["pairs"]:
                 if not all(isinstance(pair[k], list) for k in ("gained", "lost")):

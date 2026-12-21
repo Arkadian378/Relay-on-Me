@@ -72,30 +72,47 @@ export function trainingMonitor({request,table,methods,viewBatch}){
       return
     }
     const groups=new Map([['All maps',report.overall]])
+    const sweep=Boolean(report.repeats)
+    for(const [k,v] of Object.entries(report.by_repeat??{}))groups.set('Radio repeat '+k,v)
     for(const [k,v] of Object.entries(report.by_family))groups.set(k.replaceAll('_',' '),v)
     for(const [k,v] of Object.entries(report.by_wall_db))groups.set(Number(k)+' dB walls',v)
     const select=$('evalGroup')
     options('evalGroup',[...groups.keys()],select.value,s=>s,'All maps')
     const label=name=>{
       if(Object.hasOwn(methods,name))return methods[name]
+      if(sweep){
+        const source=report.sources?.[String(name).replace(/-parked$/,'')]
+        if(source)return 'State v'+Number(source.state_version??1)+' · '+Number(source.update)+
+          (String(name).endsWith('-parked')?' · parked':'')
+      }
       const match=/^(initial|update-(\d+))(-parked)?$/.exec(name)
       return match?(match[2]?'Update '+Number(match[2]):'Initial')+(match[3]?' · parked':''):'—'
     }
-    const seeds=values=>values.map(Number).join(', ')||'—'
+    const seeds=values=>{
+      const counts=new Map()
+      for(const n of values.map(Number))counts.set(n,(counts.get(n)??0)+1)
+      return [...counts].map(([n,k])=>k>1?n+' × '+k:n).join(', ')||'—'
+    }
+    $('evalPairTitle').textContent=sweep?'Paired differences':'What changed when the Relay could move?'
+    $('evalPairNote').textContent=(sweep?'First method minus second. Repeated seeds show how many trials changed. ':
+      'Mobile minus parked, with the same Scout policy and two-hop radio. ')+
+      'Gained and lost maps show their seeds. Time uses joint successes. Latency uses panels confirmed in both runs.'
     const render=()=>{
       const {methods:rows,pairs}=groups.get(select.value)
       $('evalNote').textContent=report.mode.toUpperCase()+' · Seed '+report.seed+' · '+report.missions+
-        ' missions in full campaign. ACK counts include failures. Time averages successful missions. Weak link shows the longest interval below threshold.'
-      $('evalResults').innerHTML=table(['Method','Success','Timeout','Collision','ACKs','On site','Latency','Time','Scout','Relay','Coverage','Weak link'],
+        ' missions in full campaign. ACK counts include failures. Time averages successful missions. Weak link shows the longest interval below threshold.'+
+        (sweep?' Idle counts holds without pending photos. Switches count changes between advance and return within a leg. Both are means per mission.':'')
+      $('evalResults').innerHTML=table(['Method','Success','Timeout','Collision','ACKs','On site','Latency','Time',
+        ...(sweep?['Idle (s)','Switches']:[]),'Scout','Relay','Coverage','Weak link'],
         Object.entries(rows).map(([name,r])=>{
           const type=name.endsWith('-parked')?'parked':Object.hasOwn(methods,name)?'reference':'policy'
           return '<tr class="'+type+'">'+[label(name),fmt(r.successes,0)+' / '+fmt(r.count,0),fmt(r.timeouts,0),
             fmt(r.collisions,0),fmt(r.total_acks,0),fmt(r.total_on_site,0),time(r.latency_s),time(r.time_s),
-            fmt(r.scout_m)+' m',fmt(r.relay_m)+' m',pct(r.coverage),time(r.worst_weak_s)]
+            ...(sweep?[fmt(r.idle_steps),fmt(r.switches)]:[]),fmt(r.scout_m)+' m',fmt(r.relay_m)+' m',pct(r.coverage),time(r.worst_weak_s)]
             .map(value=>'<td>'+value+'</td>').join('')+'</tr>'
         }))
-      $('evalPairs').innerHTML=table(['Policy','Success Δ','Gained maps','Lost maps','Both succeeded','Time Δ','Shared ACKs','Latency Δ','Coverage Δ'],
-        pairs.filter(p=>p.right===p.left+'-parked').map(p=>'<tr>'+[label(p.left),fmt(p.success_pp,1)+' pp',
+      $('evalPairs').innerHTML=table([sweep?'Comparison':'Policy','Success Δ','Gained maps','Lost maps','Both succeeded','Time Δ','Shared ACKs','Latency Δ','Coverage Δ'],
+        pairs.filter(p=>sweep||p.right===p.left+'-parked').map(p=>'<tr>'+[label(p.left)+(sweep?' vs '+label(p.right):''),fmt(p.success_pp,1)+' pp',
           seeds(p.gained),seeds(p.lost),fmt(p.both_success,0),time(p.time_s),fmt(p.shared_acks,0),
           time(p.latency_s),fmt(p.coverage*100,1)+' pp'].map(v=>'<td>'+v+'</td>').join('')+'</tr>'))
     }
