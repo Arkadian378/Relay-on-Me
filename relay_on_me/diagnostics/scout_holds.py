@@ -101,7 +101,7 @@ def main():
     print(folder, flush=True)
     with torch.inference_mode():
         for seed in dict.fromkeys(args.maps):
-            with MultiAgentEnv(build(specs[seed])) as env:
+            with MultiAgentEnv(build(specs[seed]), state_version=models[name].state_version) as env:
                 runs = replay(env, models[name], args.probe or args.probe_longest,
                               longest=args.probe_longest)
                 write_json(folder / f"{seed}.json", dict(sources=sources, spec=specs[seed], **runs))

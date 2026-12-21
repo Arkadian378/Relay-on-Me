@@ -19,7 +19,7 @@ if HAS_TORCH:
 
 class ShortPool:
     """Two independent episode lengths so one slot finishes before its peer."""
-    def __init__(self, specs, mode):
+    def __init__(self, specs, mode, *, state_version=1):
         self.states = {}
 
     def __enter__(self):

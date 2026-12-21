@@ -31,16 +31,20 @@ def policies(paths):
             raise ValueError("Unsupported checkpoint format")
         cfg = Config(**checkpoint["config"])
         if not models:
-            seed, mode = cfg.seed, cfg.mode
+            seed, mode, version = cfg.seed, cfg.mode, cfg.state_version
             torch.manual_seed(seed)
             models["initial"] = MAPPO(mode).eval()
+            models["initial"].state_version = version
             sources["initial"] = dict(seed=seed, mode=mode)
         elif (seed, mode) != (cfg.seed, cfg.mode):
             raise ValueError("Compare checkpoints with the same mode and training seed")
+        elif version != cfg.state_version:
+            raise ValueError("Use radio_sweep to compare different State versions")
         name = f"update-{checkpoint['update']:06d}"
         if name in models:
             raise ValueError(f"Duplicate update {name}")
         model = MAPPO(mode)
+        model.state_version = version
         model.load_state_dict(checkpoint["model"], strict=True)
         models[name] = model.eval()
         sources[name] = dict(file=path.name, update=checkpoint["update"],
@@ -53,7 +57,8 @@ def policy_episodes(models, specs, workers):
     from relay_on_me.inspection02.parallel import ParallelEnv
     from .trainer import collect
 
-    with ParallelEnv(specs[:workers], next(iter(models.values())).mode) as pool:
+    first = next(iter(models.values()))
+    with ParallelEnv(specs[:workers], first.mode, state_version=first.state_version) as pool:
         for start in range(0, len(specs), workers):
             batch = specs[start:start+workers]
             for name, model in models.items():
@@ -101,7 +106,8 @@ def evaluate(paths, *, name, workers=6, count=20, root=ROOT / ".dist" / "evaluat
     specs = eval_cases(seed, count)
     methods = [n + suffix for n in models for suffix in ("", "-parked")]
     scene = ARCHIVE if ARCHIVE.exists() else ROOT / ".dist" / "scene.zip"
-    config = dict(version=1, mode=mode, seed=seed, sources=sources, cases=specs, methods=methods,
+    config = dict(version=1, mode=mode, state_version=models["initial"].state_version,
+                  seed=seed, sources=sources, cases=specs, methods=methods,
                   decision_hz=1, control_hz=HZ, deadline_s=DEADLINE, wheel_torque_nm=WHEEL_TORQUE_NM,
                   scene=scene.name, scene_sha256=digest(scene), workers=workers, device="cpu",
                   torch=str(torch.__version__), mujoco=mujoco.__version__, python=platform.python_version())

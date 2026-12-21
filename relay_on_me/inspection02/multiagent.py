@@ -17,16 +17,20 @@ from .peer import LocalState, PeerNetwork
 from .physics import configure_drive
 from .policy import PANELS, critic_state, relay_decision, scout_decision
 from .rewards import MissionRewards
+from .scout_rules import ScoutRules
 from .vision import VisionSensors
 
 
 class MultiAgentEnv:
     """Fixed geometry per instance. Reset the radio, sensor and mission state per episode."""
-    def __init__(self, layout, mode="state", *, setup="mobile"):
+    def __init__(self, layout, mode="state", *, setup="mobile", state_version=1):
         if layout.spec.get("version") != 2 or mode not in ("state", "vision"):
             raise ValueError("Expected a V2 layout and state or vision mode")
         if setup not in ("mobile", "fixed", "direct"):
             raise ValueError("Expected mobile, fixed or direct setup")
+        if state_version not in (1, 2) or (state_version == 2 and mode != "state"):
+            raise ValueError("Expected State v1/v2 or Vision v1")
+        self.state_version = state_version
         self.setup = setup
         self.layout, self.mode = layout, mode
         self.model, self.prefixes = load_scene(layout.scene())
@@ -85,6 +89,7 @@ class MultiAgentEnv:
                 odometry = self.sensors["Relay"].odometry
                 odometry.estimate = (*self.layout.fixed_xy, odometry.estimate[2])
         self.events, self.photos, self.transfers = {}, {}, {}
+        self.scout_rules = ScoutRules() if self.state_version == 2 else None
         self.score = MissionRewards()
         self.coverage = Coverage(self.setup != "direct", self.layout.channel.midpoint_dbm)
         self.radio = Radio(self.layout.channel, seed, cfg["sigma"], cfg["loss"], self.layout.base)
@@ -136,6 +141,8 @@ class MultiAgentEnv:
                 decisions[role] = relay_decision(self.layout, *args)
             if role == "Relay" and self.setup != "mobile":
                 decisions[role].mask[1:] = False
+            if role == "Scout" and self.scout_rules:
+                self.scout_rules.restrict(decisions[role], len(self.photos) > len(self.score.acks))
             decisions[role].mask.setflags(write=False)
             decisions[role].observation.setflags(write=False)
         self.decisions = decisions
@@ -233,9 +240,14 @@ class MultiAgentEnv:
         if not isinstance(actions, dict) or set(actions) != set(ROLES):
             raise ValueError("One action required per rover")
         commands = {r: self.decisions[r].decode(actions[r]) for r in ROLES}
+        cost = 0.
+        if self.scout_rules:
+            cost = self.scout_rules.record(actions["Scout"], self.decisions["Scout"].mask,
+                                           len(self.photos) > len(self.score.acks))
         if commands["Scout"][0] == "capture":
             self._capture()
         rewards = dict.fromkeys(ROLES, 0.)
+        rewards["Scout"] -= cost
         team = 0.
         try:
             for _ in range(HZ):

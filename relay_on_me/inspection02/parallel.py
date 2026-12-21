@@ -10,10 +10,10 @@ from .multiagent import MultiAgentEnv
 from .peer import ROLES
 
 
-def _worker(pipe, spec, mode):
+def _worker(pipe, spec, mode, state_version):
     try:
         with ExitStack() as stack:
-            env = stack.enter_context(MultiAgentEnv(build(spec), mode))
+            env = stack.enter_context(MultiAgentEnv(build(spec), mode, state_version=state_version))
             pipe.send((True, None))
             while True:
                 command, payload = pipe.recv()
@@ -24,7 +24,7 @@ def _worker(pipe, spec, mode):
                     if replacement is not None and replacement != spec:
                         stack.close()
                         spec = replacement
-                        env = stack.enter_context(MultiAgentEnv(build(spec), mode))
+                        env = stack.enter_context(MultiAgentEnv(build(spec), mode, state_version=state_version))
                     result = env.reset(seed=seed)
                 elif command == "step":
                     result = env.step(payload)
@@ -43,7 +43,7 @@ def _worker(pipe, spec, mode):
 
 class ParallelEnv:
     """Run independent layouts in lockstep. Reset finished slots explicitly."""
-    def __init__(self, specs, mode="state"):
+    def __init__(self, specs, mode="state", *, state_version=1):
         if not specs or mode not in ("state", "vision"):
             raise ValueError("Expected at least one map and state or vision mode")
         if getattr(sys.modules["__main__"], "__file__", None) == "<stdin>":
@@ -55,7 +55,7 @@ class ParallelEnv:
         try:
             for spec in specs:
                 parent, child = ctx.Pipe()
-                process = ctx.Process(target=_worker, args=(child, spec, mode), daemon=True)
+                process = ctx.Process(target=_worker, args=(child, spec, mode, state_version), daemon=True)
                 process.start()
                 child.close()
                 self.workers.append((parent, process))

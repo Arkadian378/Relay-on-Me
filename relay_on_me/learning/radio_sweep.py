@@ -63,7 +63,8 @@ def run(name, checkpoint, *, candidate=False, repeats=3, workers=6):
     print(folder, label, flush=True)
     total = len(specs) * (2 if candidate else 3)
     with (folder/f"{label}.jsonl").open("x", encoding="utf-8") as out:
-        write_json(folder/f"{label}.json", dict(sources[key], workers=workers, run=checkpoint.parent.parent.name))
+        write_json(folder/f"{label}.json", dict(sources[key], workers=workers, run=checkpoint.parent.parent.name,
+                                               state_version=models[key].state_version))
         count = 0
 
         def record(row):

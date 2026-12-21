@@ -17,6 +17,7 @@ def main():
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     cfg = parser.add_argument_group("Training configuration inherited when resuming")
     cfg.add_argument("--mode", choices=("state", "vision"))
+    cfg.add_argument("--state-version", type=int, choices=(1, 2))
     for key in ("seed", "workers", "epochs", "minibatch"):
         cfg.add_argument("--" + key, type=int)
     for key in ("lr", "gamma", "gae-lambda", "clip", "entropy", "max-grad", "value-coef"):
