@@ -18,6 +18,12 @@
 #trainCursor{padding:14px 15px 0}
 #trainCursor span{white-space:nowrap;font:13px var(--mono)}
 #trainBaselines{margin-top:18px}
+#evalReport>h2{margin-top:24px}
+#evalReport .heading{flex-wrap:wrap;gap:12px}
+#evalReport .toolsRow{flex-wrap:wrap}
+#evalReport .table{margin-top:14px}
+#evalReport tr.parked td{color:#a1a5b1}
+#evalReport tr.policy td:first-child{color:#6bc5ff}
 .benchLine{display:grid;grid-template-columns:1.15fr 2.45fr 1fr 1fr .85fr;align-items:center;gap:20px;padding:15px 10px;border-top:1px solid var(--line);font-size:14px}
 .benchLine b,.trainRate strong{font-weight:550}
 .benchLabels{border:0;font-size:12px;padding-block:9px;color:var(--muted)}

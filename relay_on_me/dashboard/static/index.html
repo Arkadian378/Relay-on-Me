@@ -253,6 +253,20 @@
       <div id="trainStats" hidden></div>
     </article>
     <div id="trainCharts" hidden></div>
+    <article id="evalReport" hidden>
+      <div class="heading"><h2><i data-icon="branch"></i>Matched missions · 1 Hz</h2>
+        <div class="toolsRow">
+          <select id="evalCampaign" aria-label="Evaluation campaign"></select>
+          <select id="evalGroup" aria-label="Evaluation subset"></select>
+          <button id="evalExport"><i data-icon="download"></i>All missions CSV</button>
+        </div>
+      </div>
+      <p id="evalNote"></p>
+      <div id="evalResults"></div>
+      <h2>What changed when the Relay could move?</h2>
+      <p>Mobile minus parked, with the same Scout policy and two-hop radio. Gained and lost maps show their seeds. Time uses joint successes. Latency uses panels confirmed in both runs.</p>
+      <div id="evalPairs"></div>
+    </article>
     <article id="trainCompare">
       <div class="heading"><h2><i data-icon="target"></i>Policy comparison</h2>
         <div class="toolsRow"><select id="trainBatch" aria-label="Baseline benchmark"></select>

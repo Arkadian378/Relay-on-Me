@@ -10,7 +10,7 @@ from zipfile import BadZipFile
 from relay_on_me import ROOT
 from relay_on_me.dashboard.feedback import LiveMonitor, latest_recording
 from relay_on_me.dashboard.maps import MapLibrary, initial
-from relay_on_me.dashboard.training import monitor
+from relay_on_me.dashboard.training import evaluation_file, monitor
 from relay_on_me.inspection02.environments import Layout, build
 from relay_on_me.inspection02.warehouse import ARCHIVE, BASE, PANELS, boxes
 
@@ -166,6 +166,9 @@ class Handler(BaseHTTPRequestHandler):
         server = self.server
         if path == "/api/training":
             return self.json(monitor(server.root.parent, params))
+        if path == "/api/training/missions.csv":
+            csv = evaluation_file(server.root.parent, params["campaign"], "missions.csv")
+            return self.send(csv.read_bytes(), "text/csv; charset=utf-8")
         if path == "/api/maps":
             return self.json(server.maps.catalog())
         if path == "/api/maps/batch":

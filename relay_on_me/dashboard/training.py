@@ -136,6 +136,36 @@ def comparison(root, batch, evaluations):
                 status=safe_name(report["status"]))
 
 
+def evaluation_file(root, name, filename):
+    path = root / "evaluations" / safe_name(name) / filename
+    if not regular(path):
+        raise ValueError("Unknown evaluation file")
+    return path
+
+
+def evaluation_summary(root, name):
+    if not name:
+        return None
+    path = evaluation_file(root, name, "summary.json")
+    try:
+        data = json.loads(path.read_bytes())
+        if data["version"] != 1 or data["mode"] not in ("state", "vision"):
+            return None
+        groups = [data["overall"], *data["by_family"].values(), *data["by_wall_db"].values()]
+        for group in groups:
+            for method, row in group["methods"].items():
+                safe_name(method)
+                if not 0 <= row["successes"] <= row["count"] <= 20:
+                    return None
+            for pair in group["pairs"]:
+                if not all(isinstance(pair[k], list) for k in ("gained", "lost")):
+                    return None
+        json.dumps(data, allow_nan=False)
+        return data
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, OverflowError):
+        return None
+
+
 def monitor(root, params):
     """Only enumerate local reports. Never open, load or serve model weights."""
     training = root/"training"
@@ -152,6 +182,11 @@ def monitor(root, params):
         return value or (allowed[0] if allowed else None)
 
     name, batch = choose("run",names), choose("batch",jobs)
+    reports = sorted((p for p in (root/"evaluations").glob("*/summary.json")
+                      if NAME.fullmatch(p.parent.name) and regular(p)),
+                     key=lambda p:p.stat().st_mtime_ns, reverse=True)
+    campaigns = [p.parent.name for p in reports]
+    campaign = choose("campaign", campaigns)
     history, checkpoints, evaluations = deque(maxlen=2000), {}, {}
     skipped, updates = 0, 0
     if name:
@@ -193,5 +228,6 @@ def monitor(root, params):
     report = comparison(root/"environments",batch,evaluations) if batch else None
     return dict(runs=names, run=name, history=list(history), updates=updates, skipped=skipped,
                 checkpoints=list(reversed(checkpoints.values())), checkpoint=checkpoint,
-                batches=jobs,batch=batch,comparison=report)
+                batches=jobs,batch=batch,comparison=report, campaigns=campaigns,
+                campaign=campaign, evaluation=evaluation_summary(root, campaign))
 

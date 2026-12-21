@@ -43,6 +43,25 @@ class DashboardTest(unittest.TestCase):
         finally:
             client.close()
 
+    def test_evaluation_summary_and_mission_export(self):
+        root = self.root.parent/"evaluations"/"state-01"
+        root.mkdir(parents=True)
+        (root/"missions.csv").write_bytes(b"method,acks\ninitial,0\n")
+        (root/"model.pt").write_bytes(b"unrelated file")
+        self.assertEqual(self.request("/api/training")["campaigns"], [])
+        summary = root/"summary.json"
+        summary.write_text("{")
+        self.assertIsNone(self.request("/api/training")["evaluation"])
+        report = dict(version=1, mode="state", seed=7, missions=1, by_family={}, by_wall_db={},
+                      overall=dict(methods=dict(initial=dict(count=1, successes=0)), pairs=[]))
+        summary.write_text(json.dumps(report))
+        self.assertEqual(self.request("/api/training?campaign=state-01")["evaluation"], report)
+        url = "/api/training/missions.csv?campaign="
+        self.assertEqual(self.request(url+"state-01"), (root/"missions.csv").read_bytes())
+        self.request(url+"../state-01", 400)
+        self.request(url+"state-01/model.pt", 400)
+        self.request("/api/training?campaign=missing", 400)
+
     def test_planar_preview(self):
         catalog = self.request("/api/maps")
         self.assertEqual(len(catalog["manifest_v2"]),160)

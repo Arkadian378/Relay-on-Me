@@ -59,8 +59,52 @@ function curves(data){
 
 export function trainingMonitor({request,table,methods,viewBatch}){
   let active=false,revision=0,timer,data=null,selection={},last=''
+  function evaluation(d){
+    $('evalReport').hidden=!d.campaigns.length
+    options('evalCampaign',d.campaigns,d.campaign,s=>s,'No campaigns')
+    const report=d.evaluation
+    $('evalExport').disabled=!report
+    $('evalGroup').disabled=!report
+    if(!report){
+      $('evalNote').textContent='Evaluation summary unavailable.'
+      $('evalResults').replaceChildren()
+      $('evalPairs').replaceChildren()
+      return
+    }
+    const groups=new Map([['All maps',report.overall]])
+    for(const [k,v] of Object.entries(report.by_family))groups.set(k.replaceAll('_',' '),v)
+    for(const [k,v] of Object.entries(report.by_wall_db))groups.set(Number(k)+' dB walls',v)
+    const select=$('evalGroup')
+    options('evalGroup',[...groups.keys()],select.value,s=>s,'All maps')
+    const label=name=>{
+      if(Object.hasOwn(methods,name))return methods[name]
+      const match=/^(initial|update-(\d+))(-parked)?$/.exec(name)
+      return match?(match[2]?'Update '+Number(match[2]):'Initial')+(match[3]?' · parked':''):'—'
+    }
+    const seeds=values=>values.map(Number).join(', ')||'—'
+    const render=()=>{
+      const {methods:rows,pairs}=groups.get(select.value)
+      $('evalNote').textContent=report.mode.toUpperCase()+' · Seed '+report.seed+' · '+report.missions+
+        ' missions in full campaign. ACK counts include failures. Time averages successful missions. Weak link shows the longest interval below threshold.'
+      $('evalResults').innerHTML=table(['Method','Success','Timeout','Collision','ACKs','On site','Latency','Time','Scout','Relay','Coverage','Weak link'],
+        Object.entries(rows).map(([name,r])=>{
+          const type=name.endsWith('-parked')?'parked':Object.hasOwn(methods,name)?'reference':'policy'
+          return '<tr class="'+type+'">'+[label(name),fmt(r.successes,0)+' / '+fmt(r.count,0),fmt(r.timeouts,0),
+            fmt(r.collisions,0),fmt(r.total_acks,0),fmt(r.total_on_site,0),time(r.latency_s),time(r.time_s),
+            fmt(r.scout_m)+' m',fmt(r.relay_m)+' m',pct(r.coverage),time(r.worst_weak_s)]
+            .map(value=>'<td>'+value+'</td>').join('')+'</tr>'
+        }))
+      $('evalPairs').innerHTML=table(['Policy','Success Δ','Gained maps','Lost maps','Both succeeded','Time Δ','Shared ACKs','Latency Δ','Coverage Δ'],
+        pairs.filter(p=>p.right===p.left+'-parked').map(p=>'<tr>'+[label(p.left),fmt(p.success_pp,1)+' pp',
+          seeds(p.gained),seeds(p.lost),fmt(p.both_success,0),time(p.time_s),fmt(p.shared_acks,0),
+          time(p.latency_s),fmt(p.coverage*100,1)+' pp'].map(v=>'<td>'+v+'</td>').join('')+'</tr>'))
+    }
+    select.onchange=render
+    render()
+  }
   function paint(d){
     data=d
+    evaluation(d)
     const latest=d.history.at(-1),report=d.comparison
     options('trainRun',d.runs,d.run,s=>s,'No training logs')
     options('trainBatch',d.batches,d.batch,date,'No benchmarks')
@@ -125,6 +169,13 @@ export function trainingMonitor({request,table,methods,viewBatch}){
     }
   }
   $('trainRun').onchange=e=>{selection.run=e.target.value;delete selection.checkpoint;load(true)}
+  $('evalCampaign').onchange=e=>{selection.campaign=e.target.value;load(true)}
+  $('evalExport').onclick=()=>{
+    const a=document.createElement('a')
+    a.download=data.campaign+'-missions.csv'
+    a.href='/api/training/missions.csv?'+new URLSearchParams({campaign:data.campaign})
+    a.click()
+  }
   $('trainBatch').onchange=e=>{selection.batch=e.target.value;load(true)}
   $('trainCheckpoint').onchange=e=>{selection.checkpoint=e.target.value;load(true)}
   $('checkpointTable').onclick=e=>{
