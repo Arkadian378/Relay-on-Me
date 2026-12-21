@@ -285,6 +285,42 @@ Seed 7, two training updates, six training episodes and 1,057 joint steps. The t
 
 Update 2 gained map 604001 and lost map 604000 with motion enabled. It finished 1.83 s earlier on average across the 15 joint successes. Mean capture-to-ACK latency fell by 0.69 s across 51 shared confirmations. With a single training seed and one channel draw per map, these data do not establish a general advantage. A repeat on the first two layouts reproduced all 22 records.
 
+### Extended State run on 21 December 2026
+
+The [100-update command](#comparing-validation-checkpoints) started from the seeded initialization with six workers. The two-update experiment used three workers, so its checkpoint numbers belong to a different training trajectory. The extended run kept the original reward, masks and controller. Training covered each of the 100 V2 training maps six times, using 600 distinct radio seeds. It recorded 91,582 joint decisions, 404 successes and 196 timeouts. All ten checkpoints were evaluated on the same 20 validation scenarios.
+
+| Update | Successes / 20 | ACKs / 60 | On site / 60 | Mean latency per ACK (s) | Mean Relay travel (m) |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 14 | 52 | 3 | 12.93 | 6.95 |
+| 20 | 15 | 54 | 3 | 13.51 | 8.63 |
+| 30 | 18 | 55 | 0 | 12.22 | 5.75 |
+| **40** | **19** | **58** | **0** | **12.43** | **9.32** |
+| 50 | 18 | 57 | 0 | 11.81 | 10.05 |
+| 60 | 15 | 51 | 0 | 13.06 | 10.22 |
+| 70 | 15 | 53 | 0 | 10.77 | 10.56 |
+| 80 | 17 | 57 | 0 | 11.62 | 9.98 |
+| 90 | 13 | 49 | 0 | 11.47 | 10.57 |
+| 100 | 15 | 53 | 0 | 11.50 | 10.35 |
+
+All ten checkpoints finished Open field 604000 and Industrial 602002. Stalls still occurred elsewhere. At update 60 on Office 603000, the Scout held for 153 consecutive decisions before its first capture. Substituting one advance at the start of this sequence led to another 142 holds and a timeout. On Industrial 602000 the same checkpoint selected advance 104 times, return 75 times and capture once. Track both long waits and repeated reversals when investigating failures.
+
+To compare the selected checkpoint against the final one, run
+
+```powershell
+python -m relay_on_me.learning.evaluate --name state-100-eval-01 --workers 6 --count 20 .dist/training/state-100-01/checkpoints/update-000040.pt .dist/training/state-100-01/checkpoints/update-000100.pt
+```
+
+The 220-mission comparison reproduced all 40 mobile validation episodes, 40 initial-weight trials and 100 earlier reference records. Both trained actors were also evaluated with the Relay parked at launch.
+
+| Policy | Mobile successes | Parked successes | Mobile ACKs | Parked ACKs | Maps gained / lost |
+|---|---:|---:|---:|---:|---:|
+| Update 40 | 19/20 | 16/20 | 58 | 52 | 3 / 0 |
+| Update 100 | 15/20 | 13/20 | 53 | 48 | 3 / 1 |
+
+With motion enabled, update 40 gained Office 603000, Office 603003 and Labyrinth 601000. It finished 0.625 s earlier on average across the 16 joint successes and confirmed photos 0.175 s earlier across 52 shared ACKs. The Scout can change behavior as the Relay moves. On Office 603000, for example, the parked run had 179 Scout hold decisions and no photos despite uninterrupted above-threshold signal. The paired difference measures the whole closed-loop response.
+
+Return completed the same 19 maps as update 40, averaging 129.57 s versus 133.47 s. Its 58 shared confirmations took 4.26 s less on average. Neither controller confirmed any photo on site. Both timed out on Warehouse 600002 after taking photo C at 173 s. Reactive achieved 45 on-site confirmations but completed only 12 missions. The selected checkpoint has a mobility advantage over its parked version on this validation set. A general advantage over Return or on unseen layouts remains unproven.
+
 ## Diagnosing Scout holds
 
 The [Scout diagnostic](../relay_on_me/diagnostics/scout_holds.py) reruns deterministic State decisions using the checkpoint's original V2 eval schedule. Supply geometry seeds from that split. The following example uses update 2 from the short run above.
