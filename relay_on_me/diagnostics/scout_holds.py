@@ -1,7 +1,7 @@
 """Replay a State checkpoint and inspect deterministic Scout decisions on eval maps."""
 import argparse
 from datetime import datetime, timezone
-from itertools import takewhile
+from itertools import groupby, takewhile
 import math
 from pathlib import Path
 
@@ -22,6 +22,14 @@ def summarize(trace):
                 legal_counts={a:sum(a in r["legal"] for r in tail) for a in SCOUT_ACTIONS},
                 hold_probability=[f(r["prob"]["hold"] for r in tail) for f in (min, max)],
                 fresh_peer_steps=sum(r["peer_valid"] for r in tail))
+
+
+def longest_hold(trace):
+    """Include stalls that end before timeout. Resolve equal lengths by earliest start."""
+    groups = groupby(trace, key=lambda row: row["executed"])
+    longest = max((list(group) for action, group in groups if action == "hold"),
+                  key=len, default=[])
+    return summarize(longest)
 
 
 def rollout(env, model, intervention=None):
@@ -48,21 +56,21 @@ def rollout(env, model, intervention=None):
                           executed=view.actions[pair["Scout"]], joint=[pair["Scout"], pair["Relay"]]))
         obs, _, _, _, info = env.step(pair)
     return dict(outcome=info["outcome"], elapsed_s=env.time, events=env.events, trace=trace,
-                final_hold=summarize(trace), intervention=intervention)
+                final_hold=summarize(trace), longest_hold=longest_hold(trace), intervention=intervention)
 
 
-def replay(env, model, probe):
+def replay(env, model, probe, *, longest=False):
     original = rollout(env, model)
     result = dict(original=original)
-    tail = original["final_hold"]
-    if not probe or not tail["steps"] or original["outcome"] != "timeout":
+    window = original["longest_hold" if longest else "final_hold"]
+    if not probe or not window["steps"] or original["outcome"] != "timeout":
         return result
-    index = len(original["trace"]) - tail["steps"]
+    index = next(i for i, row in enumerate(original["trace"]) if row["t"] == window["start_s"])
     first = original["trace"][index]
     for action in ("capture", "advance"):
         if action in first["legal"]:
             trial = rollout(env, model, (first["t"], SCOUT_ACTIONS.index(action)))
-            if (trial["trace"][:index] != original["trace"][:index]
+            if (len(trial["trace"]) <= index or trial["trace"][:index] != original["trace"][:index]
                     or trial["trace"][index]["observation"] != first["observation"]):
                 raise RuntimeError("Probe diverged before the intervention")
             result["probe"] = trial
@@ -76,7 +84,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("maps", type=int, nargs="+", help="V2 eval geometry seeds")
-    parser.add_argument("--probe", action="store_true", help="Replace only the first final hold if legal")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--probe", action="store_true", help="Probe the final hold sequence")
+    group.add_argument("--probe-longest", action="store_true", help="Probe the longest hold sequence")
     args = parser.parse_args()
     torch.set_num_threads(1)
     models, sources = policies([args.checkpoint])
@@ -92,10 +102,12 @@ def main():
     with torch.inference_mode():
         for seed in dict.fromkeys(args.maps):
             with MultiAgentEnv(build(specs[seed])) as env:
-                runs = replay(env, models[name], args.probe)
+                runs = replay(env, models[name], args.probe or args.probe_longest,
+                              longest=args.probe_longest)
                 write_json(folder / f"{seed}.json", dict(sources=sources, spec=specs[seed], **runs))
                 for label, run in runs.items():
-                    print(seed, label, run["outcome"], run["elapsed_s"], run["final_hold"], flush=True)
+                    window = run["longest_hold" if args.probe_longest else "final_hold"]
+                    print(seed, label, run["outcome"], run["elapsed_s"], window, flush=True)
 
 
 if __name__ == "__main__":

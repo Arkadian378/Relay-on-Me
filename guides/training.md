@@ -297,6 +297,8 @@ Inspect `.dist/runs/holds-*/<seed>.json` for the legal actions, masked probabili
 
 With `--probe`, a timeout ending in hold triggers a second rollout if capture or advance was legal at the start of the final hold sequence. It substitutes that single decision and lets both actors continue. The diagnostic checks the history before the intervention and the current Scout input. Keep these exploratory results separate from policy scores.
 
+Use `--probe-longest` instead to test the first decision of the longest uninterrupted hold, including a stall followed by renewed motion. The first sequence wins a tie. Both `final_hold` and `longest_hold` are saved for each run. A long wait may be intentional while an ACK is outstanding, so also check the panel, legal actions and confirmed count.
+
 On the two example maps the Scout could advance throughout the last 137 and 116 decisions. At 43 and 64 seconds respectively it assigned hold probabilities of 50.72% and 50.73%. Both original runs timed out. Changing one hold to advance yielded three ACKs in 99.6 and 132.1 seconds. These measurements describe the short run's second checkpoint.
 
 ## Training logs

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from relay_on_me.diagnostics.scout_holds import replay, summarize
+from relay_on_me.diagnostics.scout_holds import longest_hold, replay, summarize
 
 
 def trace():
@@ -17,6 +17,18 @@ class ScoutHoldTest(unittest.TestCase):
         self.assertEqual((result["start_s"], result["steps"], result["fresh_peer_steps"]), (2,2,1))
         self.assertEqual(result["legal_counts"], {"hold":2, "advance":2, "capture":0, "return":0})
         self.assertEqual(summarize(rows[:2]), dict(steps=0))
+
+    @patch("relay_on_me.diagnostics.scout_holds.rollout")
+    def test_longest_hold_can_precede_the_final_action(self, run):
+        rows = trace() + [dict(trace()[1], t=4)]
+        longest = longest_hold(rows)
+        self.assertEqual((longest["start_s"], longest["steps"]), (2,2))
+        self.assertEqual(longest_hold(rows[1:2]), dict(steps=0))
+        self.assertEqual(longest_hold(rows[:3])["start_s"], 0)
+        original = dict(trace=rows, outcome="timeout", final_hold=summarize(rows), longest_hold=longest)
+        run.side_effect = [original, dict(trace=rows[:2]+[dict(rows[2], executed="advance")])]
+        replay(None, None, True, longest=True)
+        run.assert_called_with(None, None, (2, 1))
 
     @patch("relay_on_me.diagnostics.scout_holds.rollout")
     def test_probe_only_changes_the_first_final_hold(self, run):
