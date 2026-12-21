@@ -223,6 +223,19 @@ Use `--help` to see the options. A checkpoint stores both actors, the critic, Ad
 
 Training cycles through seeded permutations of the 100 V2 train maps. Radio seeds occupy the lower half of the 31-bit range for training and the upper half for validation. Each mission uses either 12 or 38 dB wall attenuation. At each save the trainer selects the most probable legal action on a fixed set of up to 20 V2 eval layouts. Use `--eval-episodes 0` to disable these evaluations. The test and OOD splits are excluded. The policy controls departure, so the monitor displays these validation results separately from fixed-rule baseline comparisons.
 
+## Comparing validation checkpoints
+
+For a longer State experiment, start a separate run and evaluate the same 20 validation scenarios every ten updates. The following commands use six training episodes per update. Each checkpoint is saved before its evaluation.
+
+```powershell
+python -m relay_on_me.learning.train --name state-100-01 --mode state --workers 6 --seed 7 --updates 100 --save-every 10 --eval-episodes 20 --device cpu
+python -m relay_on_me.learning.validation_report .dist/training/state-100-01
+```
+
+The [validation report](../relay_on_me/learning/validation_report.py) checks checkpoint availability, map and radio assignments and consistency of the logged success and ACK counts. It writes `validation-summary.json` and `validation-summary.csv` in the run folder. It compares all completed validation entries at the time of the command. Rerun after training if you inspected an intermediate snapshot.
+
+Rank by completed missions, then total on-site confirmations, then lower mean capture-to-confirmation latency across confirmed photos. An exact tie favors the earlier update. The report leaves every weight file intact. Use the paired evaluator below for the selected checkpoint and the final one, passing a single path if they coincide. Selection on eval does not establish performance on test or OOD layouts. For older logs that predate coverage tracking, evaluate the saved weights directly.
+
 ## Matched mission evaluation
 
 After the `state-demo` run above, use the [offline evaluator](../relay_on_me/learning/evaluate.py) from the project root. With two checkpoints this schedules 220 missions. Use `--count 2` and a different name for a 22-mission check. Omit the name to create a timestamped folder.

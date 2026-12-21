@@ -15,7 +15,7 @@ def average(values):
     return mean(values) if values else None
 
 
-def flatten(row):
+def flatten(row, *, validation=False):
     spec, events, radio = row["spec"], row["events"], row["spec"]["radio"]
     link = row["coverage"]
     confirmed = [e for e in events.values() if "confirmed" in e]
@@ -27,9 +27,13 @@ def flatten(row):
             or not 0 < row["elapsed_s"] <= DEADLINE
             or len({e["sha256"] for e in events.values()}) != len(events)):
         raise ValueError("Inconsistent terminal mission or duplicate photo")
-    actions = row["actions"]
-    if row["method"].endswith("-parked") and any(b for a, b in actions):
-        raise ValueError("Parked Relay received a non-hold action")
+    # Trainer validation records contain events but omit the action trajectory.
+    holds = None
+    if not validation:
+        actions = row["actions"]
+        if row["method"].endswith("-parked") and any(b for a, b in actions):
+            raise ValueError("Parked Relay received a non-hold action")
+        holds = sum(1 for _ in takewhile(lambda pair: pair[0] == 0, reversed(actions)))
     # Classify the unfinished milestone without inferring the cause of the timeout.
     stage = None
     if outcome == "timeout":
@@ -39,7 +43,6 @@ def flatten(row):
             stage = "delivery"
         else:
             stage = "ack"
-    holds = sum(1 for _ in takewhile(lambda pair: pair[0] == 0, reversed(actions)))
     result = dict(case=row["case"], method=row["method"], family=spec["family"],
                   shape=spec["shape"], map_seed=spec["seed"], radio_seed=radio["seed"],
                   wall_db=radio["wall_db"], departure=row.get("departure", "adaptive"),
