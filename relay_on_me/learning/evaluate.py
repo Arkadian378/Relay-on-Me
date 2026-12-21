@@ -53,7 +53,7 @@ def policy_episodes(models, specs, workers):
     from relay_on_me.inspection02.parallel import ParallelEnv
     from .trainer import collect
 
-    with ParallelEnv(specs[:workers], models["initial"].mode) as pool:
+    with ParallelEnv(specs[:workers], next(iter(models.values())).mode) as pool:
         for start in range(0, len(specs), workers):
             batch = specs[start:start+workers]
             for name, model in models.items():
