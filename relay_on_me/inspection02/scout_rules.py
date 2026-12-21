@@ -4,20 +4,34 @@ from .policy import SCOUT_ACTIONS
 HOLD, ADVANCE, CAPTURE, RETURN = map(SCOUT_ACTIONS.index, ("hold", "advance", "capture", "return"))
 IDLE_COST = .75
 MAX_IDLE = 2
+REVERSAL_COST = 1.
 
 
 class ScoutRules:
     """One instance per episode. Restrict only legal actions before policy sampling."""
     def __init__(self):
         self.idle = 0
+        self.direction = None
 
     def restrict(self, decision, pending):
         mask = decision.mask
         if not pending and self.idle >= MAX_IDLE and (mask[ADVANCE] or mask[CAPTURE]):
             mask[HOLD] = False
+        # An early retreat is possible while leaving a panel. Once the Scout
+        # commits to the next inspection, do not reverse again before that shot.
+        if self.direction == ADVANCE and (mask[ADVANCE] or mask[CAPTURE]):
+            mask[RETURN] = False
 
     def record(self, action, mask, pending):
         """Return the individual Scout cost for the executed decision."""
         idle = action == HOLD and not pending and (mask[ADVANCE] or mask[CAPTURE])
         self.idle = self.idle + 1 if idle else 0
-        return IDLE_COST if idle else 0.
+        cost = IDLE_COST if idle else 0.
+        if action == CAPTURE:
+            self.direction = None
+        elif action in (ADVANCE, RETURN):
+            # A received ACK or arrival home can end a retreat automatically.
+            if self.direction == RETURN and action == ADVANCE and mask[RETURN] and pending:
+                cost += REVERSAL_COST
+            self.direction = action
+        return cost
