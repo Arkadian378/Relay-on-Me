@@ -272,6 +272,20 @@ Seed 7, two training updates, six training episodes and 1,057 joint steps. The t
 
 Update 2 gained map 604001 and lost map 604000 with motion enabled. It finished 1.83 s earlier on average across the 15 joint successes. Mean capture-to-ACK latency fell by 0.69 s across 51 shared confirmations. With a single training seed and one channel draw per map, these data do not establish a general advantage. A repeat on the first two layouts reproduced all 22 records.
 
+## Diagnosing Scout holds
+
+The [Scout diagnostic](../relay_on_me/diagnostics/scout_holds.py) reruns deterministic State decisions using the checkpoint's original V2 eval schedule. Supply geometry seeds from that split. The following example uses update 2 from the short run above.
+
+```powershell
+python -m relay_on_me.diagnostics.scout_holds .dist/training/state-demo/checkpoints/update-000002.pt 604000 602002 --probe
+```
+
+Inspect `.dist/runs/holds-*/<seed>.json` for the legal actions, masked probabilities, local observations, peer freshness and joint decisions. Distance to the next panel is simulator telemetry for analysis. The actor only receives its usual input.
+
+With `--probe`, a timeout ending in hold triggers a second rollout if capture or advance was legal at the start of the final hold sequence. It substitutes that single decision and lets both actors continue. The diagnostic checks the history before the intervention and the current Scout input. Keep these exploratory results separate from policy scores.
+
+On the two example maps the Scout could advance throughout the last 137 and 116 decisions. At 43 and 64 seconds respectively it assigned hold probabilities of 50.72% and 50.73%. Both original runs timed out. Changing one hold to advance yielded three ACKs in 99.6 and 132.1 seconds. These measurements describe the short run's second checkpoint.
+
 ## Training logs
 
 [Training](http://127.0.0.1:8765/#training) is a read-only local monitor. It polls every five seconds while visible. Curves and the metrics CSV cover the most recent 2,000 logged updates. Checkpoints remain listed across the full log. The checkpoint table includes validation success and mean ACK count when available.
