@@ -91,6 +91,7 @@ def evaluate(paths, *, name, workers=6, count=20, root=ROOT / ".dist" / "evaluat
     from relay_on_me.local_motion import HZ
     from .trainer import append
     from .references import references
+    from .report import report
 
     if not 1 <= workers <= 20 or not 1 <= count <= 20:
         raise ValueError("Expected 1 to 20 workers and 1 to 20 eval maps")
@@ -114,6 +115,7 @@ def evaluate(paths, *, name, workers=6, count=20, root=ROOT / ".dist" / "evaluat
         print(f"{i}/{total} | {row['method']} | map {row['spec']['seed']} | "
               f"{row['outcome']} | {row['acks']} ACKs | {row['elapsed_s']} s", flush=True)
     references(folder, workers)
+    report(folder)
     return folder
 
 
