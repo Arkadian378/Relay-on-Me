@@ -10,7 +10,8 @@ ACK_WINDOW_S = 8
 
 class ScoutRules:
     """One instance per episode. Restrict only legal actions before policy sampling."""
-    def __init__(self):
+    def __init__(self, *, guards=True):
+        self.guards = guards
         self.idle = 0
         self.direction = None
         self.window = 0
@@ -27,6 +28,8 @@ class ScoutRules:
         elif pending and any(mask[1:]):
             # Once the option expires or the Scout departs, move or take the next photo.
             mask[HOLD] = False
+        if not self.guards:
+            return
         if not pending and self.idle >= MAX_IDLE and (mask[ADVANCE] or mask[CAPTURE]):
             mask[HOLD] = False
         # An early retreat is possible while leaving a panel. Once the Scout
@@ -50,4 +53,4 @@ class ScoutRules:
             if self.direction == RETURN and action == ADVANCE and mask[RETURN] and pending:
                 cost += REVERSAL_COST
             self.direction = action
-        return cost
+        return cost if self.guards else 0.

@@ -11,6 +11,7 @@ from .peer import STALE_S
 from .scout_rules import ACK_WINDOW_S, HOLD
 
 EXTRA_SCOUT = 7
+ROUTE_MARGIN = 1.15
 
 
 def remaining_time(layout):
@@ -60,7 +61,7 @@ def estimate(layout, times, now, inbox, photos, confirmed, capture_times):
     panel = next(reversed(photos), None)
     age = now-capture_times[panel] if panel else 0.
     # Reserve one final ACK window beyond the remaining drive.
-    slack = DEADLINE-now-times.get(panel,0.)-(ACK_WINDOW_S if panel != "C" else 0.)
+    slack = DEADLINE-now-ROUTE_MARGIN*times.get(panel,0.)-(ACK_WINDOW_S if panel != "C" else 0.)
     msg = inbox["message"] if (inbox["valid"] and inbox["status"]=="fresh"
                                and 0 <= inbox["age_s"] <= STALE_S) else None
     back = msg["local_link_summary"]["base_dbm"] if msg else None

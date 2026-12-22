@@ -18,18 +18,20 @@ from .physics import configure_drive
 from .policy import PANELS, critic_state, relay_decision, scout_decision
 from .rewards import MissionRewards
 from .scout_rules import ScoutRules
+from .state3 import State3, check_version
 from .vision import VisionSensors
 
 
 class MultiAgentEnv:
     """Fixed geometry per instance. Reset the radio, sensor and mission state per episode."""
-    def __init__(self, layout, mode="state", *, setup="mobile", state_version=1):
+    def __init__(self, layout, mode="state", *, setup="mobile", state_version=1, ablation=None):
         if layout.spec.get("version") != 2 or mode not in ("state", "vision"):
             raise ValueError("Expected a V2 layout and state or vision mode")
         if setup not in ("mobile", "fixed", "direct"):
             raise ValueError("Expected mobile, fixed or direct setup")
-        if state_version not in (1, 2) or (state_version == 2 and mode != "state"):
-            raise ValueError("Expected State v1/v2 or Vision v1")
+        check_version(mode,state_version,ablation)
+        self.ablation = ablation
+        self.v3 = State3(layout,ablation) if state_version==3 else None
         self.state_version = state_version
         self.setup = setup
         self.layout, self.mode = layout, mode
@@ -89,8 +91,11 @@ class MultiAgentEnv:
                 odometry = self.sensors["Relay"].odometry
                 odometry.estimate = (*self.layout.fixed_xy, odometry.estimate[2])
         self.events, self.photos, self.transfers = {}, {}, {}
-        self.scout_rules = ScoutRules() if self.state_version == 2 else None
-        self.score = MissionRewards(state_version=self.state_version)
+        if self.v3:
+            self.v3.reset()
+        self.scout_rules = (ScoutRules(guards=self.ablation != "no-guards")
+                            if self.state_version >= 2 else None)
+        self.score = MissionRewards(state_version=self.state_version,ablation=self.ablation)
         self.coverage = Coverage(self.setup != "direct", self.layout.channel.midpoint_dbm)
         self.radio = Radio(self.layout.channel, seed, cfg["sigma"], cfg["loss"], self.layout.base)
         self.beacons = random.Random(seed)
@@ -113,6 +118,8 @@ class MultiAgentEnv:
             link = self.links[edge]
             received = self.scout_beacons.random() < link["p"] if role == "Scout" else heard[1]
             fields = dict(base_dbm=link["dbm"] if received else None)
+            if self.v3:
+                fields["corridor"] = self.v3.signal(role)
             if role == "Scout":
                 panel = PANELS[min(len(self.photos), 2)]
                 fields.update(last_base_ack_seq=sum(tr.confirmed for tr in self.transfers.values()),
@@ -126,6 +133,8 @@ class MultiAgentEnv:
         else:
             self.inboxes = self.peers.advance(self.tick, self.links["sr"],
                                               self.local["Scout"], self.local["Relay"])
+        if self.v3:
+            self.v3.receive(self.time,self.inboxes,self.local,self.nav,len(self.photos))
 
     def _observe(self):
         progress = dict(captured=tuple(self.photos), confirmed=tuple(self.score.acks))
@@ -139,17 +148,23 @@ class MultiAgentEnv:
                 decisions[role] = scout_decision(self.layout, *args, **progress)
             else:
                 decisions[role] = relay_decision(self.layout, *args)
+                if self.v3:
+                    decisions[role] = self.v3.relay_view(decisions[role],self.local[role])
             if role == "Relay" and self.setup != "mobile":
                 decisions[role].mask[1:] = False
             if role == "Scout" and self.scout_rules:
                 self.scout_rules.restrict(decisions[role], len(self.photos) > len(self.score.acks))
+                if self.v3:
+                    decisions[role] = self.v3.scout_view(
+                        decisions[role],self.time,self.inboxes[role],self.photos,self.score.acks,
+                        {p:e["capture"] for p,e in self.events.items()},self.scout_rules)
             decisions[role].mask.setflags(write=False)
             decisions[role].observation.setflags(write=False)
         self.decisions = decisions
         return decisions.copy()
 
     def state(self):
-        """Privileged 115-vector for centralized training, separate from observations."""
+        """Privileged critic input, separate from the local actor observations."""
         if not hasattr(self, "decisions"):
             raise RuntimeError("Call reset before requesting state")
         scout, relay = (self.decisions[r] for r in ROLES)
@@ -231,6 +246,8 @@ class MultiAgentEnv:
                     seed=self.seed, confirmed=len(self.score.acks))
         if self.score.outcome:
             info["coverage"] = self.coverage.summary()
+            if self.v3:
+                info["coordination"] = self.v3.summary()
         return info
 
     def step(self, actions):
@@ -240,6 +257,8 @@ class MultiAgentEnv:
         if not isinstance(actions, dict) or set(actions) != set(ROLES):
             raise ValueError("One action required per rover")
         commands = {r: self.decisions[r].decode(actions[r]) for r in ROLES}
+        if self.v3:
+            self.v3.record(actions["Relay"])
         cost = 0.
         if self.scout_rules:
             cost = self.scout_rules.record(actions["Scout"], self.decisions["Scout"].mask,
