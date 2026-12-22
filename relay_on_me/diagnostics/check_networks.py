@@ -12,14 +12,14 @@ from relay_on_me.inspection02.peer import ROLES
 from relay_on_me.learning.networks import MAPPO
 
 
-def check(mode, device, steps=32, seed=7):
+def check(mode, device, steps=32, seed=7, *, state_version=1):
     if steps < 2:
         raise ValueError("Check at least two transitions")
     torch.manual_seed(seed)
-    model = MAPPO(mode).to(device)
+    model = MAPPO(mode,state_version=state_version).to(device)
     layout = generate("warehouse", 7, version=2, shape="u")
     views, states, chosen, old_logs, rewards = [], [], [], [], []
-    with MultiAgentEnv(layout, mode) as env:
+    with MultiAgentEnv(layout,mode,state_version=state_version) as env:
         obs, _ = env.reset(seed=seed)
         for _ in range(steps):
             views.append(obs)
@@ -80,7 +80,7 @@ def check(mode, device, steps=32, seed=7):
                             for a, b in zip(initial[name], module.parameters()))
         if not changes[name] > 0 or not all(torch.isfinite(p).all() for p in module.parameters()):
             raise RuntimeError(f"Invalid parameter update in {name}")
-    return dict(mode=mode, device=str(device), seed=seed, transitions=len(chosen),
+    return dict(mode=mode, state_version=state_version, device=str(device), seed=seed, transitions=len(chosen),
                 parameters={k: sum(p.numel() for p in m.parameters()) for k, m in modules.items()},
                 losses=losses, max_weight_change=changes)
 
@@ -88,11 +88,13 @@ def check(mode, device, steps=32, seed=7):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steps", type=int, default=32)
+    parser.add_argument("--state-version",type=int,choices=(1,2,3),default=1)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
     torch.set_num_threads(1)
     for mode in ("state", "vision"):
-        print(json.dumps(check(mode, args.device, args.steps), allow_nan=False), flush=True)
+        version = args.state_version if mode=="state" else 1
+        print(json.dumps(check(mode,args.device,args.steps,state_version=version), allow_nan=False), flush=True)
 
 
 if __name__ == "__main__":
