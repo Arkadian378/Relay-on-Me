@@ -4,7 +4,7 @@ from relay_on_me import ROOT
 from relay_on_me.inspection02.environments import build, manifest
 from relay_on_me.inspection02.multiagent import MultiAgentEnv
 from relay_on_me.inspection02.scout_rules import ADVANCE, HOLD, RETURN, CAPTURE
-from relay_on_me.inspection02.state3 import SUPPORT, check_version
+from relay_on_me.inspection02.state3 import State3, SUPPORT, check_version
 from relay_on_me.inspection02.warehouse import ARCHIVE
 
 
@@ -14,6 +14,13 @@ def warehouse():
 
 
 class State3Test(unittest.TestCase):
+    def test_return_reserve_needs_no_live_observations(self):
+        layout = warehouse()
+        self.assertGreater(State3(layout).reserve,8)
+        self.assertEqual(State3(layout,"no-recovery").reserve,0)
+        layout.coverage["C"]["viable"] = 1
+        self.assertEqual(State3(layout).reserve,0)
+
     def test_strict_version(self):
         for args in (("vision",3,None),("state",2,"no-speed"),("state",3,"bad")):
             with self.assertRaises(ValueError):

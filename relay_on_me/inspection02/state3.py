@@ -7,9 +7,10 @@ import numpy as np
 from .corridor import RelayPermit, ScoutPermit, fresh, plan
 from .policy import PANELS, RELAY_ACTIONS
 from .scout_rules import ACK_WINDOW_S, HOLD, RETURN
-from .wait_budget import estimate, remaining_time
+from .wait_budget import estimate, recovery_budget, remaining_time
 
-ABLATIONS = ("no-gate", "no-support", "no-crossing", "no-speed", "no-bonus", "no-guards")
+ABLATIONS = ("no-gate", "no-support", "no-crossing", "no-speed", "no-bonus", "no-guards",
+             "no-recovery")
 RELAY_V3 = (*RELAY_ACTIONS, "support")
 SUPPORT = RELAY_V3.index("support")
 EXTRA_RELAY = 12
@@ -32,6 +33,7 @@ class State3:
         self.ablation = ablation
         self.times = remaining_time(layout)
         self.sites = {p:max(layout.grid.sites,key=lambda xy:margin(layout,xy,p)) for p in PANELS}
+        self.reserve = 0. if ablation=="no-recovery" else recovery_budget(layout,self.sites["C"])
         self.plan = None if ablation in ("no-support","no-crossing") else plan(layout,self.sites["A"])
         self.reset()
 
@@ -60,7 +62,7 @@ class State3:
                               nav["Relay"].goal == self.plan.stage and self.requested)
 
     def scout_view(self, decision, now, inbox, photos, confirmed, capture_times, rules):
-        budget = estimate(self.layout,self.times,now,inbox,photos,confirmed,capture_times)
+        budget = estimate(self.layout,self.times,now,inbox,photos,confirmed,capture_times,self.reserve)
         first = rules.window == ACK_WINDOW_S-1 and budget.pending
         panel = next(reversed(photos),None)
         gate = first and panel in ("A","B") and self.ablation != "no-gate"
@@ -100,7 +102,8 @@ class State3:
         self.support_steps += int(self.requested)
 
     def summary(self):
-        return dict(waits=self.waits, support_steps=self.support_steps, crossing=bool(self.plan),
+        return dict(waits=self.waits, reserve_s=self.reserve,
+                    support_steps=self.support_steps, crossing=bool(self.plan),
                     ready_s=self.relay.ready if self.plan else None,
                     granted_s=self.scout.granted if self.plan else None,
                     accepted_s=self.relay.accepted if self.plan else None,

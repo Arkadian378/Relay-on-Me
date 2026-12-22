@@ -14,20 +14,37 @@ EXTRA_SCOUT = 7
 ROUTE_MARGIN = 1.15
 
 
+def driving_time(path):
+    yaw = -math.pi/2  # facing the panel, first segment is driven in reverse
+    seconds = 0.
+    for i,(a,b) in enumerate(pairwise(path)):
+        angle = math.atan2(b[1]-a[1], b[0]-a[0]) + (math.pi if i == 0 else 0)
+        seconds += math.dist(a,b)/.40 + .7 + abs(math.remainder(angle-yaw, 2*math.pi))/.36
+        yaw = angle
+    return seconds
+
+
 def remaining_time(layout):
     """Approximate driving time after each shutter, assuming immediate departure."""
     routes = ScoutRoutes(layout)
     times = {"C": 0.}
     for panel, next_panel in (("B","C"), ("A","B")):
         path = routes.path(layout.panels[panel], layout.panels[next_panel])
-        yaw = -math.pi/2  # facing the panel, first segment is driven in reverse
-        seconds = 1.  # settle and capture at the next panel
-        for i,(a,b) in enumerate(pairwise(path)):
-            angle = math.atan2(b[1]-a[1], b[0]-a[0]) + (math.pi if i == 0 else 0)
-            seconds += math.dist(a,b)/.40 + .7 + abs(math.remainder(angle-yaw, 2*math.pi))/.36
-            yaw = angle
+        seconds = 1. + driving_time(path)
         times[panel] = times[next_panel] + seconds
     return times
+
+
+def recovery_budget(layout, site):
+    """Extra time to withdraw from C if the statically reserved sites cannot cover it."""
+    if layout.coverage["C"]["viable"]:
+        return 0.
+    path = ScoutRoutes(layout).path(layout.panels["C"],layout.spawns["Scout"][:2])
+    back = layout.channel.link(site,layout.base)["dbm"]
+    for i,p in enumerate(path[1:],1):
+        if min(back,layout.channel.link(site,p)["dbm"]) >= layout.channel.midpoint_dbm:
+            return ROUTE_MARGIN*driving_time(path[:i+1]) + ACK_WINDOW_S
+    return DEADLINE
 
 
 @dataclass(frozen=True)
@@ -55,13 +72,15 @@ class WaitBudget:
             decision.observation, np.asarray(features, dtype=np.float32)))
 
 
-def estimate(layout, times, now, inbox, photos, confirmed, capture_times):
+def estimate(layout, times, now, inbox, photos, confirmed, capture_times, recovery_s=0.):
     """Forecast full service including the shutter second. Never inspect a transfer."""
     pending = [p for p in photos if p not in confirmed]
     panel = next(reversed(photos), None)
     age = now-capture_times[panel] if panel else 0.
     # Reserve one final ACK window beyond the remaining drive.
-    slack = DEADLINE-now-ROUTE_MARGIN*times.get(panel,0.)-(ACK_WINDOW_S if panel != "C" else 0.)
+    slack = DEADLINE-now-ROUTE_MARGIN*times.get(panel,0.)
+    if panel != "C":
+        slack -= ACK_WINDOW_S + recovery_s
     msg = inbox["message"] if (inbox["valid"] and inbox["status"]=="fresh"
                                and 0 <= inbox["age_s"] <= STALE_S) else None
     back = msg["local_link_summary"]["base_dbm"] if msg else None
