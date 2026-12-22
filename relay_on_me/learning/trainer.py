@@ -14,6 +14,7 @@ from relay_on_me.dashboard.training import TrainingLog, safe_name
 from relay_on_me.inspection02.environments import manifest
 from relay_on_me.inspection02.parallel import ParallelEnv
 from relay_on_me.inspection02.peer import ROLES
+from relay_on_me.inspection02.state3 import check_version
 from .networks import MAPPO
 from .ppo import Transition, optimize
 
@@ -22,6 +23,7 @@ from .ppo import Transition, optimize
 class Config:
     mode: str = "state"
     state_version: int = 1
+    ablation: str | None = None
     workers: int = 6
     seed: int = 7
     epochs: int = 4
@@ -35,8 +37,8 @@ class Config:
     max_grad: float = .5
 
     def __post_init__(self):
+        check_version(self.mode,self.state_version,self.ablation)
         if (self.mode not in ("state", "vision") or not 1 <= self.workers <= 100
-                or self.state_version not in (1,2) or (self.mode == "vision" and self.state_version != 1)
                 or not 0 <= self.seed < 2**31 or self.epochs < 1 or self.minibatch < 1
                 or not 0 < self.lr < math.inf or not 0 <= self.gamma <= 1
                 or not 0 <= self.gae_lambda <= 1 or not 0 < self.clip < 1
@@ -99,6 +101,8 @@ def collect(pool, model, specs, *, evaluation=False, park_relay=False, record_ac
             if done:
                 if "coverage" in info:
                     reports[i]["coverage"] = info["coverage"]
+                if "coordination" in info:
+                    reports[i]["coordination"] = info["coordination"]
                 reports[i].update(outcome=info["outcome"], elapsed_s=info["elapsed_s"],
                                   acks=info["confirmed"], events=info["events"],
                                   distance_m=info["distance_m"])
@@ -148,7 +152,7 @@ def train(name, *, config=None, updates=10, save_every=5, eval_episodes=2, devic
         previous, steps, episodes = (checkpoint[k] for k in ("update", "steps", "episodes"))
     cfg = config or Config()
     torch.manual_seed(cfg.seed)
-    model = MAPPO(cfg.mode).to(device)
+    model = MAPPO(cfg.mode,state_version=cfg.state_version,ablation=cfg.ablation).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=cfg.lr)
     if resume is not None:
         model.load_state_dict(checkpoint["model"])
@@ -168,7 +172,8 @@ def train(name, *, config=None, updates=10, save_every=5, eval_episodes=2, devic
     print(folder, flush=True)
     last = previous + updates
     specs = schedule("train", cfg.seed, episodes, cfg.workers)
-    with ParallelEnv(specs, cfg.mode, state_version=cfg.state_version) as pool:
+    options = dict(ablation=cfg.ablation) if cfg.ablation else {}
+    with ParallelEnv(specs, cfg.mode, state_version=cfg.state_version, **options) as pool:
         for update in range(previous + 1, last + 1):
             t0 = perf_counter()
             specs = schedule("train", cfg.seed, episodes, cfg.workers)

@@ -33,18 +33,16 @@ def policies(paths):
         if not models:
             seed, mode, version = cfg.seed, cfg.mode, cfg.state_version
             torch.manual_seed(seed)
-            models["initial"] = MAPPO(mode).eval()
-            models["initial"].state_version = version
+            models["initial"] = MAPPO(mode,state_version=version,ablation=cfg.ablation).eval()
             sources["initial"] = dict(seed=seed, mode=mode)
         elif (seed, mode) != (cfg.seed, cfg.mode):
             raise ValueError("Compare checkpoints with the same mode and training seed")
-        elif version != cfg.state_version:
+        elif version != cfg.state_version or cfg.ablation != models["initial"].ablation:
             raise ValueError("Use radio_sweep to compare different State versions")
         name = f"update-{checkpoint['update']:06d}"
         if name in models:
             raise ValueError(f"Duplicate update {name}")
-        model = MAPPO(mode)
-        model.state_version = version
+        model = MAPPO(mode,state_version=version,ablation=cfg.ablation)
         model.load_state_dict(checkpoint["model"], strict=True)
         models[name] = model.eval()
         sources[name] = dict(file=path.name, update=checkpoint["update"],
@@ -58,7 +56,8 @@ def policy_episodes(models, specs, workers):
     from .trainer import collect
 
     first = next(iter(models.values()))
-    with ParallelEnv(specs[:workers], first.mode, state_version=first.state_version) as pool:
+    options = dict(ablation=first.ablation) if first.ablation else {}
+    with ParallelEnv(specs[:workers], first.mode, state_version=first.state_version, **options) as pool:
         for start in range(0, len(specs), workers):
             batch = specs[start:start+workers]
             for name, model in models.items():
@@ -107,7 +106,7 @@ def evaluate(paths, *, name, workers=6, count=20, root=ROOT / ".dist" / "evaluat
     methods = [n + suffix for n in models for suffix in ("", "-parked")]
     scene = ARCHIVE if ARCHIVE.exists() else ROOT / ".dist" / "scene.zip"
     config = dict(version=1, mode=mode, state_version=models["initial"].state_version,
-                  seed=seed, sources=sources, cases=specs, methods=methods,
+                  seed=seed, sources=sources, cases=specs, methods=methods, ablation=models["initial"].ablation,
                   decision_hz=1, control_hz=HZ, deadline_s=DEADLINE, wheel_torque_nm=WHEEL_TORQUE_NM,
                   scene=scene.name, scene_sha256=digest(scene), workers=workers, device="cpu",
                   torch=str(torch.__version__), mujoco=mujoco.__version__, python=platform.python_version())

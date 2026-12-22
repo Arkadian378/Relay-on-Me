@@ -9,6 +9,8 @@ from torch.distributions import Categorical
 from relay_on_me.inspection02.policy import HIDDEN, SCOUT_ACTIONS, RELAY_ACTIONS
 from relay_on_me.inspection02.peer import ROLES
 from relay_on_me.inspection02.vision import RGB_SHAPE
+from relay_on_me.inspection02.state3 import EXTRA_RELAY, RELAY_V3, check_version
+from relay_on_me.inspection02.wait_budget import EXTRA_SCOUT
 
 INPUTS = {"Scout": 43, "Relay": 58}
 ACTIONS = {"Scout": SCOUT_ACTIONS, "Relay": RELAY_ACTIONS}
@@ -40,23 +42,27 @@ def _vision_encoder():
 
 class Actor(nn.Module):
     """Inputs have a batch dimension and contain only this rover's local view."""
-    def __init__(self, role, mode="state"):
+    def __init__(self, role, mode="state", *, state_version=1):
         super().__init__()
         if role not in ROLES or mode not in ("state", "vision"):
             raise ValueError("Invalid actor role or sensing mode")
         self.role, self.mode = role, mode
-        features = INPUTS[role]
+        check_version(mode,state_version,None)
+        extra = EXTRA_SCOUT if role=="Scout" else EXTRA_RELAY
+        self.size = INPUTS[role] + (extra if state_version==3 else 0)
+        self.actions = RELAY_V3 if state_version==3 and role=="Relay" else ACTIONS[role]
+        features = self.size
         if mode == "vision":
             self.visual = _vision_encoder()
             self.numeric = nn.Sequential(_init(nn.Linear(features, 128)), nn.Tanh())
             features = 256
-        self.policy = _mlp(features, len(ACTIONS[role]), .01)
+        self.policy = _mlp(features, len(self.actions), .01)
 
     def forward(self, observation, mask, rgb=None):
-        if observation.ndim != 2 or observation.size(1) != INPUTS[self.role]:
+        if observation.ndim != 2 or observation.size(1) != self.size:
             raise ValueError("Unexpected local observation shape")
         batch = observation.size(0)
-        if mask.dtype != torch.bool or mask.shape != (batch, len(ACTIONS[self.role])):
+        if mask.dtype != torch.bool or mask.shape != (batch, len(self.actions)):
             raise ValueError("Expected one boolean action mask per observation")
         if not mask.any(dim=1).all():
             raise ValueError("At least one legal action required per observation")
@@ -74,7 +80,7 @@ class Actor(nn.Module):
         device = next(self.parameters()).device
         def stack(name):
             return torch.as_tensor(np.stack([getattr(d, name) for d in decisions]), device=device)
-        if not decisions or any(d.actions != ACTIONS[self.role] for d in decisions):
+        if not decisions or any(d.actions != self.actions for d in decisions):
             raise ValueError("Expected a nonempty batch from this actor's role")
         if any(hasattr(d, "rgb") != (self.mode == "vision") for d in decisions):
             raise ValueError("Observation mode does not match actor")
@@ -83,14 +89,17 @@ class Actor(nn.Module):
 
 class MAPPO(nn.Module):
     """The critic returns values in ROLES order. Action selection never calls it."""
-    def __init__(self, mode="state"):
+    def __init__(self, mode="state", *, state_version=1, ablation=None):
         super().__init__()
+        check_version(mode,state_version,ablation)
+        self.state_version, self.ablation = state_version, ablation
         self.mode = mode
-        self.actors = nn.ModuleDict({role: Actor(role, mode) for role in ROLES})
-        self.critic = _mlp(CENTRAL_SIZE, len(ROLES), 1.)
+        self.actors = nn.ModuleDict({r:Actor(r,mode,state_version=state_version) for r in ROLES})
+        self.central_size = 3 + sum(a.size+len(a.actions) for a in self.actors.values())
+        self.critic = _mlp(self.central_size, len(ROLES), 1.)
 
     def forward(self, states):
-        if states.ndim != 2 or states.shape[1] != CENTRAL_SIZE:
+        if states.ndim != 2 or states.shape[1] != self.central_size:
             raise ValueError("Expected a batch of centralized states")
         return self.critic(states)
 

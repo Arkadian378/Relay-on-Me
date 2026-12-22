@@ -7,6 +7,7 @@ from pathlib import Path
 def main():
     import torch
     from .trainer import Config, train
+    from relay_on_me.inspection02.state3 import ABLATIONS
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", help="New experiment name. Defaults to a UTC timestamp.")
@@ -17,7 +18,8 @@ def main():
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     cfg = parser.add_argument_group("Training configuration inherited when resuming")
     cfg.add_argument("--mode", choices=("state", "vision"))
-    cfg.add_argument("--state-version", type=int, choices=(1, 2))
+    cfg.add_argument("--state-version", type=int, choices=(1, 2, 3))
+    cfg.add_argument("--ablation", choices=ABLATIONS)
     for key in ("seed", "workers", "epochs", "minibatch"):
         cfg.add_argument("--" + key, type=int)
     for key in ("lr", "gamma", "gae-lambda", "clip", "entropy", "max-grad", "value-coef"):
