@@ -16,10 +16,13 @@ class Reward:
 
 class MissionRewards:
     """One instance per episode. Consume cumulative mission events and odometers."""
-    def __init__(self, *, state_version=1):
-        if state_version not in (1, 2):
+    def __init__(self, *, state_version=1, ablation=None):
+        if state_version not in (1, 2, 3):
             raise ValueError("Invalid State reward version")
-        self.on_site_bonus = 20 if state_version == 2 else 10
+        self.on_site_bonus = 20 if state_version >= 2 else 10
+        self.fast_bonus = state_version == 3 and ablation != "no-speed"
+        if state_version == 3 and ablation == "no-bonus":
+            self.on_site_bonus = 0
         self.time = 0.
         self.distance = {"Scout": 0., "Relay": 0.}
         self.captures = {}
@@ -54,6 +57,9 @@ class MissionRewards:
         pending = sum(acks.get(p, (now, False))[0] - max(self.time, t)
                       for p, (t, _) in captures.items() if p not in self.acks)
         team = 30 * len(new_acks) + self.on_site_bonus * sum(bool(acks[p][1]) for p in new_acks)
+        if self.fast_bonus:
+            # At most six points per unique ACK. Pay for delivery, never for raw RSSI.
+            team += sum(max(0., 6. - .25*(acks[p][0]-captures[p][0])) for p in new_acks)
         team -= .1 * (now - self.time) + .05 * pending
         if collision:
             self.outcome = "collision"
