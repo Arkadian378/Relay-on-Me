@@ -26,6 +26,7 @@ class Config:
     ablation: str | None = None
     workers: int = 6
     seed: int = 7
+    init_seed: int | None = None
     epochs: int = 4
     minibatch: int = 128
     lr: float = 3e-4
@@ -36,8 +37,14 @@ class Config:
     value_coef: float = .5
     max_grad: float = .5
 
+    @property
+    def weight_seed(self):
+        return self.seed if self.init_seed is None else self.init_seed
+
     def __post_init__(self):
         check_version(self.mode,self.state_version,self.ablation)
+        if type(self.weight_seed) is not int or not 0 <= self.weight_seed < 2**31:
+            raise ValueError("Invalid initialization seed")
         if (self.mode not in ("state", "vision") or not 1 <= self.workers <= 100
                 or not 0 <= self.seed < 2**31 or self.epochs < 1 or self.minibatch < 1
                 or not 0 < self.lr < math.inf or not 0 <= self.gamma <= 1
@@ -151,7 +158,7 @@ def train(name, *, config=None, updates=10, save_every=5, eval_episodes=2, devic
         config = Config(**checkpoint["config"])
         previous, steps, episodes = (checkpoint[k] for k in ("update", "steps", "episodes"))
     cfg = config or Config()
-    torch.manual_seed(cfg.seed)
+    torch.manual_seed(cfg.weight_seed)
     model = MAPPO(cfg.mode,state_version=cfg.state_version,ablation=cfg.ablation).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=cfg.lr)
     if resume is not None:

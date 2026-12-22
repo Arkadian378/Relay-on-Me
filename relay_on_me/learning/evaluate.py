@@ -32,10 +32,13 @@ def policies(paths):
         cfg = Config(**checkpoint["config"])
         if not models:
             seed, mode, version = cfg.seed, cfg.mode, cfg.state_version
-            torch.manual_seed(seed)
+            weight_seed = cfg.weight_seed
+            torch.manual_seed(weight_seed)
             models["initial"] = MAPPO(mode,state_version=version,ablation=cfg.ablation).eval()
             sources["initial"] = dict(seed=seed, mode=mode)
-        elif (seed, mode) != (cfg.seed, cfg.mode):
+            if cfg.init_seed is not None:
+                sources["initial"]["init_seed"] = weight_seed
+        elif (seed, mode, weight_seed) != (cfg.seed, cfg.mode, cfg.weight_seed):
             raise ValueError("Compare checkpoints with the same mode and training seed")
         elif version != cfg.state_version or cfg.ablation != models["initial"].ablation:
             raise ValueError("Use radio_sweep to compare different State versions")

@@ -20,6 +20,7 @@ def main():
     cfg.add_argument("--mode", choices=("state", "vision"))
     cfg.add_argument("--state-version", type=int, choices=(1, 2, 3))
     cfg.add_argument("--ablation", choices=ABLATIONS)
+    cfg.add_argument("--init-seed", type=int, help="Override the Torch seed while keeping --seed for scenarios")
     for key in ("seed", "workers", "epochs", "minibatch"):
         cfg.add_argument("--" + key, type=int)
     for key in ("lr", "gamma", "gae-lambda", "clip", "entropy", "max-grad", "value-coef"):

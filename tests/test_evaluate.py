@@ -58,6 +58,16 @@ class EvaluationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "scenarios"):
             check_config(dict(seed=19, cases=cases))
 
+    def test_scenario_seed_independent_of_initial_weights(self):
+        other = self.path.with_name("override.pt")
+        torch.save(dict(self.payload,config=dict(seed=7,init_seed=19),update=2),other)
+        models,sources = policies([other])
+        torch.testing.assert_close(models["initial"].state_dict(),self.before,rtol=0,atol=0)
+        self.assertEqual(sources["initial"],dict(seed=7,init_seed=19,mode="state"))
+        torch.save(dict(self.payload,config=dict(seed=7)),self.path)
+        with self.assertRaisesRegex(ValueError,"seed"):
+            policies([other,self.path])
+
     @patch("relay_on_me.inspection02.parallel.ParallelEnv", ShortPool)
     def test_paired_episodes_partial_batch_and_intervention(self):
         models, _ = policies([self.path])

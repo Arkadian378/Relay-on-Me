@@ -65,7 +65,8 @@ def run(name, checkpoint, *, candidate=False, repeats=3, workers=6):
     with (folder/f"{label}.jsonl").open("x", encoding="utf-8") as out:
         write_json(folder/f"{label}.json", dict(sources[key], workers=workers, run=checkpoint.parent.parent.name,
                                                state_version=models[key].state_version,
-                                               ablation=models[key].ablation))
+                                               ablation=models[key].ablation,
+                                               init_seed=sources["initial"].get("init_seed",seed)))
         count = 0
 
         def record(row):
