@@ -364,6 +364,57 @@ Both mobile policies and Return timed out only on Warehouse 600002 in all three 
 
 All 38 on-site ACKs for mobile v2 came at C. The parked version already had 37. The three extra successes with Relay motion came from Office 603003 under all three radio seeds. This result is sensitive to layout. It does not show generalization to unseen geometry or establish which component of v2 caused each improvement.
 
+## Diagnosing radio coverage and Scout waits
+
+The 22 December study used the State v2 update 30 checkpoint, the 20 eval layouts and the same three radio streams per layout as `state-radio-01`. Each intervention replaces the first eligible Scout action after capture with a legal hold. The existing eight-second window includes the shutter second and ends early on confirmation. Both actors continue making decisions. A separate privileged crossing probe scripts the Relay on one layout. Keep all intervention results separate from policy scores.
+
+After completing the State v2 sweep above, run these commands with an unused output folder. Omit `--sweep` to skip archive verification for a subset selected with `--maps`. The crossing probe requires Warehouse 600002.
+
+```powershell
+$checkpoint = ".dist/training/state-v2-100-01/checkpoints/update-000030.pt"
+$folder = ".dist/runs/radio-wait-01"
+python -m relay_on_me.diagnostics.radio_wait $checkpoint $folder --repeats 3 --workers 6
+python -m relay_on_me.diagnostics.radio_report $folder --sweep .dist/sweeps/state-radio-01
+python -m relay_on_me.diagnostics.radio_crossing $checkpoint $folder
+```
+
+### Cost of waiting
+
+All 60 controls reproduced archived actions, image events, outcomes and elapsed times. The probe checks the trajectory through the first intervention. Each row covers 60 missions, including timeouts. The last column compares only missions completed by both methods. No collisions occurred.
+
+| Wait intervention | Successes | On site A | On site B | On site C | Shared successes | Extra time |
+|---|---:|---:|---:|---:|---:|---:|
+| Unchanged policy | 57 | 0 | 0 | 38 | 57 | 0 s |
+| A | 54 | 51 | 0 | 39 | 54 | 5.41 s |
+| B | 54 | 0 | 39 | 39 | 54 | 5.29 s |
+| A and B | 51 | 51 | 41 | 38 | 51 | 11.07 s |
+
+Waiting at either panel lost Warehouse 600003 on all three seeds. Waiting at both also lost Industrial 602000 on all three seeds. No intervention rescued a failed mission. Waiting at A yielded 51 on-site ACKs in the 51 cases with both simulated links at or above −72 dBm at capture, and zero in the other nine. At B alone the counts were 39 of 43 and zero of 17. These simulator readings are privileged. A local policy would need to estimate the likelihood of timely delivery from its own signals and fresh peer messages.
+
+### Where coverage is lost
+
+The [site comparison](../relay_on_me/diagnostics/radio_sites.py) uses a common 0.64 m sampling lattice, obstacle clearance and at least 0.82 m separation from the inspection point. It scores the weaker nominal hop. The first three columns count maps with at least one viable point. The last two count unchanged policy trials at capture. Nominal power uses the ideal Scout point and actual Relay position. Sampled power includes both measured poses and synthetic shadowing.
+
+| Panel | Free space | Connected from launch | Scout route reserved | Nominal at capture | Sampled at capture |
+|---|---:|---:|---:|---:|---:|
+| A | 20/20 | 20/20 | 19/20 | 52/60 | 51/60 |
+| B | 20/20 | 20/20 | 17/20 | 42/60 | 43/60 |
+| C | 20/20 | 20/20 | 15/20 | 42/60 | 45/60 |
+
+The median distance from the Relay to the best reserved site was 1.30 m at A, 2.05 m at B and 0.64 m at C. Across the 60 controls, the Scout–Relay hop lost 2,307 of 7,444 attempted transmissions and the Relay–base hop lost 111 of 5,355, including reverse ACK traffic. Attempts depend on earlier failures and retries. The rates describe this workload.
+
+Only six control photos waited behind another transfer. Industrial 602000 B queued for 45.6–46.6 s. Replaying B alone on the recorded channel with the same random stream advanced its ACK by 4.6–6.6 s. Warehouse 600002 C spent its entire remaining seven seconds behind B. Even served alone, C still timed out on all three recorded trajectories. The replay holds motion, sample times and the original stopping time fixed.
+
+### Warehouse 600002 crossing
+
+Both [scripted trials](../relay_on_me/diagnostics/radio_crossing.py) sent the Relay to the best reserved A site and kept the learned Scout active. Staying there timed out three times. The crossing used the Scout's true position to release the Relay once the Scout had passed the shared B/C site by 0.82 m eastward. The Relay departed at 103.2 s and reached within 0.10 m of (7.378, −6.25) at 130.3 s. Minimum sampled separation was 1.74 m. The three missions finished in 178.7, 178.7 and 179.2 s without collisions. This demonstrates feasibility on one known layout with privileged control and very little time to spare. Decentralized coordination remains untested.
+
+### Local output
+
+- `config.json` identifies scenarios, scene digest and checkpoint. Numbered gzip files contain decisions at 1 Hz and sampled positions, queue and link measurements at 10 Hz.
+- `summary.json` gives paired outcomes. `sites.json` lists best positions and both nominal links. `panels.csv` contains one row per captured photo, including censored transfers. A missing confirmation means no ACK by episode end. A missing first service time means no transmission was attempted. The weak counters count below-threshold ticks while the file is first in the queue. Arrival time measures first entry within 0.10 m of the best reserved site since launch or the preceding capture. Blank means the Relay never entered during that leg.
+- `crossing/results.json` records the six additional trials. Numbered gzip files in that directory preserve their sampled trajectories.
+
 ## Diagnosing Scout holds
 
 The [Scout diagnostic](../relay_on_me/diagnostics/scout_holds.py) reruns deterministic State decisions using the checkpoint's original V2 eval schedule. Supply geometry seeds from that split. The following example uses update 2 from the short run above.
