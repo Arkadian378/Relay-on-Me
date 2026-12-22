@@ -2,6 +2,8 @@
 
 See [State v3](state3.md) for the expanded policy interface, local corridor protocol, scripted benchmarks and training ablations. The earlier State and Vision settings below remain available.
 
+For GPU setup and end-to-end timings, see [CPU and CUDA training on Windows](cuda.md). The training CLI uses CPU unless you pass `--device cuda` with a CUDA-enabled interpreter.
+
 ## What the two rovers know
 
 The local simulation sends one datagram from each rover every five 10 Hz samples. Manual driving and the fixed, deploy and reactive relay missions use this channel. Direct and Return keep the relay inactive. The existing reactive baseline makes decisions from beacons. The new messages are available to future policies and to the dashboard.
