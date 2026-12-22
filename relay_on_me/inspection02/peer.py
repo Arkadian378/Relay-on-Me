@@ -18,6 +18,7 @@ class LocalState:
     last_base_ack_seq: int | None = None
     mission_progress: str | None = None
     base_dbm: float | None = None
+    corridor: str | None = None
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,7 @@ class PeerState:
     local_link_summary: dict
     last_base_ack_seq: int | None
     mission_progress: str | None
+    corridor: str | None = None
 
 
 class Inbox:
@@ -110,7 +112,7 @@ class PeerNetwork:
                 packet = PeerState(sender, self.sent, now, pose if valid else None, valid,
                                    state.intent, dict(peer_dbm=views[sender]["rx_dbm"],
                                                       base_dbm=state.base_dbm),
-                                   state.last_base_ack_seq, state.mission_progress)
+                                   state.last_base_ack_seq, state.mission_progress, state.corridor)
                 heapq.heappush(self.pending, (tick+delay, self.sent, receiver, packet, link["dbm"]))
         return views
 
