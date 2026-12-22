@@ -42,6 +42,8 @@ Install the [optional training dependencies](guides/training.md#neural-networks)
 
 Use the [paired evaluator](guides/training.md#matched-mission-evaluation) to compare saved actors, their initial weights and five reference strategies at 1 Hz. Each learned policy also runs with the Relay parked at launch and its radio active. Open **Training → Matched missions** for results and CSV export.
 
+[State v3](guides/state3.md) adds selective waits, a panel support action and a one-way corridor handoff over PeerState. The guide separates scripted control trials from the first PPO integration checks and includes commands for paired ablations.
+
 ## Local dashboard
 
 With the local dependencies and scene export above, run
