@@ -38,8 +38,8 @@ def behavior(actions, events):
                 switches=switches, repeated_switches=repeated)
 
 
-def assemble(cases, records):
-    methods = ("baseline", "baseline-parked", "candidate", "candidate-parked", "return")
+def assemble(cases, records, *, methods=("baseline", "baseline-parked", "candidate", "candidate-parked", "return"),
+             extra=None):
     cells = {method:[None]*len(cases) for method in methods}
     for row in records:
         i, method = row["case"], row["method"]
@@ -48,6 +48,8 @@ def assemble(cases, records):
                 or len(row["actions"]) != row["steps"]):
             raise ValueError(f"Unmatched or duplicate mission {method} / {i}")
         metrics = behavior(row["actions"], row["events"])
+        if extra is not None:
+            metrics.update(extra(row))
         cells[method][i] = dict(flatten(row), repeat=1+i//20, **metrics)
     for method, group in cells.items():
         if None in group:
