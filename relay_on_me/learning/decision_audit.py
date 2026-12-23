@@ -5,6 +5,27 @@ from relay_on_me.inspection02.state3 import RELAY_V3, SUPPORT
 TIMES = ("ready_s", "granted_s", "accepted_s", "arrived_s")
 
 
+def first_intervention(mobile, control):
+    """Verify the matched prefix up to the first changed Relay command at 1 Hz."""
+    parked = control["method"] == mobile["method"]+"-parked"
+    if not parked and control["method"] != mobile["method"]+"-restricted":
+        raise ValueError("Mismatched policy or intervention")
+    if mobile["spec"] != control["spec"] or mobile["case"] != control["case"]:
+        raise ValueError("Mismatched scenario")
+    for t, ((scout, relay), mask) in enumerate(zip(mobile["actions"], mobile["masks"], strict=True)):
+        if t >= len(control["actions"]) or control["masks"][t] != mask:
+            raise ValueError("Observations allowed different actions before intervention")
+        other_scout, other_relay = control["actions"][t]
+        changed = relay != 0 if parked else relay == SUPPORT and mask[1].bit_count() > 1
+        if scout != other_scout or (relay != other_relay) != changed:
+            raise ValueError("Unexpected action divergence before or at intervention")
+        if changed:
+            return t
+    if any(mobile[k] != control[k] for k in ("steps", "outcome", "elapsed_s", "events")):
+        raise ValueError("Mission diverged without intervention")
+    return None
+
+
 def audit(row, version):
     """Use the original masks, including in the two intervention arms."""
     coordination = row["coordination"] if version == 3 else None

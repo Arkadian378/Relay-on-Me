@@ -1,7 +1,7 @@
 import unittest
 
 from relay_on_me.inspection02.state3 import SUPPORT
-from relay_on_me.learning.decision_audit import audit
+from relay_on_me.learning.decision_audit import audit, first_intervention
 
 
 def mission():
@@ -14,6 +14,19 @@ def mission():
 
 
 class DecisionAuditTest(unittest.TestCase):
+    def test_intervention_preserves_prefix_and_simultaneous_scout_choice(self):
+        mobile = dict(mission(), spec={}, case=1)
+        restricted = dict(mission(), method="v3-7-restricted", spec={}, case=1)
+        restricted["actions"][1][1] = 0
+        self.assertEqual(first_intervention(mobile, restricted), 1)
+        restricted["actions"][1][0] = 0
+        with self.assertRaises(ValueError):
+            first_intervention(mobile, restricted)
+        restricted["actions"][1][0] = 1
+        restricted["masks"][0][1] = 1
+        with self.assertRaises(ValueError):
+            first_intervention(mobile, restricted)
+
     def test_choice_denominator_and_mandatory_steps(self):
         row = audit(mission(), 3)
         self.assertEqual(row["support_opportunities"], 2)

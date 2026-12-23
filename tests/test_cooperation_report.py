@@ -29,6 +29,10 @@ class CooperationReportTest(unittest.TestCase):
                 if name.startswith("v3") or name == "recovery":
                     row["coordination"] = dict(crossing=False, ready_s=None, granted_s=None,
                                                accepted_s=None, arrived_s=None, support_steps=0)
+                if name.startswith("v3"):
+                    row["masks"] = [[2, 3]]
+                    if not name.endswith("-parked"):
+                        row["actions"] = [[1, 1]]
                 self.rows.append(row)
 
     def test_paired_cases_across_radio_streams_and_equal_update_numbers(self):
@@ -36,6 +40,8 @@ class CooperationReportTest(unittest.TestCase):
         group = summarize(cells, self.sources)
         self.assertEqual(len(group["pairs"]), 20)
         self.assertEqual(len(group["methods"]), 14)
+        self.assertEqual(group["methods"]["v3-42-parked"]["changed_trajectories"], 40)
+        self.assertEqual(group["methods"]["v3-42-restricted"]["changed_trajectories"], 0)
         self.assertNotIn("optional_support", group["methods"]["recovery"])
         self.assertNotIn("reward", group["methods"]["v3-42"])
         comparison = next(d for d in group["pairs"] if d["right"] == "v3-42-parked")

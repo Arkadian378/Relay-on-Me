@@ -8,7 +8,7 @@ from relay_on_me import ROOT
 from relay_on_me.dashboard.training import safe_name
 from .cooperation import REFERENCES, panel
 from .cooperation_policies import ARMS
-from .decision_audit import audit, TIMES
+from .decision_audit import audit, first_intervention, TIMES
 from .evaluate import write_json
 from .report import aggregate, paired
 from .sweep_report import assemble, METRICS
@@ -33,7 +33,15 @@ def matrix(cases, sources, records):
             return {k: c[k] for k in ("crossing", *TIMES)}
         return {}
 
-    return assemble(cases, records, methods=(*versions, *REFERENCES), extra=extra)
+    records = list(records)
+    cells = assemble(cases, records, methods=(*versions, *REFERENCES), extra=extra)
+    raw = {(r["method"], r["case"]): r for r in records}
+    for name in versions:
+        if name.endswith(("-parked", "-restricted")):
+            mobile = name.rsplit("-", 1)[0]
+            for i, row in enumerate(cells[name]):
+                row["intervention_s"] = first_intervention(raw[mobile, i], raw[name, i])
+    return cells
 
 
 def stats(rows):
@@ -46,6 +54,8 @@ def stats(rows):
             result[key] = sum(r[key] for r in rows)
     if "optional_support" in result:
         result["missions_with_choice"] = sum(r["optional_support"] > 0 for r in rows)
+    if "intervention_s" in rows[0]:
+        result["changed_trajectories"] = sum(r["intervention_s"] is not None for r in rows)
     if "crossing" in rows[0]:
         result["plans"] = sum(r["crossing"] for r in rows)
         for key in TIMES:
