@@ -2,6 +2,58 @@
 
 The experiment measures the effect of letting a trained Relay move and, separately, letting it select the support action. Each Relay intervention keeps the Scout weights, geometry, wall loss, radio seed, initial poses and mission deadline fixed. It runs each mission from reset. The Scout can respond to changes in the Relay and radio feedback. Subsequent trajectories can diverge.
 
+## Results on 23 December 2026
+
+Campaign `state3-paired-01` completed all 1,380 missions with 1,209 successes, 171 timeouts and zero collisions. The 23 methods used the same 60 cases. All 600 intervention comparisons passed the action-prefix checks. All seven checkpoint hashes matched the files used for inference.
+
+The mobile Relay improved mission completion on **two of the 20 layouts**. Across five separately trained policies and three radio repetitions per layout, it recovered 27 missions that timed out with the Relay parked. Two other missions succeeded only with the Relay parked. The net gain was 25 completions out of 300 paired comparisons, or 8.33 percentage points. The mobile policy finished a mean 0.35 s earlier on the 268 joint successes.
+
+| Initialization | Mobile successes / 60 | Parked / 60 | Restricted / 60 | Mobile on-site ACKs | Mobile mean ACK latency (s) | Mobile mean success time (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| 7 | 59 | 54 | 54 | 134 | 10.14 | 140.73 |
+| 42 | 57 | 54 | 51 | 134 | 10.35 | 138.48 |
+| 123 | 60 | 54 | 56 | 129 | 10.73 | 140.30 |
+| 456 | 60 | 54 | 53 | 132 | 9.53 | 138.35 |
+| 789 | 59 | 54 | 54 | 130 | 12.10 | 137.20 |
+
+| Paired v3 condition | Successes / 300 | Confirmed photos / 900 | Confirmed on site |
+|---|---:|---:|---:|
+| Mobile | 295 | 895 | 659 |
+| Parked | 270 | 855 | 545 |
+| Restricted | 268 | 850 | 560 |
+
+### What the Relay chose
+
+Across 300 mobile missions, the Relay chose support in 11,882 of 25,660 decisions where another action was legal. It made at least one such choice in 299 missions. The controller required support in another 3,575 decisions. These correlated steps include repeated commands to the same target. The request counts below use one staging event per mission.
+
+Of 45 missions with a planned shared path, the Relay staged in 44, the Scout granted access in 42 and the Relay accepted and arrived in all 42. The three incomplete handoffs occurred on Office 603002 with initialization 456. All three missions still succeeded. A handoff is one mechanism for completing the inspection.
+
+Disabling discretionary support while retaining other movement options cost 29 successes and recovered two. Enabling it again reduced completion time by 2.85 s on the 266 joint successes. This measures the effect of access to the action for these trained policies. The target selection, route planner, permission exchange and mandatory commands are programmed. A separately trained policy without support could adapt differently.
+
+### Where outcomes changed
+
+* **Warehouse 600002** accounted for 15 of the 27 gains over parking. Each mobile policy returned three ACKs in 179.2, 178.2 and 178.7 s in the three repetitions. All 15 parked and all 15 restricted runs received only one ACK. The smallest margin to the deadline was 0.8 s.
+* **Office 603003** accounted for the other 12 gains. Initialization 42 timed out in all three repetitions after taking the third photo. The base never received it. All 15 parked missions timed out.
+* **Labyrinth 601000** accounted for both losses. Initializations 7 and 789 failed to deliver C on the second radio repetition. Both completed that case with the Relay parked. For initialization 789, B was confirmed at 176.7 s, leaving just 3.3 s for the remaining transfer.
+* On the other 17 layouts, mobile and parked mission outcomes always matched. Other metrics can still differ. The aggregate success gain depends heavily on the frequency of these three geometries.
+
+### Earlier policies and reference controllers
+
+| Method | Successes / 60 | Confirmed photos | On site | Mean success time (s) |
+|---|---:|---:|---:|---:|
+| State v1, update 40 | 57 | 174 | 0 | 132.21 |
+| State v2, update 30 | 57 | 174 | 39 | 132.03 |
+| Scripted recovery | 60 | 180 | 148 | 138.98 |
+| Return | 56 | 173 | 0 | 128.85 |
+| Fixed | 42 | 159 | 141 | 135.09 |
+| Deploy | 39 | 156 | 138 | 137.02 |
+| Reactive | 35 | 152 | 134 | 130.17 |
+| Direct | 30 | 147 | 128 | 123.79 |
+
+Both earlier policies timed out on all three Warehouse 600002 cases. Initialization 456 finished 4.20 s later than v2 on the 57 joint successes, with a 2.99 s reduction in mean latency on the 174 shared confirmations. Differences between generations also include training budget, rewards and controller changes.
+
+Initialization 456 matched scripted recovery on completion and finished 0.63 s earlier on average across all 60 cases. Scripted recovery confirmed 16 more photos at the panels with lower mean latency (9.16 versus 9.53 s). Keep the scripted controller as a reference. These development results support a contribution from the learned Relay decisions within a programmed coordination protocol. They do not establish an overall advantage over the scripted policy.
+
 ## Reproduce the comparison
 
 Use the [local CPU environment](cuda.md) with the Inspection 02 archive. Each training directory must contain its selected weights and a `validation-summary.json` from `relay_on_me.learning.validation_report`. Run these phases in sequence from PowerShell. Use a fresh campaign name for a new simulation.
