@@ -75,7 +75,20 @@ foreach ($seed in 7, 42, 123, 456, 789) {
 }
 ```
 
-`--target-steps` counts joint training steps across all workers, including steps in a resumed checkpoint. Evaluation contributes zero steps. The trainer finishes the first batch reaching the target and saves and validates its checkpoint, even between scheduled saves. Six episodes of at most 180 steps can overshoot by up to 1,079 steps. The final row of `metrics.jsonl` gives the actual total. For paired ablation reports use `--updates` so both runs have matching update indices.
+`--target-steps` counts joint training steps across all workers, including steps in a resumed checkpoint. Evaluation contributes zero steps. The trainer finishes the first batch reaching the target and saves and validates its checkpoint, even between scheduled saves. Six episodes of at most 180 steps can overshoot by up to 1,079 steps. The final row of `metrics.jsonl` gives the actual total.
+
+For fresh runs with the same step target, the ablation report pairs only the final validations. It records both checkpoint names, actual steps and episode counts under `validation.target_steps.endpoints`. A faster policy may complete more episodes within the same budget. The separate validation summaries still rank individual checkpoints. For runs using `--updates`, the report pairs every matching checkpoint.
+
+```powershell
+foreach ($seed in 7, 42, 123) {
+    foreach ($arm in "no-support", "no-crossing") {
+        python -m relay_on_me.learning.train --name "state3-$arm-500k-$seed" --state-version 3 --ablation $arm --seed 7 --init-seed $seed --workers 6 --target-steps 500000 --save-every 50 --eval-episodes 20 --device cpu
+        if ($LASTEXITCODE -ne 0) { throw "Training failed for $arm and seed $seed" }
+        python -m relay_on_me.learning.validation_report ".dist/training/state3-$arm-500k-$seed"
+    }
+    python -m relay_on_me.learning.ablation_report ".dist/training/state3-500k-$seed" ".dist/training/state3-no-support-500k-$seed" ".dist/training/state3-no-crossing-500k-$seed"
+}
+```
 
 Use `--state-version 3` explicitly. The default remains State v1. Keep `--seed 7` fixed to preserve the train and validation order and radio conditions. Vary `--init-seed` for Torch initialization, action sampling and PPO minibatch shuffling. Omitting that flag restores the historical behavior of using the scenario seed for Torch as well. Resume inherits both settings, the ablation and the optimizer state.
 
