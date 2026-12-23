@@ -66,6 +66,17 @@ Outputs include the exact eval cases and scene digest in `config.json`, decision
 
 ## MAPPO training and ablations
 
+For a fixed step budget, use the same scenario seed with independent initializations. Run sequentially from the repository root in the CPU environment.
+
+```powershell
+foreach ($seed in 7, 42, 123, 456, 789) {
+    python -m relay_on_me.learning.train --name "state3-500k-$seed" --state-version 3 --seed 7 --init-seed $seed --workers 6 --target-steps 500000 --save-every 50 --eval-episodes 20 --device cpu
+    if ($LASTEXITCODE -ne 0) { throw "Training failed for seed $seed" }
+}
+```
+
+`--target-steps` counts joint training steps across all workers, including steps in a resumed checkpoint. Evaluation contributes zero steps. The trainer finishes the first batch reaching the target and saves and validates its checkpoint, even between scheduled saves. Six episodes of at most 180 steps can overshoot by up to 1,079 steps. The final row of `metrics.jsonl` gives the actual total. For paired ablation reports use `--updates` so both runs have matching update indices.
+
 Use `--state-version 3` explicitly. The default remains State v1. Keep `--seed 7` fixed to preserve the train and validation order and radio conditions. Vary `--init-seed` for Torch initialization, action sampling and PPO minibatch shuffling. Omitting that flag restores the historical behavior of using the scenario seed for Torch as well. Resume inherits both settings, the ablation and the optimizer state.
 
 | Optional flag | One change relative to full v3 |

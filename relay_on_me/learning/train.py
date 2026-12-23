@@ -12,7 +12,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", help="New experiment name. Defaults to a UTC timestamp.")
     parser.add_argument("--resume", type=Path, help="Start a new run from a saved .pt checkpoint")
-    parser.add_argument("--updates", type=int, default=10, help="Additional full batches of episodes")
+    budget = parser.add_mutually_exclusive_group()
+    budget.add_argument("--updates", type=int, help="Additional full batches of episodes (default 10)")
+    budget.add_argument("--target-steps", type=int,
+                        help="Cumulative joint training steps, finishing the batch that reaches the target")
     parser.add_argument("--save-every", type=int, default=5)
     parser.add_argument("--eval-episodes", type=int, default=2, help="Held-out missions per save (0-20)")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")

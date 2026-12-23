@@ -77,6 +77,29 @@ class TrainerTest(unittest.TestCase):
                 schedule(split, 7, 0, 1)
 
     @patch("relay_on_me.learning.trainer.ParallelEnv", ShortPool)
+    def test_cumulative_step_target_and_final_validation(self):
+        self.addCleanup(torch.set_num_threads, torch.get_num_threads())
+        torch.set_num_threads(1)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg = Config(workers=2, epochs=1)
+            path = train("target", root=root, config=cfg, target_steps=11,
+                         save_every=2, eval_episodes=2)
+            self.assertEqual(path.name, "update-000003.pt")
+            self.assertEqual(torch.load(path, weights_only=True)["steps"], 15)
+            rows = (root/"target"/"validation.jsonl").read_text().splitlines()
+            self.assertEqual([json.loads(r)["checkpoint"] for r in rows],
+                             ["update-000002.pt", path.name])
+            first = path.with_name("update-000002.pt")
+            resumed = train("exact", root=root, resume=first, target_steps=15, eval_episodes=0)
+            self.assertEqual(torch.load(resumed, weights_only=True)["steps"], 15)
+            for options in (dict(target_steps=0), dict(target_steps=15, resume=path),
+                            dict(updates=1, target_steps=10)):
+                with self.assertRaises(ValueError):
+                    train("invalid", root=root, **options)
+            self.assertFalse((root/"invalid").exists())
+
+    @patch("relay_on_me.learning.trainer.ParallelEnv", ShortPool)
     def test_resume_reproduces_weights_and_dashboard(self):
         self.addCleanup(torch.set_num_threads, torch.get_num_threads())
         torch.set_num_threads(1)

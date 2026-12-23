@@ -140,10 +140,16 @@ def append(path, row):
         file.write(json.dumps(row, allow_nan=False) + "\n")
 
 
-def train(name, *, config=None, updates=10, save_every=5, eval_episodes=2, device="cpu",
+def train(name, *, config=None, updates=None, target_steps=None, save_every=5, eval_episodes=2, device="cpu",
           resume=None, root=ROOT / ".dist" / "training"):
     """Run additional updates in a new directory, optionally branching from a checkpoint."""
-    if updates < 1 or save_every < 1 or not 0 <= eval_episodes <= 20:
+    if target_steps is None:
+        updates = 10 if updates is None else updates
+    elif updates is not None or type(target_steps) is not int or target_steps < 1:
+        raise ValueError("Use either updates or a positive cumulative step target")
+    if updates is not None and (type(updates) is not int or updates < 1):
+        raise ValueError("Expected a positive integer number of updates")
+    if save_every < 1 or not 0 <= eval_episodes <= 20:
         raise ValueError("Expected positive update counts and 0 to 20 validation episodes")
     device = torch.device(device)
     if device.type not in ("cpu", "cuda") or (device.type == "cuda" and not torch.cuda.is_available()):
@@ -157,6 +163,8 @@ def train(name, *, config=None, updates=10, save_every=5, eval_episodes=2, devic
             raise ValueError("Unsupported checkpoint format")
         config = Config(**checkpoint["config"])
         previous, steps, episodes = (checkpoint[k] for k in ("update", "steps", "episodes"))
+        if target_steps is not None and steps >= target_steps:
+            raise ValueError("Checkpoint already reached the step target")
     cfg = config or Config()
     torch.manual_seed(cfg.weight_seed)
     model = MAPPO(cfg.mode,state_version=cfg.state_version,ablation=cfg.ablation).to(device)
@@ -175,13 +183,16 @@ def train(name, *, config=None, updates=10, save_every=5, eval_episodes=2, devic
     settings = dict(config=asdict(cfg), updates=updates, save_every=save_every,
                     eval_episodes=eval_episodes, device=str(device), torch=str(torch.__version__),
                     resume=str(resume) if resume is not None else None)
+    if target_steps is not None:
+        settings["target_steps"] = target_steps
     (folder / "config.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
     print(folder, flush=True)
-    last = previous + updates
+    update = previous
     specs = schedule("train", cfg.seed, episodes, cfg.workers)
     options = dict(ablation=cfg.ablation) if cfg.ablation else {}
     with ParallelEnv(specs, cfg.mode, state_version=cfg.state_version, **options) as pool:
-        for update in range(previous + 1, last + 1):
+        while True:
+            update += 1
             t0 = perf_counter()
             specs = schedule("train", cfg.seed, episodes, cfg.workers)
             trajectories, reports = collect(pool, model, specs)
@@ -193,7 +204,8 @@ def train(name, *, config=None, updates=10, save_every=5, eval_episodes=2, devic
             summary = summarize(reports)
             rate = count / (perf_counter() - t0)
             filename = None
-            if update % save_every == 0 or update == last:
+            finished = steps >= target_steps if target_steps is not None else update == previous + updates
+            if update % save_every == 0 or finished:
                 filename = f"update-{update:06d}.pt"
                 save(log.checkpoints / filename, model, optimizer, cfg, update, steps, episodes, device)
             append(folder / "episodes.jsonl", dict(update=update, steps_per_s=rate, train=reports))
@@ -213,4 +225,6 @@ def train(name, *, config=None, updates=10, save_every=5, eval_episodes=2, devic
                                                          count=len(validation), **stats))
                 print(f"eval {filename} | {len(validation)} episodes | "
                       f"ACKs {stats['acks']:.2f} | success {stats['success_rate']:.1%}", flush=True)
+            if finished:
+                break
     return log.checkpoints / filename

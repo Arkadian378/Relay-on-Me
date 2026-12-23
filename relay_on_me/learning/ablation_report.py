@@ -39,6 +39,8 @@ def read(folder):
     arm = cfg.pop("ablation") or "full"
     if cfg["mode"]!="state" or cfg["state_version"]!=3 or config["resume"] is not None:
         raise ValueError("Expected a fresh State v3 run")
+    if config["updates"] is None:
+        raise ValueError("Matched ablations require a fixed number of updates")
     with (folder/"episodes.jsonl").open(encoding="utf-8") as file:
         first = json.loads(next(file))
     if first["update"] != 1:
