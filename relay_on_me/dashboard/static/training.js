@@ -4,6 +4,31 @@ const fmt=(n,d=2)=>Number.isFinite(n)?n.toFixed(d):'—'
 const pct=n=>Number.isFinite(n)?fmt(n*100,1)+'%':'—'
 const time=n=>n==null?'—':fmt(n,1)+' s'
 const date=id=>id.slice(0,4)+'-'+id.slice(4,6)+'-'+id.slice(6,8)+' · '+id.slice(9,11)+':'+id.slice(11,13)+':'+id.slice(13,15)+' UTC'
+
+export function evaluationLabel(name,report,methods){
+  if(Object.hasOwn(methods,name))return methods[name]
+  if(name==='recovery')return 'Scripted recovery'
+  if(report.repeats){
+    const source=report.sources?.[String(name).replace(/-(parked|restricted)$/,'')]
+    const seed=source?.init_seed==null?'':' · seed '+Number(source.init_seed)
+    const arm=name.endsWith('-parked')?' · parked':name.endsWith('-restricted')?' · restricted':''
+    if(source)return 'State v'+Number(source.state_version??1)+seed+' · update '+Number(source.update)+arm
+  }
+  const match=/^(initial|update-(\d+))(-parked)?$/.exec(name)
+  return match?(match[2]?'Update '+Number(match[2]):'Initial')+(match[3]?' · parked':''):'—'
+}
+
+function handoffs(rows,label,table){
+  const data=Object.entries(rows).filter(([,r])=>r.plans!=null)
+  if(!data.length)return ''
+  return '<h2>Relay coordination</h2><p>Choices count support commands with alternatives. Forced steps had only one legal action. Restricted runs disable optional support. Parked runs hold the Relay at spawn. Handoff counts refer to missions.</p>'+
+    table(['Method','Choices','Forced steps','Plans','Ready','Granted','Accepted','Arrived'],
+      data.map(([name,r])=>{
+        const choices=r.optional_support==null?'—':fmt(r.optional_support,0)+' / '+fmt(r.support_opportunities,0)
+        const counts=[r.forced_support,r.plans,r.ready,r.granted,r.accepted,r.arrived].map(n=>fmt(n,0))
+        return '<tr>'+[label(name),choices,...counts].map(value=>'<td>'+value+'</td>').join('')+'</tr>'
+      }))
+}
 const colors=['#fa365f','#6bc5ff','#57dab1']
 const chartDefs=[
   ['Mean reward',['reward'],0],['Training success',['success_rate'],2],
@@ -78,16 +103,7 @@ export function trainingMonitor({request,table,methods,viewBatch}){
     for(const [k,v] of Object.entries(report.by_wall_db))groups.set(Number(k)+' dB walls',v)
     const select=$('evalGroup')
     options('evalGroup',[...groups.keys()],select.value,s=>s,'All maps')
-    const label=name=>{
-      if(Object.hasOwn(methods,name))return methods[name]
-      if(sweep){
-        const source=report.sources?.[String(name).replace(/-parked$/,'')]
-        if(source)return 'State v'+Number(source.state_version??1)+' · '+Number(source.update)+
-          (String(name).endsWith('-parked')?' · parked':'')
-      }
-      const match=/^(initial|update-(\d+))(-parked)?$/.exec(name)
-      return match?(match[2]?'Update '+Number(match[2]):'Initial')+(match[3]?' · parked':''):'—'
-    }
+    const label=name=>evaluationLabel(name,report,methods)
     const seeds=values=>{
       const counts=new Map()
       for(const n of values.map(Number))counts.set(n,(counts.get(n)??0)+1)
@@ -99,18 +115,18 @@ export function trainingMonitor({request,table,methods,viewBatch}){
       'Gained and lost maps show their seeds. Time uses joint successes. Latency uses panels confirmed in both runs.'
     const render=()=>{
       const {methods:rows,pairs}=groups.get(select.value)
-      $('evalNote').textContent=report.mode.toUpperCase()+' · Seed '+report.seed+' · '+report.missions+
+      $('evalNote').textContent=report.mode.toUpperCase()+' · Scenario seed '+report.seed+' · '+report.missions+
         ' missions in full campaign. ACK counts include failures. Time averages successful missions. Weak link shows the longest interval below threshold.'+
         (sweep?' Idle counts holds without pending photos. Switches count changes between advance and return within a leg. Both are means per mission.':'')
       $('evalResults').innerHTML=table(['Method','Success','Timeout','Collision','ACKs','On site','Latency','Time',
         ...(sweep?['Idle (s)','Switches']:[]),'Scout','Relay','Coverage','Weak link'],
         Object.entries(rows).map(([name,r])=>{
-          const type=name.endsWith('-parked')?'parked':Object.hasOwn(methods,name)?'reference':'policy'
+          const type=name.endsWith('-parked')?'parked':Object.hasOwn(methods,name)||name==='recovery'?'reference':'policy'
           return '<tr class="'+type+'">'+[label(name),fmt(r.successes,0)+' / '+fmt(r.count,0),fmt(r.timeouts,0),
             fmt(r.collisions,0),fmt(r.total_acks,0),fmt(r.total_on_site,0),time(r.latency_s),time(r.time_s),
             ...(sweep?[fmt(r.idle_steps),fmt(r.switches)]:[]),fmt(r.scout_m)+' m',fmt(r.relay_m)+' m',pct(r.coverage),time(r.worst_weak_s)]
             .map(value=>'<td>'+value+'</td>').join('')+'</tr>'
-        }))
+        }))+handoffs(rows,label,table)
       $('evalPairs').innerHTML=table([sweep?'Comparison':'Policy','Success Δ','Gained maps','Lost maps','Both succeeded','Time Δ','Shared ACKs','Latency Δ','Coverage Δ'],
         pairs.filter(p=>sweep||p.right===p.left+'-parked').map(p=>'<tr>'+[label(p.left)+(sweep?' vs '+label(p.right):''),fmt(p.success_pp,1)+' pp',
           seeds(p.gained),seeds(p.lost),fmt(p.both_success,0),time(p.time_s),fmt(p.shared_acks,0),
