@@ -78,3 +78,11 @@ class CooperationReportTest(unittest.TestCase):
             self.assertEqual(len(rows), 560)
             self.assertEqual(rows[0]["optional_support"], "")
             self.assertIn("forced_support", rows[0])
+            with (root/"evaluations"/"test"/"layouts.csv").open(newline="") as file:
+                layouts = list(csv.DictReader(file))
+            self.assertEqual(len(layouts), 2*20*4)
+            self.assertEqual(layouts[0]["control"], "v3-42-parked")
+            self.assertEqual(layouts[0]["gained"], "2")
+            self.assertEqual(layouts[0]["on_site_delta"], "6")
+            self.assertEqual(layouts[0]["mean_time_delta_s"], "")
+            self.assertEqual(layouts[1]["both_success"], "2")

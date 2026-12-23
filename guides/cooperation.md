@@ -1,6 +1,6 @@
 # Evaluating cooperation in State v3
 
-The experiment measures the effect of letting a trained Relay move and, separately, letting it select the support action. Each comparison keeps the Scout weights, geometry, wall loss, radio seed, initial poses and mission deadline fixed. It runs each mission from reset. The Scout can respond to changes in the Relay and radio feedback. Subsequent trajectories can diverge.
+The experiment measures the effect of letting a trained Relay move and, separately, letting it select the support action. Each Relay intervention keeps the Scout weights, geometry, wall loss, radio seed, initial poses and mission deadline fixed. It runs each mission from reset. The Scout can respond to changes in the Relay and radio feedback. Subsequent trajectories can diverge.
 
 ## Reproduce the comparison
 
@@ -43,6 +43,7 @@ The restricted intervention runs the original trained network without retraining
 
 * `.dist/sweeps/<campaign>/` contains the scene hash, cases, software versions, checkpoint hashes and raw JSONL logs. For learned policies, each pair of masks encodes Scout and Relay availability before intervention. Bit i indicates that action i is legal.
 * `.dist/evaluations/<campaign>/missions.csv` groups one row per method and case. Join by case, map and radio seed. Blank intervention times mean no command changed or no intervention applied. An empty handoff time indicates that the event did not occur or does not apply.
+* `layouts.csv` pairs each v3 initialization with its two controls, scripted recovery and return within each map. Gained and lost count radio repetitions. The on-site difference sums confirmations over those repetitions. Empty time or latency differences indicate no jointly observed endpoints. Each row repeats the mobile result for a different control, so filter by control before summing.
 * `summary.json` includes paired differences, changed cases and separate breakdowns by radio repetition, family and attenuation. Training → Matched missions displays those breakdowns and exports the CSV.
 
 The [report](../relay_on_me/learning/cooperation_report.py) rejects missing, duplicated or mismatched missions. Differences use the first method minus the second. Elapsed time uses only joint successes. Latency uses only panels acknowledged by both methods. On-site confirmations include partial missions. Aggregate reward is omitted because training objectives differ. Treat the results as repeated measurements on 20 development layouts with synthetic radio and approximate wheel contacts. The comparison cannot establish performance on new layouts or a physical robot.

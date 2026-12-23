@@ -82,6 +82,35 @@ def summarize(cells, sources):
     return dict(methods={k: stats(v) for k, v in cells.items()}, pairs=pairs)
 
 
+def layout_effects(cells, sources):
+    """Keep radio repeats paired within one geometry and one initialization."""
+    for name, src in sources.items():
+        if src["state_version"] != 3:
+            continue
+        indices = {}
+        for i, row in enumerate(cells[name]):
+            indices.setdefault(row["map_seed"], []).append(i)
+        for seed, slots in indices.items():
+            mobile = [cells[name][i] for i in slots]
+            head = mobile[0]
+            if len({r["crossing"] for r in mobile}) != 1:
+                raise ValueError("Handoff eligibility changed across radio repeats")
+            for other in (name+"-parked", name+"-restricted", "recovery", "return"):
+                control = [cells[other][i] for i in slots]
+                delta = paired(mobile, control)
+                yield dict(map_seed=seed, family=head["family"], shape=head["shape"],
+                           wall_db=head["wall_db"], crossing=head["crossing"], policy=name,
+                           control=other, repeats=len(slots),
+                           mobile_success=delta["both_success"]+len(delta["gained"]),
+                           control_success=delta["both_success"]+len(delta["lost"]),
+                           gained=len(delta["gained"]), lost=len(delta["lost"]),
+                           both_success=delta["both_success"], both_failed=delta["both_failed"],
+                           mean_time_delta_s=delta["time_s"], shared_acks=delta["shared_acks"],
+                           mean_latency_delta_s=delta["latency_s"],
+                           on_site_delta=sum(a["on_site"]-b["on_site"] for a,b in zip(mobile,control)),
+                           mobile_arrivals=sum(r["arrived_s"] is not None for r in mobile))
+
+
 def report(name, root=ROOT/".dist"):
     folder = root/"sweeps"/safe_name(name)
     config = json.loads((folder/"config.json").read_bytes())
@@ -101,6 +130,7 @@ def report(name, root=ROOT/".dist"):
                     yield row
 
     cells = matrix(cases, sources, records())
+    layouts = list(layout_effects(cells, sources))
     result = dict(version=1, mode="state", seed=config["seed"], repeats=config["repeats"],
                   sources=sources, missions=len(cases)*len(cells), overall=summarize(cells, sources))
     for key in ("repeat", "family", "wall_db"):
@@ -119,6 +149,10 @@ def report(name, root=ROOT/".dist"):
         writer.writeheader()
         for rows in cells.values():
             writer.writerows(rows)
+    with (out/"layouts.csv").open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=list(layouts[0]))
+        writer.writeheader()
+        writer.writerows(layouts)
     write_json(out/"summary.json", result)
     for label, row in result["overall"]["methods"].items():
         print(f"{label:20} {row['successes']}/{row['count']} | {row['total_on_site']} on site")
