@@ -54,7 +54,7 @@ def main():
     args = parser.parse_args()
     torch.set_num_threads(1)
     report = dict(runtime=cuda_info(),checks=[])
-    for mode,version in (("state",3),("vision",1)):
+    for mode,version in (("state",3),("vision",1),("vision",3)):
         errors = parity(mode,version,7)
         update = check(mode,"cuda",args.steps,state_version=version)
         report["checks"].append(dict(max_abs_error=errors,**update))

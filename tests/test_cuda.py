@@ -29,7 +29,7 @@ class CudaTest(unittest.TestCase):
         self.addCleanup(torch.set_num_threads,torch.get_num_threads())
         torch.set_num_threads(1)
         self.assertGreater(cuda_info()["memory_mib"],0)
-        for mode,version in (("state",3),("vision",1)):
+        for mode,version in (("state",3),("vision",1),("vision",3)):
             self.assertEqual(set(parity(mode,version,7)),{"Scout","Relay","critic"})
             result = check(mode,"cuda",12,state_version=version)
             self.assertEqual(result["state_version"],version)

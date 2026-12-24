@@ -46,7 +46,15 @@ class NetworkTest(unittest.TestCase):
 
     def test_vision_uses_both_branches_without_sharing_parameters(self):
         model = MAPPO("vision")
-        for role, size, actions in (("Scout", 43, 4), ("Relay", 58, 7)):
+        self.check_branches(model, (("Scout", 43, 4), ("Relay", 58, 7)))
+
+    def test_vision3_uses_pixels_for_support(self):
+        model = MAPPO("vision", state_version=3)
+        self.assertEqual(model.central_size, 135)
+        self.check_branches(model, (("Scout", 50, 4), ("Relay", 70, 8)))
+
+    def check_branches(self, model, sizes):
+        for role, size, actions in sizes:
             model.zero_grad(set_to_none=True)
             actor = model.actors[role]
             mask = torch.ones(3, actions, dtype=torch.bool)
@@ -55,7 +63,7 @@ class NetworkTest(unittest.TestCase):
             probs = actor(x, mask, rgb).probs
             self.assertEqual(probs.shape, (3, actions))
             self.assertFalse(torch.allclose(probs, actor(x, mask, torch.zeros_like(rgb)).probs))
-            probs[:, 1].sum().backward()
+            probs[:, -1].sum().backward()
             for block in (actor.visual, actor.numeric, actor.policy):
                 self.assertGreater(block[0].weight.grad.abs().sum().item(), 0.)
             other = model.actors["Scout" if role == "Relay" else "Relay"]

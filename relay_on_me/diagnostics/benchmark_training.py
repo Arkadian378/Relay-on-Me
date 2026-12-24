@@ -119,6 +119,7 @@ def main():
     parser.add_argument("folder",type=Path)
     parser.add_argument("--devices",choices=("cpu","cuda"),nargs="+",default=["cpu","cuda"])
     parser.add_argument("--modes",choices=("state","vision"),nargs="+",default=["state","vision"])
+    parser.add_argument("--vision-version",type=int,choices=(1,3),default=1)
     parser.add_argument("--repeats",type=int,default=4)
     parser.add_argument("--workers",type=int,default=6)
     parser.add_argument("--threads",type=int,default=1)
@@ -132,11 +133,12 @@ def main():
     args.folder.mkdir(parents=True,exist_ok=False)
     write_json(args.folder/"config.json",dict(python=platform.python_version(),torch=str(torch.__version__),
         mujoco=mujoco.__version__,threads=args.threads,workers=args.workers,seed=args.seed,
-        modes=args.modes,devices=args.devices,repeats=args.repeats,gpu=gpu,scene_sha256=digest(ARCHIVE)))
+        modes=args.modes,vision_version=args.vision_version,devices=args.devices,
+        repeats=args.repeats,gpu=gpu,scene_sha256=digest(ARCHIVE)))
     records = []
     with (args.folder/"timings.jsonl").open("x",encoding="utf-8") as file:
         for mode in args.modes:
-            version = 3 if mode=="state" else 1
+            version = 3 if mode=="state" else args.vision_version
             first = schedule("train",base.seed,0,base.workers)
             with ParallelEnv(first,mode,state_version=version) as pool:
                 for repeat in range(-1,args.repeats):
