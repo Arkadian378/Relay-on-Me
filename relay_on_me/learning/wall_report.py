@@ -5,6 +5,7 @@ import json
 
 from relay_on_me import ROOT
 from relay_on_me.dashboard.training import safe_name
+from relay_on_me.inspection02.mission import DEADLINE
 from .ablation_sweep import VARIANTS
 from .cooperation import panel
 from .cooperation_report import difference, stats
@@ -50,6 +51,9 @@ def matrix(cases, sources, records):
         for r in rows:
             r["pair"] = r["case"] % half
             r["repeat"] = 1 + r["pair"]//20
+            for event in ("capture", "confirmed"):
+                time = r["C_"+event]
+                r[f"C_{event}_margin_s"] = None if time is None else round(DEADLINE-time, 1)
     return cells
 
 
@@ -74,12 +78,19 @@ def by_loss(cells, labels, seeds):
         for seed in sorted({r["map_seed"] for r in low}):
             a, b = ([r for r in g if r["map_seed"] == seed] for g in (low, high))
             delta = wall_delta(a, b)
+
+            def minimum(rows, key):
+                return min((r[key] for r in rows if r[key] is not None), default=None)
+
             layouts.append(dict(variant=v, map_seed=seed, family=a[0]["family"], count=len(a),
                                 low_success=delta["both_success"]+len(delta["lost"]),
                                 high_success=delta["both_success"]+len(delta["gained"]),
                                 gained=len(delta["gained"]), lost=len(delta["lost"]),
                                 low_plans=sum(r["crossing"] for r in a),
                                 high_plans=sum(r["crossing"] for r in b),
+                                **{f"{label}_min_C_{event}_margin_s": minimum(rows, f"C_{event}_margin_s")
+                                   for label, rows in (("low", a), ("high", b))
+                                   for event in ("capture", "confirmed")},
                                 low_on_site=sum(r["on_site"] for r in a),
                                 high_on_site=sum(r["on_site"] for r in b)))
     for left, right in combinations(VARIANTS, 2):

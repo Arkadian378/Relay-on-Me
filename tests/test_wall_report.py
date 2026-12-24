@@ -24,6 +24,9 @@ class WallReportTest(unittest.TestCase):
         cells = matrix(self.cases, self.src, reversed(self.rows))
         result, rows = by_loss(cells, *identities(self.src))
         self.assertEqual(len(rows), 60)
+        self.assertEqual(rows[0]["low_min_C_capture_margin_s"], 179)
+        self.assertEqual(rows[0]["high_min_C_confirmed_margin_s"], 176)
+        self.assertIsNone(rows[20]["high_min_C_confirmed_margin_s"])
         self.assertEqual(result["variants"]["no-crossing"]["effect"]["lost"], [0])
         self.assertEqual(result["comparisons"][1]["gained"], [0])
         group = cells["full-7-selected"]
