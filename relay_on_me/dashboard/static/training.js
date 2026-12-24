@@ -11,6 +11,11 @@ export function evaluationLabel(name,report,methods){
   if(report.repeats){
     const source=report.sources?.[String(name).replace(/-(parked|restricted)$/,'')]
     const seed=source?.init_seed==null?'':' · seed '+Number(source.init_seed)
+    if(source?.roles){
+      const variant=new Map([['full','Full'],['no-support','No support'],['no-crossing','No crossing']])
+      const stage=source.roles.length===2?'selected & final':source.roles[0]==='selected'?'selected':'final'
+      return (variant.get(source.variant)??'State')+seed+' · '+stage+' · '+Number(source.update)
+    }
     const arm=name.endsWith('-parked')?' · parked':name.endsWith('-restricted')?' · restricted':''
     if(source)return 'State v'+Number(source.state_version??1)+seed+' · update '+Number(source.update)+arm
   }
@@ -21,7 +26,10 @@ export function evaluationLabel(name,report,methods){
 function handoffs(rows,label,table){
   const data=Object.entries(rows).filter(([,r])=>r.plans!=null)
   if(!data.length)return ''
-  return '<h2>Relay coordination</h2><p>Choices count support commands with alternatives. Forced steps had only one legal action. Restricted runs disable optional support. Parked runs hold the Relay at spawn. Handoff counts refer to missions.</p>'+
+  const retrained=data.some(([name])=>name.startsWith('no-crossing-'))
+  const detail=retrained?'No crossing retains support on reserved sites. No support removes both options.':
+    'Restricted runs disable optional support. Parked runs hold the Relay at spawn.'
+  return '<h2>Relay coordination</h2><p>Choices count support commands with alternatives. Forced steps had only one legal action. '+detail+' Handoff counts refer to missions.</p>'+
     table(['Method','Choices','Forced steps','Plans','Ready','Granted','Accepted','Arrived'],
       data.map(([name,r])=>{
         const choices=r.optional_support==null?'—':fmt(r.optional_support,0)+' / '+fmt(r.support_opportunities,0)

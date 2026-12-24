@@ -17,6 +17,14 @@ test('equal updates retain distinct seeds and readable intervention labels',()=>
   assert.equal(label('initial'),'Initial')
 })
 
+test('retrained runs distinguish shared and independent checkpoints',()=>{
+  const sample=(variant,roles)=>evaluationLabel('run',{repeats:3,sources:{run:{
+    variant,roles,init_seed:7,update:596}}},{})
+  assert.equal(sample('no-crossing',['selected','final']),'No crossing · seed 7 · selected & final · 596')
+  assert.match(sample('no-support',['final']),/No support .* final/)
+  assert.match(sample('full',['selected']),/Full .* selected/)
+})
+
 test('coordination totals follow the radio subset',async()=>{
   const elements={}
   globalThis.document={getElementById:id=>elements[id]??={
