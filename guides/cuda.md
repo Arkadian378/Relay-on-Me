@@ -25,6 +25,8 @@ The first install selects the GPU wheel only. The second resolves the project an
 
 ## Verify and benchmark
 
+The device check includes State v3, Vision v1 and [Vision v3](vision3.md). To time the new Vision interface, pass `--vision-version 3` to the benchmark. The benchmark defaults to Vision v1 for compatibility.
+
 Run from the root with a distinct output directory each time. The checks fail when CUDA is unavailable. The trainer still defaults to CPU. Select the CUDA interpreter and pass `--device cuda` to use the GPU with [State v3](state3.md) or Vision.
 
 ```powershell

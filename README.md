@@ -44,6 +44,8 @@ Use the [paired evaluator](guides/training.md#matched-mission-evaluation) to com
 
 [State v3](guides/state3.md) adds selective waits, a panel support action and a one-way corridor handoff over PeerState. The guide separates scripted control trials from the first PPO integration checks and includes commands for paired ablations.
 
+[Vision v3](guides/vision3.md) combines the same decision interface with local RGB frames and noisy odometry. The guide covers matched sensor trials and a short CUDA integration check.
+
 The [Windows CUDA guide](guides/cuda.md) covers a separate GPU environment, device verification and matched timing of MuJoCo collection and PPO optimization for State v3 and Vision.
 
 ## Local dashboard
