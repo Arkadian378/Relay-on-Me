@@ -1,5 +1,7 @@
 # State v3
 
+The [24 December stability analysis](stability.md) compares validation-selected and final weights for three initializations of the full, no-crossing and no-support models over 1,020 fresh radio missions.
+
 State v3 runs on the V2 map generator in local MuJoCo. All measurements here use approximate wheel contacts, synthetic links and simulated poses. The 22 December experiments used development layouts only. The best **scripted** controller completed 60 of 60 cases and obtained 148 confirmations at the panels. The [23 December evaluation](cooperation.md) covers five trained initializations, two Relay interventions and the earlier policies on fresh radio streams.
 
 ## Local decisions
