@@ -148,8 +148,8 @@ class MultiAgentEnv:
                 decisions[role] = scout_decision(self.layout, *args, **progress)
             else:
                 decisions[role] = relay_decision(self.layout, *args)
-                if self.v3:
-                    decisions[role] = self.v3.relay_view(decisions[role],self.local[role])
+            if role == "Relay" and self.v3:
+                decisions[role] = self.v3.relay_view(decisions[role],self.local[role])
             if role == "Relay" and self.setup != "mobile":
                 decisions[role].mask[1:] = False
             if role == "Scout" and self.scout_rules:
@@ -174,7 +174,13 @@ class MultiAgentEnv:
             a = scout_decision(self.layout, self.time, actual["Scout"], self.inboxes["Scout"],
                                self.photos, self.score.acks)
             b = relay_decision(self.layout, self.time, actual["Relay"], self.inboxes["Relay"])
-            scout, relay = replace(a, mask=scout.mask), replace(b, mask=relay.mask)
+
+            def privileged(base, view):
+                # Preserve local v3 features without advancing the coordination rules twice.
+                extra = view.observation[len(base.observation):]
+                return replace(base, mask=view.mask, observation=np.concatenate((base.observation, extra)))
+
+            scout, relay = privileged(a, scout), privileged(b, relay)
         return critic_state(scout, relay, self.links)
 
     def _capture(self):

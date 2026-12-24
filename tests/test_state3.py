@@ -22,7 +22,7 @@ class State3Test(unittest.TestCase):
         self.assertEqual(State3(layout).reserve,0)
 
     def test_strict_version(self):
-        for args in (("vision",3,None),("state",2,"no-speed"),("state",3,"bad")):
+        for args in (("vision",2,None),("state",2,"no-speed"),("state",3,"bad")):
             with self.assertRaises(ValueError):
                 check_version(*args)
 

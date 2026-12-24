@@ -1,4 +1,4 @@
-"""State v3 local observations, action masks and per-episode coordination."""
+"""Shared v3 local observations, action masks and per-episode coordination."""
 from dataclasses import replace
 import math
 
@@ -17,9 +17,9 @@ EXTRA_RELAY = 12
 
 
 def check_version(mode, version, ablation):
-    if (version not in (1,2,3) or (version != 1 and mode != "state")
+    if (version not in {"state": (1,2,3), "vision": (1,3)}.get(mode, ())
             or (ablation is not None and (version != 3 or ablation not in ABLATIONS))):
-        raise ValueError("Expected State v1/v2/v3 or Vision v1, ablations require State v3")
+        raise ValueError("Expected State v1/v2/v3 or Vision v1/v3, ablations require v3")
 
 
 def margin(layout, point, panel):
