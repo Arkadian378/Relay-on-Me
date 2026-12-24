@@ -4,6 +4,8 @@ The [paired wall-loss experiment](wall-loss.md) repeats each layout at 12 and 38
 
 The [early selection study](early-selection.md) measures the tradeoff between training cost and retained validation performance across 11 runs.
 
+The [schedule experiment](schedules.md) compares learning rate decay and entropy decay from the same State v3 checkpoint on 240 fresh radio missions.
+
 24 December 2026 · Local MuJoCo · Development split only
 
 **Use the validation-selected weights for the current prototype.** The full policy finished 174 of 180 matched cases at selection and 156 at the end of training. Both ablations finished 160 at the end. Training to 500,000 joint steps gives no consistent advantage over the earlier selection. The largest gain from crossing is specific to one difficult layout.

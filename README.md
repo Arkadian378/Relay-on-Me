@@ -46,6 +46,8 @@ Use the [paired evaluator](guides/training.md#matched-mission-evaluation) to com
 
 [Vision v3](guides/vision3.md) combines the same decision interface with local RGB frames and noisy odometry. The guide covers matched sensor trials and a short CUDA integration check.
 
+The development results cover [paired wall losses](guides/wall-loss.md), [early checkpoint selection](guides/early-selection.md) and [learning rate and entropy schedules](guides/schedules.md).
+
 The [Windows CUDA guide](guides/cuda.md) covers a separate GPU environment, device verification and matched timing of MuJoCo collection and PPO optimization for State v3 and Vision.
 
 ## Local dashboard
