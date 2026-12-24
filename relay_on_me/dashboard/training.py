@@ -155,6 +155,10 @@ def evaluation_summary(root, name):
         if type(repeats) is not int or not 1 <= repeats <= 100:
             return None
         by_repeat = data.get("by_repeat", {})
+        losses = data.get("wall_losses")
+        if losses is not None and (losses != [12, 38] or set(data["by_wall_db"]) != {"12", "38"}):
+            return None
+        capacity = 20 * repeats * (2 if losses else 1)
         if "repeats" in data and set(by_repeat) != {str(i+1) for i in range(repeats)}:
             return None
         groups = [data["overall"], *data["by_family"].values(), *data["by_wall_db"].values(),
@@ -162,7 +166,7 @@ def evaluation_summary(root, name):
         for group in groups:
             for method, row in group["methods"].items():
                 safe_name(method)
-                if not 0 <= row["successes"] <= row["count"] <= 20 * repeats:
+                if not 0 <= row["successes"] <= row["count"] <= capacity:
                     return None
             for pair in group["pairs"]:
                 if not all(isinstance(pair[k], list) for k in ("gained", "lost")):
