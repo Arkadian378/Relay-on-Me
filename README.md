@@ -48,6 +48,8 @@ Use the [paired evaluator](guides/training.md#matched-mission-evaluation) to com
 
 The development results cover [paired wall losses](guides/wall-loss.md), [early checkpoint selection](guides/early-selection.md) and [learning rate and entropy schedules](guides/schedules.md).
 
+The [three-seed learning rate study](guides/lr-replication.md) reports 540 matched missions and separates the two new initializations from the original pilot.
+
 The [Windows CUDA guide](guides/cuda.md) covers a separate GPU environment, device verification and matched timing of MuJoCo collection and PPO optimization for State v3 and Vision.
 
 ## Local dashboard

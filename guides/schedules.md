@@ -2,7 +2,7 @@
 
 24 December 2026 · State v3 · Local CPU training on development data
 
-**Prioritize a multi-seed test of learning rate decay.** On 60 matched replays it retained 57 successes and all nine Relay arrivals, compared with 42 successes and zero arrivals in the original continuation. The starting checkpoint already scored 56/60. Keep the existing validation-selected policies for now.
+**The [three-seed replication](lr-replication.md) found that most gains came from this pilot seed.** On the 60 pilot replays, learning rate decay retained 57 successes and all nine Relay arrivals, compared with 42 successes and zero arrivals in the original continuation. The starting checkpoint already scored 56/60. Keep validation-based selection and leave decay optional.
 
 ## What we held fixed
 
