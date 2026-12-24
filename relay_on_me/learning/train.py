@@ -7,6 +7,7 @@ from pathlib import Path
 def main():
     import torch
     from .trainer import Config, train
+    from .schedules import Annealing
     from relay_on_me.inspection02.state3 import ABLATIONS
 
     parser = argparse.ArgumentParser(description=__doc__)
@@ -19,6 +20,11 @@ def main():
     parser.add_argument("--save-every", type=int, default=5)
     parser.add_argument("--eval-episodes", type=int, default=2, help="Held-out missions per save (0-20)")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    schedule = parser.add_argument_group("Optional linear schedules in cumulative training steps")
+    schedule.add_argument("--schedule-start", type=int)
+    schedule.add_argument("--schedule-end", type=int)
+    schedule.add_argument("--lr-end", type=float)
+    schedule.add_argument("--entropy-end", type=float)
     cfg = parser.add_argument_group("Training configuration inherited when resuming")
     cfg.add_argument("--mode", choices=("state", "vision"))
     cfg.add_argument("--state-version", type=int, choices=(1, 2, 3))
@@ -36,6 +42,10 @@ def main():
     args["name"] = args["name"] or datetime.now(timezone.utc).strftime("mappo-%Y%m%dT%H%M%S%fZ")
     torch.set_num_threads(1)
     try:
+        start, end = args.pop("schedule_start"), args.pop("schedule_end")
+        lr, entropy = args.pop("lr_end"), args.pop("entropy_end")
+        if any(x is not None for x in (start, end, lr, entropy)):
+            args["annealing"] = Annealing(0 if start is None else start, end, lr, entropy)
         checkpoint = train(config=None if args["resume"] else Config(**settings), **args)
     except (ValueError, FileExistsError, FileNotFoundError) as exc:
         parser.error(str(exc))

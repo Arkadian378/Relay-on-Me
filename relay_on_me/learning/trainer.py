@@ -17,6 +17,7 @@ from relay_on_me.inspection02.peer import ROLES
 from relay_on_me.inspection02.state3 import check_version
 from .networks import MAPPO
 from .ppo import Transition, optimize
+from .schedules import Annealing
 
 
 @dataclass(frozen=True)
@@ -125,12 +126,12 @@ def summarize(reports):
                 acks=mean(r["acks"] for r in reports))
 
 
-def save(path, model, optimizer, cfg, update, steps, episodes, device):
+def save(path, model, optimizer, cfg, update, steps, episodes, device, annealing=None):
     """Checkpoint only between complete episodes, with no pending environment state."""
     tmp = path.with_suffix(".tmp")
     torch.save(dict(version=1, config=asdict(cfg), update=update, steps=steps, episodes=episodes,
                     model=model.state_dict(), optimizer=optimizer.state_dict(),
-                    cpu_rng=torch.get_rng_state(),
+                    cpu_rng=torch.get_rng_state(), annealing=asdict(annealing) if annealing else None,
                     cuda_rng=torch.cuda.get_rng_state(device) if device.type == "cuda" else None), tmp)
     tmp.replace(path)
 
@@ -141,7 +142,7 @@ def append(path, row):
 
 
 def train(name, *, config=None, updates=None, target_steps=None, save_every=5, eval_episodes=2, device="cpu",
-          resume=None, root=ROOT / ".dist" / "training"):
+          resume=None, root=ROOT / ".dist" / "training", annealing=None):
     """Run additional updates in a new directory, optionally branching from a checkpoint."""
     if target_steps is None:
         updates = 10 if updates is None else updates
@@ -163,6 +164,13 @@ def train(name, *, config=None, updates=None, target_steps=None, save_every=5, e
             raise ValueError("Unsupported checkpoint format")
         config = Config(**checkpoint["config"])
         previous, steps, episodes = (checkpoint[k] for k in ("update", "steps", "episodes"))
+        if checkpoint.get("annealing"):
+            saved = Annealing(**checkpoint["annealing"])
+            if annealing is not None and annealing != saved:
+                raise ValueError("Resume inherits the saved schedule")
+            annealing = saved
+        elif annealing is not None and annealing.start < steps:
+            raise ValueError("A new schedule must start at or after the resumed step")
         if target_steps is not None and steps >= target_steps:
             raise ValueError("Checkpoint already reached the step target")
     cfg = config or Config()
@@ -185,6 +193,8 @@ def train(name, *, config=None, updates=None, target_steps=None, save_every=5, e
                     resume=str(resume) if resume is not None else None)
     if target_steps is not None:
         settings["target_steps"] = target_steps
+    if annealing:
+        settings["annealing"] = asdict(annealing)
     (folder / "config.json").write_text(json.dumps(settings, indent=2), encoding="utf-8")
     print(folder, flush=True)
     update = previous
@@ -199,7 +209,10 @@ def train(name, *, config=None, updates=None, target_steps=None, save_every=5, e
             count = sum(map(len, trajectories))
             steps += count
             episodes += len(reports)
-            losses = optimize(model, optimizer, trajectories, cfg)
+            current = annealing.at(cfg, steps) if annealing else cfg
+            for group in optimizer.param_groups:
+                group["lr"] = current.lr
+            losses = optimize(model, optimizer, trajectories, current)
             del trajectories
             summary = summarize(reports)
             rate = count / (perf_counter() - t0)
@@ -207,8 +220,9 @@ def train(name, *, config=None, updates=None, target_steps=None, save_every=5, e
             finished = steps >= target_steps if target_steps is not None else update == previous + updates
             if update % save_every == 0 or finished:
                 filename = f"update-{update:06d}.pt"
-                save(log.checkpoints / filename, model, optimizer, cfg, update, steps, episodes, device)
-            append(folder / "episodes.jsonl", dict(update=update, steps_per_s=rate, train=reports))
+                save(log.checkpoints / filename, model, optimizer, cfg, update, steps, episodes, device, annealing)
+            append(folder / "episodes.jsonl", dict(update=update, steps_per_s=rate, train=reports,
+                                                    lr=current.lr, entropy=current.entropy))
             log.update(step=steps, episodes=episodes, reward=summary["reward"],
                        success_rate=summary["success_rate"], checkpoint=filename, **losses)
             print(f"update {update} | {steps} steps | {episodes} episodes | "
