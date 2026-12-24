@@ -21,21 +21,17 @@ def summarize(cases, records):
     return dict(methods={k: stats(rows) for k, rows in cells.items()}, pairs=pairs), cells
 
 
-def run(checkpoint, lr, entropy, out, workers=6, repeats=3, skip=12):
-    import torch
-
-    if not 1 <= workers <= 20 or skip < 12:
-        raise ValueError("Use 1 to 20 workers and reserve the first twelve radio blocks")
-    torch.set_num_threads(1)
+def load_models(checkpoint, lr, entropy=None):
+    """Return only the models whose recorded continuations passed the branch audit."""
     training = report(checkpoint, lr, entropy)
     cfg = training["config"]
     if cfg["mode"] != "state" or cfg["ablation"] or cfg["state_version"] != 3:
         raise ValueError("Expected unablated State v3 checkpoints")
-    info = settings(cfg["seed"], repeats, skip)
-    info.pop("references")
     models = {}
-    for arm, folder in zip(ARMS, (checkpoint.parent, checkpoint.parent,
-                                  lr/"checkpoints", entropy/"checkpoints"), strict=True):
+    folders = dict(start=checkpoint.parent, constant=checkpoint.parent, lr=lr/"checkpoints")
+    if entropy is not None:
+        folders["entropy"] = entropy/"checkpoints"
+    for arm, folder in folders.items():
         source = training["results"][arm]
         loaded, sources = policies([folder/source["checkpoint"]])
         key = next(reversed(loaded))
@@ -46,6 +42,18 @@ def run(checkpoint, lr, entropy, out, workers=6, repeats=3, skip=12):
                 or sources["initial"].get("init_seed") != cfg["init_seed"]):
             raise ValueError("Schedule checkpoint mismatch")
         models[arm] = model
+    return training, models
+
+
+def run(checkpoint, lr, entropy, out, workers=6, repeats=3, skip=12):
+    import torch
+
+    if not 1 <= workers <= 20 or skip < 12:
+        raise ValueError("Use 1 to 20 workers and reserve the first twelve radio blocks")
+    torch.set_num_threads(1)
+    training, models = load_models(checkpoint, lr, entropy)
+    info = settings(training["config"]["seed"], repeats, skip)
+    info.pop("references")
     out.mkdir(parents=True, exist_ok=False)
     write_json(out/"config.json", dict(info, training=training, workers=workers))
     cases = info["cases"]

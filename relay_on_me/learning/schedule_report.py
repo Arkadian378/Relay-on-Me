@@ -41,7 +41,8 @@ def validation(folder, update, cases):
                 support_steps=sum(c["support_steps"] for c in events))
 
 
-def report(checkpoint, lr, entropy):
+def report(checkpoint, lr, entropy=None):
+    """Audit the learning rate continuation, optionally alongside an entropy branch."""
     from .trainer import Config, schedule
 
     folder = checkpoint.parent.parent
@@ -57,7 +58,10 @@ def report(checkpoint, lr, entropy):
         raise ValueError("Unknown starting checkpoint")
     results = dict(start=dict(validation(folder, start, cases), steps=initial["step"]))
     end = None
-    for key, path in (("lr", lr), ("entropy", entropy)):
+    branches = {"lr": lr}
+    if entropy is not None:
+        branches["entropy"] = entropy
+    for key, path in branches.items():
         run = json.loads((path/"config.json").read_bytes())
         decay = Annealing(**run["annealing"])
         if (any(run[k] != settings[k] for k in ("config", "device", "torch", "eval_episodes"))
@@ -68,7 +72,9 @@ def report(checkpoint, lr, entropy):
         if end is None:
             end = start + run["updates"]
             control = [r for r in records(folder, "episodes") if start < r["update"] <= end]
-            if [r["update"] for r in control] != list(range(start+1, end+1)):
+            expected = schedule("train", cfg.seed, start*cfg.workers, run["updates"]*cfg.workers)
+            if ([r["update"] for r in control] != list(range(start+1, end+1))
+                    or [e["spec"] for r in control for e in r["train"]] != expected):
                 raise ValueError("Incomplete constant-rate continuation")
             results["constant"] = dict(validation(folder, end, cases), steps=metrics[end-1]["step"])
         if start + run["updates"] != end or decay.end != metrics[end-1]["step"]:
@@ -77,7 +83,7 @@ def report(checkpoint, lr, entropy):
         steps = audit(control, branch, initial["step"], cfg, decay)
         if list(records(path, "metrics"))[-1]["step"] != steps:
             raise ValueError("Inconsistent branch step count")
-        results[key] = dict(validation(path, end, cases), steps=steps,
+        results[key] = dict(validation(path, end, cases), steps=steps, schedule=run["annealing"],
                             lr=branch[-1]["lr"], entropy=branch[-1]["entropy"])
     return dict(config=settings["config"], training_episodes=len(control)*cfg.workers, results=results)
 
