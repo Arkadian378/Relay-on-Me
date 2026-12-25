@@ -26,12 +26,36 @@ The base acknowledges one chunk at a time. A chunk requires Scout → Relay → 
 
 These results explain where service stopped in these seven trajectories. The proposed controller changes have not been tested. The comparisons use different trained policies and three development cases, so they cannot isolate a single action as the cause of each loss.
 
+## Fresh radio draws
+
+The [replication](vision4.md) on blocks 22–24 yielded 16 delivery timeouts after the override. We replayed all 16 and the 34 successes on the same ten layout and radio combinations. All 50 matched the logged trajectories. The counts below cover the first unconfirmed photo of each failed run, using the same definitions as above.
+
+| Layout | Failures / runs replayed | Blocked photos | Scout–Relay drops | Relay–base drops |
+|---|---:|---|---:|---:|
+| Office 603003 | 8/15 | C × 8 | 276/322 | 2/50 |
+| Industrial 602003 | 4/15 | A × 1, B × 3 | 315/925 | 603/611 |
+| Warehouse 600002 | 3/15 | B × 3 | 228/228 | — |
+| Labyrinth 601000 | 1/5 | C × 1 | 38/43 | 0/8 |
+
+The three pilot layouts account for 15 of 16 failures. Office again showed heavy Scout–Relay losses. On Industrial, the base received zero chunks on each of the three blocked B transfers. In the fourth failure it received only 4 of 15 chunks of A in 151 seconds. On Warehouse, initialization 456 missed staging in all three blocks, choosing support once, once and zero times. The other 12 runs reached the target and succeeded. Labyrinth contributes a new failure with only 2 of 14 chunks of C received. Only one of its three radio draws required replay, so the 1/5 in the table corresponds to 1/15 across all draws.
+
 ## Reproduce
 
 Run from the repository root with the archived pilot and a new output directory.
 
 ```powershell
 .\.venv\Scripts\python.exe -u -m relay_on_me.diagnostics.vision_delivery .dist/runs/vision3-paired-01/no-idle .dist/runs/vision3-delivery-01
+```
+
+For the replication, give the replay the same input filenames as the pilot. Use a fresh directory for the two input copies.
+
+```powershell
+$run = ".dist/runs/vision3-confirm-01"
+$inputDir = "$run/no-idle"
+New-Item -ItemType Directory -Path $inputDir -ErrorAction Stop | Out-Null
+Copy-Item -LiteralPath "$run/config.json" -Destination $inputDir
+Copy-Item -LiteralPath "$run/no-idle.jsonl" -Destination "$inputDir/missions.jsonl"
+.\.venv\Scripts\python.exe -u -m relay_on_me.diagnostics.vision_delivery $inputDir .dist/runs/vision3-delivery-02
 ```
 
 The [diagnostic](../relay_on_me/diagnostics/vision_delivery.py) writes `traces.json` and `panels.csv`. The latter contains one row per photo. The `sr_weak` and `rb_weak` columns count 100 ms service ticks below the channel midpoint, including retransmission waits. The chunk counts distinguish reception at the base from a completed return acknowledgement.

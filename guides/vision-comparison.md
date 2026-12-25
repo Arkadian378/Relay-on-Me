@@ -67,6 +67,8 @@ The override affected 85 missions. It recovered 22 and lost one on Office 603003
 
 All seven remaining failures were delivery timeouts, four on Office 603003, two on Industrial 602003 and one on Warehouse 600002. The [delivery diagnosis](vision-delivery.md) traces the queue and both radio links for each timeout and eight successful controls. The override identifies a substantial cost of the learned holds on these cases. It does not explain why the actor learned to wait or isolate the effects of RGB and odometry. Deployment behavior and training defaults stayed unchanged.
 
+The [replication on 300 new pairs](vision4.md) uses the next three radio blocks and the same Vision v3 checkpoints.
+
 ## Reproduce
 
 Use the [CUDA environment](cuda.md) at the repository root with the five completed training folders for each sensor mode. Use a fresh output directory for each experiment.

@@ -48,6 +48,8 @@ Use the [paired evaluator](guides/training.md#matched-mission-evaluation) to com
 
 The [Vision and State comparison](guides/vision-comparison.md) examines 600 matched missions and tests how optional Scout holds affect 100 Vision missions.
 
+On 300 fresh pairs, removing optional holds raised Vision v3 successes from 220 to 284 at fixed weights. The [replication and Vision v4 guide](guides/vision4.md) explains how to train with the new action mask. The [delivery traces](guides/vision-delivery.md) show which radio links and photo queues still failed.
+
 The development results cover [paired wall losses](guides/wall-loss.md), [early checkpoint selection](guides/early-selection.md) and [learning rate and entropy schedules](guides/schedules.md).
 
 The [three-seed learning rate study](guides/lr-replication.md) reports 540 matched missions and separates the two new initializations from the original pilot.
