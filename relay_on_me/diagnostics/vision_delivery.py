@@ -35,9 +35,9 @@ def select(cases, records):
     return [r for r in records if r["case"] in targets]
 
 
-def replay(r):
+def replay(r, *, version=3):
     spec = r["spec"]
-    with RadioTrace(build(spec), "vision", state_version=3) as env:
+    with RadioTrace(build(spec), "vision", state_version=version) as env:
         obs, _ = env.reset(seed=spec["radio"]["seed"])
         for pair, masks in zip(r["actions"], r["masks"], strict=True):
             if [bits(obs[role].mask) for role in ("Scout", "Relay")] != masks:
@@ -74,16 +74,30 @@ def panel_rows(results):
                                              "rb_sent", "rb_drops", "sr_weak", "rb_weak")})
 
 
-def run(folder, out):
+def source(cfg, arm):
+    """Select the recorded actions and reconstruct the matching decision mask."""
+    if arm is None and "arms" not in cfg:
+        return "missions.jsonl", 3
+    if arm not in ("vision3", "vision4", "corrected"):
+        raise ValueError("Select a Vision arm for a four-way replay")
+    version = 4 if arm == "vision4" else 3
+    expected = dict(group=f"vision{version}", override=arm == "corrected")
+    if cfg.get("arms", {}).get(arm) != expected:
+        raise ValueError("Unexpected Vision arm configuration")
+    return f"{arm}.jsonl", version
+
+
+def run(folder, out, arm=None):
     cfg = json.loads((folder/"config.json").read_bytes())
-    with (folder/"missions.jsonl").open(encoding="utf-8") as file:
+    filename, version = source(cfg, arm)
+    with (folder/filename).open(encoding="utf-8") as file:
         chosen = select(cfg["cases"], list(map(json.loads, file)))
     if not chosen:
         raise ValueError("No complete-capture timeouts")
     out.mkdir(parents=True, exist_ok=False)
     results = []
     for mission in chosen:
-        row = replay(mission)
+        row = replay(mission, version=version)
         results.append(row)
         print(row["map_seed"], row["method"], row["outcome"], row["head"], flush=True)
     write_json(out/"traces.json", results)
@@ -94,4 +108,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--arm", choices=("vision3", "vision4", "corrected"))
     run(**vars(parser.parse_args()))

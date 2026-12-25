@@ -1,10 +1,23 @@
 import unittest
 
-from relay_on_me.diagnostics.vision_delivery import blocked_panel, select
+from relay_on_me.diagnostics.vision_delivery import blocked_panel, select, source
 from relay_on_me.learning.vision_sweep import SEEDS
 
 
 class DeliveryTest(unittest.TestCase):
+    def test_reconstruct_version_and_reject_wrong_control(self):
+        cfg = dict(arms=dict(vision4=dict(group="vision4", override=False),
+                             corrected=dict(group="vision3", override=True)))
+        self.assertEqual(source({}, None), ("missions.jsonl", 3))
+        self.assertEqual(source(cfg, "vision4"), ("vision4.jsonl", 4))
+        self.assertEqual(source(cfg, "corrected"), ("corrected.jsonl", 3))
+        for arm in (None, "state3", "vision3"):
+            with self.assertRaises(ValueError):
+                source(cfg, arm)
+        cfg["arms"]["vision4"]["group"] = "vision3"
+        with self.assertRaises(ValueError):
+            source(cfg, "vision4")
+
     def test_wait_for_ack_before_next_photo(self):
         events = dict(A=dict(confirmed=10), B=dict(received=80), C={})
         self.assertEqual(blocked_panel(events), "B")
