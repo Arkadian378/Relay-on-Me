@@ -16,11 +16,11 @@ MODES = ("vision", "state")
 SEEDS = (7, 42, 123, 456, 789)
 
 
-def load_selected(mode, seed, expected):
-    folder = ROOT/".dist"/"training"/f"{mode}3-500k-{seed}"
+def load_selected(mode, seed, expected, *, version=3):
+    folder = ROOT/".dist"/"training"/f"{mode}{version}-500k-{seed}"
     run = json.loads((folder/"config.json").read_bytes())
     cfg = run["config"]
-    if (cfg["mode"] != mode or cfg["state_version"] != 3 or cfg["ablation"]
+    if (cfg["mode"] != mode or cfg["state_version"] != version or cfg["ablation"]
             or cfg["init_seed"] != seed or cfg["seed"] != 7 or run["resume"]
             or run.get("annealing") or run["target_steps"] != 500000 or run["eval_episodes"] != 20):
         raise ValueError(f"Unexpected training settings in {folder}")
@@ -33,7 +33,7 @@ def load_selected(mode, seed, expected):
     models, sources = policies([folder/"checkpoints"/winner["checkpoint"]])
     key = next(reversed(models))
     model = models[key]
-    if (model.mode != mode or model.state_version != 3 or model.ablation
+    if (model.mode != mode or model.state_version != version or model.ablation
             or sources["initial"]["init_seed"] != seed or sources["initial"]["seed"] != 7
             or sources[key]["update"] != winner["update"]):
         raise ValueError(f"Checkpoint mismatch in {folder}")
@@ -71,7 +71,10 @@ class MissionTrace(Trace):
 def episodes(mode, models, cases, workers, trace_factory=MissionTrace):
     from .trainer import collect
 
-    with ParallelEnv(cases[:workers], mode, state_version=3) as pool:
+    version = next(iter(models.values())).state_version
+    if any(m.mode != mode or m.state_version != version or m.ablation for m in models.values()):
+        raise ValueError("Expected one unablated decision interface per worker pool")
+    with ParallelEnv(cases[:workers], mode, state_version=version) as pool:
         for start in range(0, len(cases), workers):
             batch = cases[start:start+workers]
             for name, model in models.items():
