@@ -68,14 +68,14 @@ class MissionTrace(Trace):
         return result
 
 
-def episodes(mode, models, cases, workers):
+def episodes(mode, models, cases, workers, trace_factory=MissionTrace):
     from .trainer import collect
 
     with ParallelEnv(cases[:workers], mode, state_version=3) as pool:
         for start in range(0, len(cases), workers):
             batch = cases[start:start+workers]
             for name, model in models.items():
-                trace = MissionTrace(model, pool, len(batch))
+                trace = trace_factory(model, pool, len(batch))
                 _, rows = collect(pool, trace, batch, evaluation=True, record_actions=True)
                 for j, row in enumerate(rows):
                     yield dict(case=start+j, method=name, masks=trace.masks[j],
