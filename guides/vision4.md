@@ -4,7 +4,7 @@
 
 ## Replication with frozen Vision v3 weights
 
-Removing optional Scout holds improved success from **220/300 (73.3%) to 284/300 (94.7%)**, a gain of 21.3 percentage points on fresh radio draws. This measures a change in execution with the same five Vision v3 checkpoints. V4 training performance remains unknown.
+Removing optional Scout holds improved success from **220/300 (73.3%) to 284/300 (94.7%)**, a gain of 21.3 percentage points on fresh radio draws. This measures a change in execution with the same five Vision v3 checkpoints. The subsequent [four-way comparison](vision4-comparison.md) reports results after training v4.
 
 We repeated the [100-pair pilot](vision-comparison.md) on radio blocks 22–24. The 300 pairs share 20 development layouts × 3 radio draws × 5 training initializations. These are 60 map and radio combinations shared across the five policies. The 60 radio seeds were disjoint from the 440 checked in earlier development panels and validation. All cases came from `eval`. No test or OOD mission was used.
 
