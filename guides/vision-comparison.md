@@ -65,7 +65,7 @@ After seeing optional holds on the first cases, we reserved the last 20 cases pe
 
 The override affected 85 missions. It recovered 22 and lost one on Office 603003. The Scout captured C on all 100 missions. Of the 17 original capture timeouts, 14 became successes and three became delivery timeouts. Across the 83 missions where both Vision runs took photo C, the override advanced the shot by 9.45 s on average. Across 71 shared successes, it shortened the mission by 7.84 s on average. On-site confirmations rose from 168 to 186, with State at 231. Relay arrivals stayed at 8/15 and the override caused no collisions.
 
-All seven remaining failures were delivery timeouts, four on Office 603003, two on Industrial 602003 and one on Warehouse 600002. The override identifies a substantial cost of the learned holds on these cases. It does not explain why the actor learned to wait or isolate the effects of RGB and odometry. Neither deployment behavior nor training defaults changed. Next, evaluate the guard on fresh draws and trace delivery progress for these three layouts before retraining.
+All seven remaining failures were delivery timeouts, four on Office 603003, two on Industrial 602003 and one on Warehouse 600002. The [delivery diagnosis](vision-delivery.md) traces the queue and both radio links for each timeout and eight successful controls. The override identifies a substantial cost of the learned holds on these cases. It does not explain why the actor learned to wait or isolate the effects of RGB and odometry. Deployment behavior and training defaults stayed unchanged.
 
 ## Reproduce
 
