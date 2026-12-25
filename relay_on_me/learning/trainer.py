@@ -7,6 +7,7 @@ import random
 from statistics import mean
 from time import perf_counter
 
+import numpy as np
 import torch
 
 from relay_on_me import ROOT
@@ -206,6 +207,13 @@ def train(name, *, config=None, updates=None, target_steps=None, save_every=5, e
             t0 = perf_counter()
             specs = schedule("train", cfg.seed, episodes, cfg.workers)
             trajectories, reports = collect(pool, model, specs)
+            # With a single legal action the policy has zero log probability
+            # gradient. Count choice opportunities once, before PPO reuses them.
+            for episode, report in zip(trajectories, reports, strict=True):
+                report["choice_steps"] = {
+                    role: sum(1 for t in episode if np.count_nonzero(t.views[role].mask) > 1)
+                    for role in ROLES
+                }
             count = sum(map(len, trajectories))
             steps += count
             episodes += len(reports)

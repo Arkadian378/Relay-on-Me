@@ -50,6 +50,25 @@ class ShortPool:
 
 @unittest.skipUnless(HAS_TORCH, "Optional PyTorch dependencies required")
 class TrainerTest(unittest.TestCase):
+    def test_choice_steps_exclude_forced_actions_and_padding(self):
+        class MaskedPool(ShortPool):
+            def views(self, i):
+                obs = super().views(i)
+                if self.ticks[i] == 0:
+                    obs["Scout"].mask[1:] = False
+                if i == 1:
+                    obs["Relay"].mask[1:] = False
+                return obs
+
+        self.addCleanup(torch.set_num_threads, torch.get_num_threads())
+        torch.set_num_threads(1)
+        with tempfile.TemporaryDirectory() as tmp, patch("relay_on_me.learning.trainer.ParallelEnv", MaskedPool):
+            train("choices", root=Path(tmp), config=Config(workers=2, epochs=2),
+                  updates=1, eval_episodes=0)
+            episodes = json.loads((Path(tmp)/"choices"/"episodes.jsonl").read_text())["train"]
+            self.assertEqual([(r["steps"], r["choice_steps"]) for r in episodes],
+                             [(2, {"Scout": 1, "Relay": 2}), (3, {"Scout": 2, "Relay": 0})])
+
     def test_gae_per_rover_and_terminal_mask(self):
         r = torch.tensor([[1., 2.], [3., 4.]])
         v = torch.tensor([[.2, .4], [.6, .8]])

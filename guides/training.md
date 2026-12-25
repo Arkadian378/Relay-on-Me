@@ -439,7 +439,11 @@ On the two example maps the Scout could advance throughout the last 137 and 116 
 
 [Training](http://127.0.0.1:8765/#training) is a read-only local monitor. It polls every five seconds while visible. Curves and the metrics CSV cover the most recent 2,000 logged updates. Checkpoints remain listed across the full log. The checkpoint table includes validation success and mean ACK count when available.
 
-`metrics.jsonl` contains cumulative joint steps and episodes, mean team return and success over the current update, plus sample-weighted losses. These rollout metrics describe the policy before the update. Validation evaluates the saved weights after the update. `config.json` records settings and checkpoint ancestry. `episodes.jsonl` stores training scenarios, events, failures, distances and throughput excluding checkpoint and validation time. `validation.jsonl` holds the corresponding held-out missions. A single trainer writes each run using the following interface.
+`metrics.jsonl` contains cumulative joint steps and episodes, mean team return and success over the current update, plus sample-weighted losses. These rollout metrics describe the policy before the update. Validation evaluates the saved weights after the update. `config.json` records settings and checkpoint ancestry. `episodes.jsonl` stores training scenarios, events, failures, distances and throughput excluding checkpoint and validation time. `validation.jsonl` holds the corresponding held-out missions.
+
+Each new training episode also records `choice_steps` for `Scout` and `Relay`. Each count includes steps with at least two legal actions for that rover, counted once regardless of PPO epochs. Divide the sum for a rover by the sum of episode `steps` to measure how often it could choose. A forced step still supplies a value target. A choice gives the actor an opportunity to learn but does not guarantee a nonzero gradient. Older logs omit this field.
+
+A single trainer writes each run using the following interface.
 
 ```python
 from relay_on_me import ROOT
