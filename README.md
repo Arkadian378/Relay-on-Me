@@ -52,6 +52,8 @@ On 300 fresh pairs, removing optional holds raised Vision v3 successes from 220 
 
 The [four-way comparison](guides/vision4-comparison.md) covers 1,200 missions on the next three radio blocks. Vision v4 completed 294/300 and State v3 completed 292/300. State obtained 49 more on-site confirmations.
 
+The [frozen evaluation](guides/final-evaluation.md) covers 30 unseen test maps and 10 out-of-distribution maps. Vision v4 completed 411/450 test and 109/150 OOD missions. State v3 completed 407/450 and 110/150. Both completed only 38/75 missions in linked rooms.
+
 The development results cover [paired wall losses](guides/wall-loss.md), [early checkpoint selection](guides/early-selection.md) and [learning rate and entropy schedules](guides/schedules.md).
 
 The [three-seed learning rate study](guides/lr-replication.md) reports 540 matched missions and separates the two new initializations from the original pilot.

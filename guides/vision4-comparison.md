@@ -2,7 +2,7 @@
 
 25 December 2026 · Local MuJoCo simulation with synthetic radio
 
-**Vision v4 completed 294/300 missions (98.0%) and State v3 completed 292/300 (97.3%).** Vision v4 matched State's success rate to within one percentage point on these development cases. The two extra successes are too few to establish a general advantage. State still completed more Relay crossings and obtained more acknowledgements on site. Keep both as candidates for a future frozen evaluation.
+**Vision v4 completed 294/300 missions (98.0%) and State v3 completed 292/300 (97.3%).** Vision v4 matched State's success rate to within one percentage point on these development cases. The two extra successes are too few to establish a general advantage. State still completed more Relay crossings and obtained more acknowledgements on site. Both subsequently ran in the [frozen evaluation on unseen maps](final-evaluation.md).
 
 ## Results
 
