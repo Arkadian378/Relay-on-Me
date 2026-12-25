@@ -1,0 +1,67 @@
+{
+  "protocol": "final-v1",
+  "development_commit": "eaf44af08d740f67833808950117daa575478b64",
+  "primary": "Three unique photos confirmed within 180 seconds, separately for test and OOD",
+  "action_selection": "deterministic",
+  "workers": 6,
+  "devices": {
+    "vision4": "cuda",
+    "state3": "cpu"
+  },
+  "runtime": {
+    "torch": "2.10.0+cu128",
+    "mujoco": "3.17.0",
+    "scene_sha256": "25ed8dfe6e9b778c739ea31ccc5e6a866fccac044ab4439857eab427795cff09",
+    "decision_hz": 1,
+    "control_hz": 10,
+    "deadline_s": 180,
+    "wheel_torque_nm": 0.16
+  },
+  "cases_sha256": "21a5822b508cdd188a5f9d3e2044bfe313bcac34737fffa1067e32235f0545c6",
+  "sources": {
+    "vision4": {
+      "7": {
+        "update": 450,
+        "sha256": "95f7694f6fb9a79744ead9a957f3a7f2c23ea2ee05b684e6055c61911292b2df"
+      },
+      "42": {
+        "update": 550,
+        "sha256": "d4840408eb157ea585b74ea16dc5de1d2d213d715e6350e760331151bdf77253"
+      },
+      "123": {
+        "update": 500,
+        "sha256": "b142b8db383dc8e49b956797ccfb2aa7998de481d29e58ffac886b9ec124b198"
+      },
+      "456": {
+        "update": 550,
+        "sha256": "780506bcd73821fdddbbe106558d5c800eb8487b38c2c48aa7c338e59210fc71"
+      },
+      "789": {
+        "update": 600,
+        "sha256": "1d4412250b1c7da7d9b3dea4361bf218a63b44432644ef4f8d5bb6f758bdf64e"
+      }
+    },
+    "state3": {
+      "7": {
+        "update": 400,
+        "sha256": "9dfe9dc7ca889d7783f60112c6d6c764c760148d425eaa865f80b1be4a0d8b0b"
+      },
+      "42": {
+        "update": 350,
+        "sha256": "7d052ee8a66590a7e6629980da31e9f3a7046d3ae444c77d117106f09c5ce9bd"
+      },
+      "123": {
+        "update": 350,
+        "sha256": "0ada966feaa3639d78b8333ab7fa6289a1fd0301df78a3356edd48adf79d64ee"
+      },
+      "456": {
+        "update": 500,
+        "sha256": "e8fbffd721f680d0d3cb39e224866b7ca2458f628e9c8c8f27555e88191b5abe"
+      },
+      "789": {
+        "update": 550,
+        "sha256": "f090acefeb555f752e4bd2c8dc073b39d7bad4944ce31fbed88b2be6690a6ce2"
+      }
+    }
+  }
+}
