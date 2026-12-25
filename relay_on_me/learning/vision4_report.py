@@ -9,6 +9,7 @@ from .evaluate import digest, write_json
 from .stability_report import write_rows
 from .sweep_report import assemble
 from .vision4_sweep import ARMS, check_cases
+from .vision4_view import render
 from .vision_idle import NoIdle, check_prefix
 from .vision_report import contrast, describe, details, idle_option
 from .vision_sweep import SEEDS
@@ -85,6 +86,7 @@ def report(folder):
     summary, rows = summarize(cfg["cases"], {arm: read(arm) for arm, *_ in ARMS})
     write_rows(folder/"missions.csv", rows)
     write_json(folder/"summary.json", summary)
+    (folder/"comparison.html").write_text(render(summary, rows, cfg["skip"]), encoding="utf-8")
     for arm, data in summary["overall"]["methods"].items():
         print(arm, data["successes"], data["count"], data["timeout_stages"])
 

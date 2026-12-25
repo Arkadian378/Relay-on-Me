@@ -2,6 +2,7 @@ import unittest
 
 from relay_on_me.learning.vision4_report import summarize
 from relay_on_me.learning.vision_sweep import SEEDS
+from relay_on_me.learning.vision4_view import render
 from tests.test_vision_report import mission
 
 
@@ -35,6 +36,17 @@ class Vision4ReportTest(unittest.TestCase):
         self.rows["state3"].pop()
         with self.assertRaisesRegex(ValueError, "Missing mission"):
             summarize([self.spec], self.rows)
+
+    def test_view_includes_subsets_and_escapes_layout_labels(self):
+        self.spec["family"] = "lab <test>"
+        result, rows = summarize([self.spec], self.rows)
+        doc = render(result, rows, 24)
+        self.assertIn("Radio block · 25", doc)
+        self.assertIn("5/5 · 100.0%", doc)
+        self.assertIn("0/5 · 0.0%", doc)
+        self.assertIn("Lab &lt;Test&gt; 5", doc)
+        self.assertEqual(doc.count("<option "), doc.count("<section"))
+        self.assertEqual(doc.count("<section>"), 1)
 
     def test_reject_legal_idle_even_when_actor_moves(self):
         self.rows["vision4"][0]["masks"][0][0] |= 1
