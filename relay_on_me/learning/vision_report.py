@@ -43,8 +43,8 @@ def idle_option(row, t):
             and bool(row["masks"][t][0] & ((1 << ADVANCE) | (1 << CAPTURE))))
 
 
-def details(row):
-    values = audit(row, 3)
+def details(row, *, version=3):
+    values = audit(row, version)
     samples = row["telemetry"]
     if not samples or len(samples) != row["steps"]:
         raise ValueError("Incomplete pose trace")
