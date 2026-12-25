@@ -2,6 +2,7 @@ import unittest
 
 from relay_on_me.learning.final_report import collect_rows, summarize, verify
 from relay_on_me.learning.final_sweep import ARMS, SEEDS, frozen
+from relay_on_me.learning.final_view import render
 from tests.test_vision_report import mission
 
 
@@ -38,6 +39,16 @@ class FinalReportTest(unittest.TestCase):
             self.assertEqual(set(summary[split]["by_repeat"]), {"1", "2", "3"})
             for draw in summary[split]["by_repeat"].values():
                 self.assertEqual(draw["methods"]["vision4"]["count"], count)
+
+    def test_view_has_independent_splits_and_no_development_controls(self):
+        groups = collect_rows(self.cases, self.rows)
+        doc = render(summarize(groups), [r for g in groups.values() for r in g])
+        self.assertIn("Test / All layouts", doc)
+        self.assertIn("OOD / Map · 12", doc)
+        self.assertIn("14/15 ·", doc)
+        self.assertNotIn("Vision v3", doc)
+        self.assertEqual(doc.count("<option "), doc.count("<section"))
+        self.assertEqual(doc.count("<section>"), 1)
 
     def test_reject_missing_duplicate_or_unmatched_trajectories(self):
         for records in (self.rows["state3"][:-1], self.rows["state3"]*2):

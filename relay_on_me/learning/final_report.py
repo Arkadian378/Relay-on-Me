@@ -7,6 +7,7 @@ from pathlib import Path
 from relay_on_me.inspection02.scout_rules import HOLD
 from .evaluate import digest, write_json
 from .final_sweep import ARMS, SEEDS, SIZES, checkpoint, frozen
+from .final_view import render
 from .stability_report import write_rows
 from .sweep_report import assemble
 from .vision_report import contrast, describe, details, idle_option
@@ -83,6 +84,7 @@ def report(folder):
     rows = [r for group in groups.values() for r in group]
     write_rows(folder/"missions.csv", rows)
     write_json(folder/"summary.json", summary)
+    (folder/"final.html").write_text(render(summary, rows), encoding="utf-8")
     for split, data in summary.items():
         for arm, m in data["overall"]["methods"].items():
             print(split, arm, m["successes"], m["count"], m["timeout_stages"], m["collisions"])

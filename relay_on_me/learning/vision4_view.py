@@ -28,6 +28,8 @@ def table(headers, rows):
 def group(data):
     bars, metrics, comparisons = [], [], []
     for (key, label), color in zip(LABELS.items(), COLORS, strict=True):
+        if key not in data["methods"]:
+            continue
         m = data["methods"][key]
         pct = 100*m["success_rate"]
         bars.append(f'<div class="line"><strong>{label}</strong><div class="track">'
