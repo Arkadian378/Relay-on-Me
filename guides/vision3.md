@@ -1,5 +1,7 @@
 # MAPPO-Vision v3
 
+The [25 December evaluation](vision-comparison.md) covers the completed five-seed campaign, 600 matched missions and 100 additional replays testing optional Scout holds.
+
 24 December 2026 · Local MuJoCo · Development split
 
 Use `--mode vision --state-version 3` together. The version selects the shared decision interface. Vision v1 remains the default for older Vision commands. The v3 network needs a fresh initialization because its input and action dimensions changed. The transfer from [State v3](state3.md) covers the decision rules, features and rewards. The checks below use no pretrained State weights.
@@ -24,7 +26,7 @@ A scripted controller ran on 20 eval layouts with one matched radio draw per lay
 
 On an RTX 3060 with PyTorch 2.10.0 and CUDA 12.8, the largest absolute discrepancy between the CPU and CUDA outputs of Vision v3 was 8.35 × 10⁻⁷ or less for the two actors and the critic on the initial observation. All three modules updated in the 12-transition diagnostic.
 
-A separate real PPO update collected two training episodes (360 joint steps) with two workers. Reloading the saved CUDA checkpoint on CPU confirmed changes in both convolutional encoders and the critic. Both validation missions timed out, with two and one confirmed photos respectively. These weights are for integration checks only. An extended Vision campaign and a comparison with State at equal training budgets remain open.
+A separate real PPO update collected two training episodes (360 joint steps) with two workers. Reloading the saved CUDA checkpoint on CPU confirmed changes in both convolutional encoders and the critic. Both validation missions timed out, with two and one confirmed photos respectively. These weights are for integration checks only.
 
 ## Reproduce both checks
 
