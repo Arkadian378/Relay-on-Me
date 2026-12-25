@@ -27,7 +27,8 @@ def main():
     schedule.add_argument("--entropy-end", type=float)
     cfg = parser.add_argument_group("Training configuration inherited when resuming")
     cfg.add_argument("--mode", choices=("state", "vision"))
-    cfg.add_argument("--state-version", type=int, choices=(1, 2, 3))
+    cfg.add_argument("--state-version", type=int, choices=(1, 2, 3, 4),
+                     help="Decision interface. Version 4 requires --mode vision.")
     cfg.add_argument("--ablation", choices=ABLATIONS)
     cfg.add_argument("--init-seed", type=int, help="Override the Torch seed while keeping --seed for scenarios")
     for key in ("seed", "workers", "epochs", "minibatch"):

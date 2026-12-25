@@ -1,4 +1,4 @@
-"""State v2 Scout decisions. Inputs are local masks, shutter history and received ACKs."""
+"""Scout decisions using local masks, shutter history and received ACKs."""
 from .policy import SCOUT_ACTIONS
 
 HOLD, ADVANCE, CAPTURE, RETURN = map(SCOUT_ACTIONS.index, ("hold", "advance", "capture", "return"))
@@ -10,8 +10,9 @@ ACK_WINDOW_S = 8
 
 class ScoutRules:
     """One instance per episode. Restrict only legal actions before policy sampling."""
-    def __init__(self, *, guards=True):
+    def __init__(self, *, guards=True, require_progress=False):
         self.guards = guards
+        self.require_progress = require_progress
         self.idle = 0
         self.direction = None
         self.window = 0
@@ -30,7 +31,10 @@ class ScoutRules:
             mask[HOLD] = False
         if not self.guards:
             return
-        if not pending and self.idle >= MAX_IDLE and (mask[ADVANCE] or mask[CAPTURE]):
+        # Vision v4 removes idle from the distribution before sampling. The same
+        # mask travels with each transition for the PPO probability ratio.
+        if (not pending and (self.require_progress or self.idle >= MAX_IDLE)
+                and (mask[ADVANCE] or mask[CAPTURE])):
             mask[HOLD] = False
         # An early retreat is possible while leaving a panel. Once the Scout
         # commits to the next inspection, do not reverse again before that shot.

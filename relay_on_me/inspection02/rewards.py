@@ -17,11 +17,11 @@ class Reward:
 class MissionRewards:
     """One instance per episode. Consume cumulative mission events and odometers."""
     def __init__(self, *, state_version=1, ablation=None):
-        if state_version not in (1, 2, 3):
+        if state_version not in (1, 2, 3, 4):
             raise ValueError("Invalid State reward version")
         self.on_site_bonus = 20 if state_version >= 2 else 10
-        self.fast_bonus = state_version == 3 and ablation != "no-speed"
-        if state_version == 3 and ablation == "no-bonus":
+        self.fast_bonus = state_version >= 3 and ablation != "no-speed"
+        if state_version >= 3 and ablation == "no-bonus":
             self.on_site_bonus = 0
         self.time = 0.
         self.distance = {"Scout": 0., "Relay": 0.}

@@ -119,7 +119,7 @@ def main():
     parser.add_argument("folder",type=Path)
     parser.add_argument("--devices",choices=("cpu","cuda"),nargs="+",default=["cpu","cuda"])
     parser.add_argument("--modes",choices=("state","vision"),nargs="+",default=["state","vision"])
-    parser.add_argument("--vision-version",type=int,choices=(1,3),default=1)
+    parser.add_argument("--vision-version",type=int,choices=(1,3,4),default=1)
     parser.add_argument("--repeats",type=int,default=4)
     parser.add_argument("--workers",type=int,default=6)
     parser.add_argument("--threads",type=int,default=1)

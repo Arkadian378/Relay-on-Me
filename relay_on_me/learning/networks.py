@@ -49,8 +49,8 @@ class Actor(nn.Module):
         self.role, self.mode = role, mode
         check_version(mode,state_version,None)
         extra = EXTRA_SCOUT if role=="Scout" else EXTRA_RELAY
-        self.size = INPUTS[role] + (extra if state_version==3 else 0)
-        self.actions = RELAY_V3 if state_version==3 and role=="Relay" else ACTIONS[role]
+        self.size = INPUTS[role] + (extra if state_version >= 3 else 0)
+        self.actions = RELAY_V3 if state_version >= 3 and role=="Relay" else ACTIONS[role]
         features = self.size
         if mode == "vision":
             self.visual = _vision_encoder()

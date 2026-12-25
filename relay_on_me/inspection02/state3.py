@@ -17,9 +17,9 @@ EXTRA_RELAY = 12
 
 
 def check_version(mode, version, ablation):
-    if (version not in {"state": (1,2,3), "vision": (1,3)}.get(mode, ())
-            or (ablation is not None and (version != 3 or ablation not in ABLATIONS))):
-        raise ValueError("Expected State v1/v2/v3 or Vision v1/v3, ablations require v3")
+    if (version not in {"state": (1,2,3), "vision": (1,3,4)}.get(mode, ())
+            or (ablation is not None and (version not in (3,4) or ablation not in ABLATIONS))):
+        raise ValueError("Expected State v1/v2/v3 or Vision v1/v3/v4, ablations require v3 or v4")
 
 
 def margin(layout, point, panel):

@@ -31,7 +31,7 @@ class MultiAgentEnv:
             raise ValueError("Expected mobile, fixed or direct setup")
         check_version(mode,state_version,ablation)
         self.ablation = ablation
-        self.v3 = State3(layout,ablation) if state_version==3 else None
+        self.v3 = State3(layout,ablation) if state_version >= 3 else None
         self.state_version = state_version
         self.setup = setup
         self.layout, self.mode = layout, mode
@@ -93,7 +93,8 @@ class MultiAgentEnv:
         self.events, self.photos, self.transfers = {}, {}, {}
         if self.v3:
             self.v3.reset()
-        self.scout_rules = (ScoutRules(guards=self.ablation != "no-guards")
+        self.scout_rules = (ScoutRules(guards=self.ablation != "no-guards",
+                                       require_progress=self.state_version == 4)
                             if self.state_version >= 2 else None)
         self.score = MissionRewards(state_version=self.state_version,ablation=self.ablation)
         self.coverage = Coverage(self.setup != "direct", self.layout.channel.midpoint_dbm)

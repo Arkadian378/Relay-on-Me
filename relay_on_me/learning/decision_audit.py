@@ -28,7 +28,7 @@ def first_intervention(mobile, control):
 
 def audit(row, version):
     """Use the original masks, including in the two intervention arms."""
-    coordination = row["coordination"] if version == 3 else None
+    coordination = row["coordination"] if version in (3, 4) else None
     relay_size = len(RELAY_V3 if coordination else RELAY_ACTIONS)
     if not len(row["actions"]) == len(row["masks"]) == row["steps"]:
         raise ValueError("Missing action or decision mask")
