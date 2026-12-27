@@ -1,4 +1,4 @@
-"""Replay a recorded Cyberwave start in local MuJoCo with frozen MAPPO actors."""
+"""Run frozen MAPPO actors in local MuJoCo with a recorded start or a portable scene."""
 import argparse
 from datetime import datetime, timezone
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 from relay_on_me import ROOT
 from relay_on_me.dashboard.feedback import snapshots
 from relay_on_me.learning.evaluate import digest, policies
-from relay_on_me.learning.final_sweep import PROTOCOL, checkpoint
+from relay_on_me.learning.artifacts import PROTOCOL, checkpoint
 from relay_on_me.local_motion import HZ, ROLES
 from .camera import LENS_M, NEAR_M
 from .environments import radio_config
@@ -53,10 +53,18 @@ def recorded_start(folder, phase):
 
 def frozen_actor(arm):
     protocol = json.loads(PROTOCOL.read_bytes())
-    source = protocol["sources"][arm]["7"]
-    path = checkpoint(arm, 7, source)
     if digest(ARCHIVE) != protocol["runtime"]["scene_sha256"]:
         raise ValueError("Unexpected Inspection 02 export")
+    return _load_actor(arm)
+
+
+def _load_actor(arm):
+    source = json.loads(PROTOCOL.read_bytes())["sources"][arm]["7"]
+    path = checkpoint(arm, 7, source)
+    if not path.is_file():
+        raise FileNotFoundError(f"Run python -m relay_on_me.models --arm {arm} first")
+    if digest(path) != source["sha256"]:
+        raise ValueError("Unexpected demo checkpoint")
     models, meta = policies([path])
     key = f"update-{source['update']:06d}"
     actor = models[key]
@@ -68,6 +76,8 @@ def frozen_actor(arm):
 
 class DemoEnv(MultiAgentEnv):
     """Save the pre-integration state and the actual local controls for each interval."""
+    source = "inspection02"
+
     def _drives(self, commands):
         drives = super()._drives(commands)
         self.record(commands, drives)
@@ -98,7 +108,7 @@ class DemoEnv(MultiAgentEnv):
             self.events[panel].update(bytes=len(photo), attempts=tr.attempts,
                                       drops=tr.drops, chunks=len(tr.chunks))
         summary = dict(**info, events=self.events, distance_m=self.distance,
-                       source="inspection02", demo=metadata, method=folder.name,
+                       source=self.source, demo=metadata, method=folder.name,
                        deadline_s=DEADLINE, hz=HZ, radio=self.layout.spec["radio"],
                        wheel_torque_nm=WHEEL_TORQUE_NM, peer_protocol=self.peers.summary(),
                        camera=dict(position_in_camera_link_m=LENS_M, near_m=NEAR_M, settled=True))
@@ -107,26 +117,43 @@ class DemoEnv(MultiAgentEnv):
         return summary
 
 
+class PortableEnv(DemoEnv):
+    source = "portable"
+
+    @staticmethod
+    def _load_scene(layout):
+        from .portable import portable_scene
+        return portable_scene(layout)
+
+
 def main():
     import torch
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--recording", type=Path, default=RECORDING)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--recording", type=Path, default=RECORDING)
+    group.add_argument("--portable", action="store_true", help="Simple local carts and nominal starts")
     parser.add_argument("--arm", choices=(*MODES, "both"), default="state3")
-    parser.add_argument("--phase", choices=("baseline", "after Scout", "after Relay"),
-                        default="after Relay")
+    parser.add_argument("--phase", choices=("baseline", "after Scout", "after Relay"))
     parser.add_argument("--wall-db", type=int, choices=(12, 38), default=38)
     args = parser.parse_args()
     torch.set_num_threads(1)
-    xy = recorded_start(args.recording, args.phase)
+    if args.portable and args.phase:
+        parser.error("--phase requires a recording")
+    phase = args.phase or "after Relay"
+    xy = START if args.portable else recorded_start(args.recording, phase)
     layout = Inspection02(xy, args.wall_db)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    folder = ROOT/".dist/inspection02"/f"7-{stamp}"
+    env_type = PortableEnv if args.portable else DemoEnv
+    folder = ROOT/".dist"/env_type.source/f"7-{stamp}"
+    if args.portable:
+        print("Portable demo: simplified carts, nominal starts, synthetic radio. Outside the benchmark.")
     for arm in MODES if args.arm == "both" else (args.arm,):
-        actor, source = frozen_actor(arm)
-        metadata = dict(recording=args.recording.name, phase=args.phase, start_xy=xy,
+        actor, source = _load_actor(arm) if args.portable else frozen_actor(arm)
+        metadata = dict(recording=None if args.portable else args.recording.name,
+                        phase="nominal" if args.portable else phase, start_xy=xy,
                         assumed_yaw_rad=0, init_seed=7, checkpoint=source,
                         physics="local MuJoCo", radio="synthetic", live=False)
-        with DemoEnv(layout, actor.mode, state_version=actor.state_version) as env:
+        with env_type(layout, actor.mode, state_version=actor.state_version) as env:
             result = env.run(folder/arm, actor, metadata)
         print(arm, result["outcome"], result["elapsed_s"], "s", result["confirmed"], "ACK")
     build_replay(folder)

@@ -102,10 +102,13 @@ function draw(i){
 function pause(){clearInterval(timer);timer=null;$("play").textContent="Riproduci"}
 function select(k){
  pause();method=k;run=data.runs[k];$("seek").max=run.samples.length-1;
- $("source").textContent="MuJoCo locale · "+(run.source==="playground"?"Playground ricostruito":"Export Inspection 02")+" · seed "+run.seed;
+ const portable=run.source==="portable";
+ const scene=portable?"Demo portatile":run.source==="playground"?"Playground ricostruito":"Export Inspection 02";
+ $("source").textContent="MuJoCo locale · "+scene+" · seed "+run.seed;
  const immediate=Object.values(data.runs).every(r=>r.depart_immediately);
  const rule=immediate?"In tutte le prove lo Scout riparte subito dopo ogni foto.":"Nel rientro lo Scout usa il link diretto e riparte subito dopo ogni foto.";
- const start=run.demo?"Coordinate iniziali registrate su Cyberwave ("+run.demo.phase+"). Orientamento iniziale assunto pari a zero. Movimento e immagini simulati in locale.":"Il fisso in posizione parte a x = "+meters(run.fixed_x)+". "+rule;
+ const start=portable?"Rover semplificati e posizioni nominali. Prova separata dal benchmark.":
+   run.demo?"Coordinate iniziali registrate su Cyberwave ("+run.demo.phase+"). Orientamento iniziale assunto pari a zero. Movimento e immagini simulati in locale.":"Il fisso in posizione parte a x = "+meters(run.fixed_x)+". "+rule;
  $("notes").textContent="Tempi simulati dall’avvio. "+start+" Le ruote sono approssimate. Radio sintetica con "+run.radio.wall_db+" dB per parete, ombreggiamento σ = "+run.radio.sigma+" dB e perdite aggiuntive del "+(100*run.radio.loss).toLocaleString("it-IT")+"%.";
  $("notes").textContent+=" Gli ACK sul posto sono quelli ricevuti entro 10 cm dal punto di ispezione. La copertura indica la quota di tempo con tutti i collegamenti richiesti ad almeno −72 dBm.";
  for(const n of panels){

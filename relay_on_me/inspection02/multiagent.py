@@ -35,7 +35,7 @@ class MultiAgentEnv:
         self.state_version = state_version
         self.setup = setup
         self.layout, self.mode = layout, mode
-        self.model, self.prefixes = load_scene(layout.scene())
+        self.model, self.prefixes = self._load_scene(layout)
         configure_drive(self.model)
         configure_camera(self.model, self.prefixes)
         self.data = mj.MjData(self.model)
@@ -43,6 +43,10 @@ class MultiAgentEnv:
         self.substeps = round(1 / (HZ * self.model.opt.timestep))
         self.renderer = None
         self.active = False
+
+    @staticmethod
+    def _load_scene(layout):
+        return load_scene(layout.scene())
 
     def __enter__(self):
         return self

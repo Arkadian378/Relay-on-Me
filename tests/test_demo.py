@@ -3,16 +3,36 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
-from relay_on_me.inspection02.demo import DemoEnv, Inspection02, START, recorded_start
+from relay_on_me.inspection02.demo import (
+    DemoEnv, Inspection02, PortableEnv, START, frozen_actor, recorded_start,
+)
 from relay_on_me.inspection02.multiagent import MultiAgentEnv
 from relay_on_me.inspection02.warehouse import ARCHIVE, WALLS
 from relay_on_me.local_motion import ROLES
 
 
 class DemoTest(unittest.TestCase):
+    def test_portable_scene_runs_without_archive_or_recording(self):
+        layout = Inspection02(START)
+        with patch.object(layout, "scene", side_effect=AssertionError("unexpected archive access")):
+            with PortableEnv(layout, state_version=3) as env:
+                self.assertEqual(env.source, "portable")
+                env.trace = io.StringIO()
+                env.reset()
+                for role, origin in START.items():
+                    np.testing.assert_allclose(env.poses[role][:2], origin, atol=.001)
+                env.step({"Scout": 1, "Relay": 0})
+                self.assertGreater(env.poses["Scout"][0], 0)
+
+    def test_frozen_run_still_requires_exact_export(self):
+        with patch("relay_on_me.inspection02.demo.digest", return_value="other scene"):
+            with self.assertRaisesRegex(ValueError, "Unexpected Inspection 02 export"):
+                frozen_actor("state3")
+
     def test_only_complete_straight_probe_snapshots(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/"motion.jsonl"
