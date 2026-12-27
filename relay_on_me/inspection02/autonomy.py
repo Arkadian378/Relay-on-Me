@@ -33,9 +33,9 @@ def check_path(poses, boxes):
 
 
 class FeedbackMission(MultiAgentEnv):
-    def __init__(self, actor, photo):
-        super().__init__(Inspection02(START), state_version=3)
-        self.seed = 7
+    def __init__(self, actor, photo, layout=None):
+        super().__init__(layout or Inspection02(START), state_version=3)
+        self.seed = self.layout.spec["radio"]["seed"]
         self.actor = actor
         self.photo = photo
 
@@ -43,9 +43,9 @@ class FeedbackMission(MultiAgentEnv):
         return self.photo(self)
 
     def start(self, poses):
-        for role, xy in START.items():
-            if math.dist(poses[role][:2], xy) > .10:
-                raise ValueError("Unexpected Inspection 02 spawn")
+        for role, spawn in self.layout.spawns.items():
+            if math.dist(poses[role][:2], spawn[:2]) > .10:
+                raise ValueError("Unexpected rover spawn")
         check_path(poses, self.layout.boxes)
         self._start_observations(poses.copy())
         self.active = True
@@ -80,10 +80,10 @@ def local_photo(env):
     return MultiAgentEnv._photo(env)
 
 
-def exercise(actor):
+def exercise(actor, layout=None):
     """Run the same two actors through an ideal, delay-free cmd_vel model."""
-    with FeedbackMission(actor, local_photo) as env:
-        env.start({r: (*START[r], 0.) for r in ROLES})
+    with FeedbackMission(actor, local_photo, layout) as env:
+        env.start(env.layout.spawns)
         while env.active:
             poses = {}
             for role, (_, speed, yaw_rate) in env.drive().items():
