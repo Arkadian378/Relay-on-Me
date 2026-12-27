@@ -1,0 +1,49 @@
+// The server selects the workspace and project, and checks the exported geometry.
+export function publications({request,post,byId}){
+  const button=byId('publishMap'),link=byId('openCloudMap'),status=byId('cloudMapStatus')
+  let current=null,revision=0,timer,locked=false,loading=false
+  function display(job){
+    const active=job.status==='publishing',verified=job.status==='verified'
+    loading=active
+    status.dataset.state=job.status
+    status.textContent=verified?
+      (job.reused?'Reused':'Verified')+' · '+job.objects+' objects · Scout + Relay':
+      job.message||'Create this layout with both rovers. Simulation stays off.'
+    link.hidden=!verified
+    if(verified)link.href=job.url
+    else link.removeAttribute('href')
+    button.textContent=active?'Publishing…':verified?'Verify again':job.status==='failed'?'Retry':'Publish to Cyberwave'
+    button.disabled=locked||active||!current
+  }
+  async function update(preview,send=false){
+    const token=++revision
+    clearTimeout(timer)
+    current=preview
+    const id=preview.geometry_id
+    display({status:send?'publishing':'local',message:send?'Queuing this layout…':'Checking saved link…'})
+    if(!id){
+      current=null
+      return display({status:'failed',message:'Restart the dashboard server to enable publishing.'})
+    }
+    try{
+      let job=send?await post('publish',{spec:preview.spec,geometry_id:id}):
+        await request('maps/publication?id='+encodeURIComponent(id))
+      while(token===revision){
+        if(job.geometry_id!==id)throw Error('Layout changed. Reload the editor.')
+        display(job)
+        if(job.status!=='publishing')break
+        await new Promise(resolve=>{timer=setTimeout(resolve,750)})
+        if(token!==revision)return
+        job=await request('maps/publication?id='+encodeURIComponent(id))
+      }
+    }catch(error){
+      if(token===revision)display({status:'failed',message:error.message})
+    }
+  }
+  button.onclick=()=>update(current,true)
+  return {
+    load:preview=>update(preview),
+    publish:preview=>update(preview,true),
+    lock(value){locked=value;button.disabled=locked||loading||!current}
+  }
+}

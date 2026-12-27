@@ -1,6 +1,7 @@
 import {$} from './ui.js'
 import {world} from './scene.js'
 import {benchmarks} from './benchmarks.js'
+import {publications} from './publications.js'
 
 export const families={warehouse:'Warehouse',labyrinth:'Labyrinth',industrial:'Industrial',office:'Office',open_field:'Open field'}
 const symbols=[
@@ -43,6 +44,7 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
   let geo,library,tool='',undo=[],revision=0,visible=false,page='library',busy=false
   const post=(path,data)=>request('maps/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   const render=world($('preview'),null,'map')
+  const cloud=publications({request,post,byId:$})
   const batch=benchmarks({request,post,methods,table,replay,viewBatch,notice,families,mapName,manifest,shapes,context:()=>({library,s:geo?.spec})})
   function error(message=''){
     $('mapError').textContent=message
@@ -59,6 +61,7 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
     for(const id of ['useMap','saveMap','generate','randomMap','applyRadio','clearMap','resetRadio'])
       $(id).disabled=busy||!geo
     $('undoMap').disabled=busy||!undo.length
+    cloud.lock(busy||!geo)
     $('library').inert=busy||!library
     if(visible&&page==='benchmarks')batch.plan()
     if(visible&&page==='library'&&library)sites()
@@ -69,7 +72,7 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
     if(name==='library')return
     const spec=current()
     if(!geo||!sameMap(spec,geo.spec))return load(spec)
-    if(name==='designer'){select(geo);draw()}
+    if(name==='designer'){select(geo);cloud.load(geo);draw()}
   }
   $('libraryTab').onclick=()=>switchPage('library')
   $('designerTab').onclick=$('editSelected').onclick=()=>switchPage('designer')
@@ -172,6 +175,7 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
       else undo=[]
       if(!geo||geo.spec.radio.seed!==data.spec.radio.seed)$('radioSeeds').value=data.spec.radio.seed
       geo=data
+      cloud.load(geo)
       $('favorites').value=favorite||Object.keys(library.favorites).find(k=>sameMap(library.favorites[k].spec,geo.spec))||''
       if(page!=='benchmarks')select(geo)
       fill();draw()

@@ -1,0 +1,53 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {publications} from '../relay_on_me/dashboard/static/publications.js'
+
+const preview={geometry_id:'abc',spec:{family:'office',seed:7}}
+const verified={geometry_id:'abc',status:'verified',url:'https://cyberwave.com/test/envs/map',objects:31}
+function controls(request,post){
+  const elements={}
+  const byId=id=>elements[id]??={dataset:{},removeAttribute(name){delete this[name]}}
+  const cloud=publications({request,post,byId})
+  return {cloud,...elements}
+}
+
+test('opening a layout reads the cached link without publishing', async()=>{
+  const {cloud,openCloudMap,publishMap}=controls(async()=>verified,assert.fail)
+  await cloud.load(preview)
+  assert.equal(openCloudMap.href,verified.url)
+  assert.equal(publishMap.textContent,'Verify again')
+  cloud.lock(true)
+  assert.equal(publishMap.disabled,true)
+})
+
+test('publishing sends the current preview only and supports retry',async()=>{
+  let calls=0
+  const {cloud,openCloudMap,publishMap,cloudMapStatus}=controls(
+    async()=>({geometry_id:'abc',status:'local'}),
+    async(path,data)=>{
+      assert.equal(path,'publish')
+      assert.deepEqual(data,preview)
+      if(++calls===1)throw Error('offline')
+      return verified
+    })
+  await cloud.load(preview)
+  assert.equal(openCloudMap.hidden,true)
+  await publishMap.onclick()
+  assert.equal(cloudMapStatus.textContent,'offline')
+  assert.equal(publishMap.textContent,'Retry')
+  await publishMap.onclick()
+  assert.equal(openCloudMap.href,verified.url)
+})
+
+test('an earlier response cannot attach its URL to another map',async()=>{
+  let finish
+  const {cloud,openCloudMap,publishMap}=controls(
+    path=>path.endsWith('abc')?new Promise(r=>{finish=r}):{geometry_id:'other',status:'local'},assert.fail)
+  const old=cloud.load(preview)
+  await cloud.load({geometry_id:'other',spec:{seed:3}})
+  finish(verified)
+  await old
+  assert.equal(openCloudMap.hidden,true)
+  assert.equal(openCloudMap.href,undefined)
+  assert.equal(publishMap.textContent,'Publish to Cyberwave')
+})
