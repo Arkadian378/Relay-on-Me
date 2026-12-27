@@ -13,6 +13,8 @@ On the earlier [development panel](vision4-comparison.md) the corresponding rate
 
 ## Where the policies struggled
 
+![Successes and attempts by floor plan for State v3 and Vision v4](mission-success.svg)
+
 | Geometry | Split | Vision v4 | State v3 |
 |---|---|---:|---:|
 | Rectangle | Test | 90/90 | 90/90 |
