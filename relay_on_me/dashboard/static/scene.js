@@ -101,7 +101,7 @@ export function world(canvas,defaultGeo,prefix=''){
     const [links,paths,names,cut]=flags.map(key=>by(key)?.checked??true)
     const [left,bottom,right,top]=geo.bounds||[-1.5,-4.95,9,1.5]
     const width=right-left,height=top-bottom,mx=(left+right)/2,my=(bottom+top)/2
-    const a=flat?0:angle,e=flat?PI/2:elevation
+    const a=flat?0:(frame.angle??angle),e=flat?PI/2:(frame.elevation??elevation)
     const X=Math.abs(cos(a)),Y=Math.abs(sin(a))
     const fit=Math.min((w-65)/((width+.3)*X+(height+.2)*Y), (h-78)/(((height+.2)*X+(width+.3)*Y)*sin(e)+(cut?1.12:1.9)*cos(e)))
     const s=fit*zoom
