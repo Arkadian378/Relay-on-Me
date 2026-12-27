@@ -1,99 +1,201 @@
-# Relay on Me
+# <img src="relay_on_me/dashboard/static/mark.svg" width="32" alt=""> Relay on Me
 
-Two UGV Beast twins inspect a warehouse in a Cyberwave environment. Local MuJoCo runs use simulated cameras and a synthetic radio model. The MAPPO trainer supports State and Vision policies, parallel rollouts and held-out evaluation. Physical Wi-Fi measurements remain future work.
+**Can a second robot keep an inspection team connected behind warehouse walls?**
 
-Frozen State v3 drove two UGV Beast twins through [three editor maps in Cyberwave](guides/cloud-mission.md). The base confirmed all nine camera images through the simulated radio relay. On Warehouse U, the second photo waited 71 seconds for confirmation. The separate [offline demo](guides/demo.md) starts both frozen policies from recorded Cyberwave positions.
+In a [Cyberwave warehouse run](guides/cloud-mission.md), Scout photographed panel B at 55 seconds. Two walls blocked the direct path to the base. Scout drove on and photographed C while B was still in the queue. The base reassembled B at 125.8 seconds. Confirmation reached Scout at 126 seconds, **71 seconds after the shot**.
 
-## Repository layout
+Relay on Me pairs a camera robot, **Scout**, with a mobile radio relay, **Relay**. An operator needs to see the indicator lights on three panels. The robots have **180 simulated seconds** to photograph the panels, deliver three distinct JPEGs intact and get all three acknowledgements (ACKs) back to Scout. The operator interprets the images.
 
-| Directory | Contents |
-|---|---|
-| [relay_on_me/](relay_on_me/) | Shared MuJoCo motion, camera and radio code |
-| [inspection01/](relay_on_me/inspection01/) | [Single-panel experiment](guides/inspection01.md), warehouse and replay |
-| [inspection02/](relay_on_me/inspection02/) | [Three-panel experiment](guides/inspection02.md), warehouse, Cyberwave sync and replay |
-| [dashboard/](relay_on_me/dashboard/) | Local mission viewer, manual driving, camera and telemetry |
-| [learning/](relay_on_me/learning/) | PyTorch actors, centralized critic, MAPPO trainer and paired evaluator |
-| [diagnostics/](relay_on_me/diagnostics/) | Playground controls, passive pose monitor and optional cloud probe |
-| [tests/](tests/) | Offline tests |
-| `.dist/` | Local exports, logs, images and generated replays, excluded from Git |
+[Quick start](#set-up-the-experiment) · [How it works](#how-it-works) · [Benchmarks](#benchmarks) · [Ablations](#ablations) · [Training](#train-and-evaluate) · [All guides](guides/)
 
-Run all commands from the repository root. Use `python -m` with the module name so Python resolves the shared package without a separate installation. The examples that use `python` assume the virtual environment is active. On Windows you can also use `.\.venv\Scripts\python.exe` directly.
+| Experiment | Result |
+| --- | --- |
+| [Three Cyberwave demonstrations](guides/cloud-mission.md) | 9/9 files confirmed and byte-identical to the camera originals |
+| [Unseen test maps](guides/final-evaluation.md) | Vision v4 **411/450** · State v3 **407/450** |
+| [Relay movement, fixed weights](guides/cooperation.md) | Mobile **295/300** · parked **270/300** on development cases |
 
-## Inspection 02
-
-Start with the [three-panel mission, replay and results](guides/inspection02.md). Compare a direct connection, a Scout that returns to coverage, two fixed relay setups and a reactive relay. Success requires three different photos and their acknowledgements within 180 simulated seconds. The five strategies share the same scene and radio settings.
-
-After [setting up Python and the Cyberwave key](#set-up-the-experiment), download the existing scene and run the offline comparison. In a new workspace use `--build` once in place of `--export`.
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-local.txt
-.\.venv\Scripts\python.exe -m relay_on_me.inspection02.sync --export
-.\.venv\Scripts\python.exe -m relay_on_me.inspection02.mission --seed 7
-.\.venv\Scripts\python.exe -m unittest -v
-```
-
-## Multi-agent simulation
-
-Run the [offline Scout and Relay example](guides/training.md#multi-agent-environment) with numeric observations or front-camera RGB and simulated odometry. Both modes support synchronous decisions, masked actions, two-hop photo transfers and individual rewards.
-
-Install the [optional training dependencies](guides/training.md#neural-networks) and follow the [MAPPO training guide](guides/training.md#train-and-resume) for checkpointing and evaluation. With the local scene export, start a short CPU run from the project root.
-
-```powershell
-.\.venv\Scripts\python.exe -m relay_on_me.learning.train --mode state --updates 2 --workers 3 --save-every 1
-```
-
-Use the [paired evaluator](guides/training.md#matched-mission-evaluation) to compare saved actors, their initial weights and five reference strategies at 1 Hz. Each learned policy also runs with the Relay parked at launch and its radio active. Open **Training → Matched missions** for results and CSV export.
-
-[State v3](guides/state3.md) adds selective waits, a panel support action and a one-way corridor handoff over PeerState. The guide separates scripted control trials from the first PPO integration checks and includes commands for paired ablations.
-
-[Vision v3](guides/vision3.md) combines the same decision interface with local RGB frames and noisy odometry. The guide covers matched sensor trials and a short CUDA integration check.
-
-The [Vision and State comparison](guides/vision-comparison.md) examines 600 matched missions and tests how optional Scout holds affect 100 Vision missions.
-
-On 300 fresh pairs, removing optional holds raised Vision v3 successes from 220 to 284 at fixed weights. The [replication and Vision v4 guide](guides/vision4.md) explains how to train with the new action mask. The [delivery traces](guides/vision-delivery.md) show which radio links and photo queues still failed.
-
-The [four-way comparison](guides/vision4-comparison.md) covers 1,200 missions on the next three radio blocks. Vision v4 completed 294/300 and State v3 completed 292/300. State obtained 49 more on-site confirmations.
-
-The [frozen evaluation](guides/final-evaluation.md) covers 30 unseen test maps and 10 out-of-distribution maps. Vision v4 completed 411/450 test and 109/150 OOD missions. State v3 completed 407/450 and 110/150. Both completed only 38/75 missions in linked rooms.
-
-The development results cover [paired wall losses](guides/wall-loss.md), [early checkpoint selection](guides/early-selection.md) and [learning rate and entropy schedules](guides/schedules.md).
-
-The [three-seed learning rate study](guides/lr-replication.md) reports 540 matched missions and separates the two new initializations from the original pilot.
-
-The [Windows CUDA guide](guides/cuda.md) covers a separate GPU environment, device verification and matched timing of MuJoCo collection and PPO optimization for State v3 and Vision.
-
-## Local dashboard
-
-With the local dependencies and scene export above, run
-
-```powershell
-.\.venv\Scripts\python.exe -m relay_on_me.dashboard
-```
-
-Open [Mission control](http://127.0.0.1:8765/). The server binds to loopback only. No Node installation, external assets or cloud instance is needed. Stop it with Ctrl+C.
-
-Open [Cloud mission](http://127.0.0.1:8765/pilot.html) to view the latest local State v3 cloud log. The timeline shows measured positions and headings, requested motion, synthetic links and camera frames. Logs and photos stay on the machine that ran the mission.
-
-- **[Environments](http://127.0.0.1:8765/#maps)** groups the Library, Editor and Benchmarks. New selections start on Warehouse V2, U-shaped, seed 7. Choose from seven floor plans with planar Relay navigation or select V1 for the original lanes. The browser remembers the full selection across reloads. See [building and comparing maps](guides/environments.md).
-- **[Editor](http://127.0.0.1:8765/#editor)** can [publish a layout to Cyberwave](guides/environments.md#publish-a-layout-to-cyberwave), verify both Beast poses and reopen the same scene. Enable automatic publication on favorite saves if desired. Neither path starts cloud physics.
-- **Mission control** opens at the selected site's start positions. Pick a strategy, then **Run mission** to follow a single local simulation. Open a matching recording from the replay menu. Drag to orbit, Shift-drag to pan and scroll to zoom. Click the radio chart or scrub the timeline to inspect a sample. During replay the base shows only photos received by that time.
-- **Drive rovers** uses a separate MuJoCo simulation. Choose Scout or Relay, then hold the on-screen arrows, arrow keys or WASD. Release to brake or use Space to stop. Reset both rovers after a collision. Click the camera to enlarge the latest frame.
-- **[Runs](http://127.0.0.1:8765/#runs)** groups local recordings by layout. Expand a plan to compare radio settings and replay missions. Filter by family, source, strategy or outcome. Search accepts terms such as `adjusted 7 38 wait`. **View in Runs** under Benchmarks limits the archive to the displayed comparison.
-- **[Telemetry](http://127.0.0.1:8765/#telemetry)** follows Mission control. It labels initial positions, manual samples, automatic simulation and replay. It includes the synthetic radio model, transfer statistics for completed recordings and a CSV export.
-- **[Training](http://127.0.0.1:8765/#training)** shows recorded baselines, training curves and saved checkpoints when local logs exist. See [coordination and training](guides/training.md) for the peer message format, freshness rules, trainer logging interface and matched evaluation protocol.
-- **[Cloud · SDK v0](http://127.0.0.1:8765/#feedback)** shows the selected read-only monitor or a recorded Inspection 02 probe. See [position feedback](guides/inspection02.md#sdk-v0-position-feedback) and [recording two tabs](guides/environments.md#record-the-scene-and-position-monitor-together).
-
-See the [camera checks and controls](guides/inspection02.md#front-camera-and-manual-control) for limitations and the diagnostic command.
+**Simulation scope.** Cyberwave provides the UGV Beast twins, cloud physics, poses and camera images. Local experiments use MuJoCo with approximate wheel contacts. Both use a synthetic radio model. Physical Wi-Fi range and hardware performance remain unmeasured.
 
 ## Set up the experiment
 
-Use Python 3.12. On Windows with PowerShell, create a virtual environment and install the pinned SDK dependencies.
+Use **Python 3.12** and PowerShell. Once the dependencies are installed, the editor works offline without a key, a downloaded scene or trained weights. Run subsequent commands from the repository root.
 
 ```powershell
+git clone https://github.com/Arkadian378/Relay-on-Me.git
+cd Relay-on-Me
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-local.txt
+.\.venv\Scripts\python.exe -m relay_on_me.dashboard
 ```
 
-Set `CYBERWAVE_API_KEY` in your environment or in a local `.env` file at the project root. Use a key scoped to one workspace. Keep it out of version control.
+### Local dashboard
 
-The [Playground diagnostics](guides/playground.md) cover independent motion, SDK feedback and wheel calibration. See the [experiment guide](guides/) for the full index.
+Open the [map editor](http://127.0.0.1:8765/#editor). Select **V2 → Labyrinth → Rectangle**, keep **Custom** and seed **7**, then choose **Generate layout**. In **2D**, move a wall or a starting point. Switch back to **3D** and compare the direct and fixed relay coverage overlays. Stop the loopback server with Ctrl+C.
+
+| What you want to do | Additional requirements |
+| --- | --- |
+| Preview layouts, edit walls and save favorites | None |
+| Drive, capture images and run local missions | Scene export and working OpenGL |
+| Train new policies | Scene export and [training dependencies](requirements-training.txt) |
+| Publish an editor layout | Cyberwave API key and a workspace with the Relay on Me project |
+| Replay the original frozen policies | Original scene and hash-matched checkpoints. The [offline demo](guides/demo.md) also uses a recorded starting pose |
+| Run a paid cloud mission | Verified scene, API key, training dependencies and original frozen State v3 artifacts |
+
+### Inspection 02
+
+For your first local mission, create a root `.env` file from [.env.example](.env.example) and set `CYBERWAVE_API_KEY` to a key scoped to one workspace. You can also set it in the environment. Keep the key private.
+
+Choose **one** scene command. In a new workspace, the following creates the project, scene geometry and two twins, then downloads and checks the export.
+
+```powershell
+.\.venv\Scripts\python.exe -m relay_on_me.inspection02.sync --build
+```
+
+If the workspace already contains **Relay on Me - Inspection 02**, use this instead. It replaces `.dist/inspection02.zip`. Preserve the original separately if you need to replay the frozen study.
+
+```powershell
+.\.venv\Scripts\python.exe -m relay_on_me.inspection02.sync --export
+```
+
+With the archive in place, run the five reference controllers offline.
+
+```powershell
+.\.venv\Scripts\python.exe -m relay_on_me.inspection02.mission --seed 7
+```
+
+Open the printed `inspection02.html` to compare Direct, Return, Fixed, Deploy and Reactive. Each run stores its 10 Hz trace, summaries and JPEGs in `.dist/inspection02/`. In the dashboard, **Mission control** runs a single strategy, **Runs** opens recordings and **Telemetry** shows radio levels, transfer counters and CSV export. See [Inspection 02](guides/inspection02.md) for camera checks and manual driving.
+
+### Publish a map and run in Cyberwave
+
+1. In the [editor](http://127.0.0.1:8765/#editor), generate a **Custom V2** layout. Choose **Publish to Cyberwave** or enable automatic publication when saving a favorite.
+2. Wait for **Verified**, then select **Open in Cyberwave**. The server checks walls, panels and both starting poses against a fresh export. Publishing leaves cloud physics off.
+3. **Run AI mission · Paid** starts a billable simulation after confirmation. The runner checks camera mounts, follows MQTT pose feedback and requests shutdown at the end. Use **Stop mission** to end early and check that the instance stopped. Closing the tab leaves the controller running.
+4. Open [Mission replays](http://127.0.0.1:8765/pilot.html) on the machine that ran the mission. See [publication](guides/environments.md#publish-a-layout-to-cyberwave) and [cloud controls](guides/cloud-mission.md) for the full procedure.
+
+The repository includes code, protocols and results. Scene archives, recordings, keys and trained weights stay local. The frozen runner verifies the original archive and seed 7 State v3 update 400 against the [protocol](relay_on_me/learning/final_protocol.json). A new export or freshly trained policy can have a different hash. Use the local baselines and training path below if you only have a fresh clone.
+
+## How it works
+
+```mermaid
+flowchart LR
+    S["Scout · camera"] -->|"JPEG fragments"| R["Relay · mobile radio"]
+    R -->|"Forward"| B["Base · verify image"]
+    B -.->|"ACK"| R
+    R -.->|"ACK"| S
+```
+
+1. **Scout captures the evidence.** The controller visits A, B and C in order. It can take a picture while holding within 10 cm of a target. A pending transfer can continue while Scout moves.
+2. **Relay chooses where to help.** The [support action](relay_on_me/inspection02/state3.py) targets a site for the oldest unconfirmed panel or the next stop. When the route overlaps Scout’s path, Relay stages and waits for a fresh release message. The [corridor planner](relay_on_me/inspection02/corridor.py) computes the route and enforces the handoff.
+3. **The link can fail in either direction.** [Radio and transfer code](relay_on_me/radio.py) splits JPEGs into fragments of up to 1,150 bytes. Distance, walls and random losses affect the two forward hops and the return ACKs. Lost fragments are retried. The base checks CRC32 after reassembly. A file can be complete at the base while its ACK is still in flight.
+4. **Each robot acts locally.** [PeerState](relay_on_me/inspection02/peer.py) sends short messages at 2 Hz on a separate lossy channel. Payloads expire after 1.5 s. Each actor chooses a permitted high-level action at 1 Hz. A programmed navigator follows the waypoint at 10 Hz.
+
+### What the policies learn
+
+[Multi-Agent Proximal Policy Optimization (MAPPO)](guides/training.md) trains a separate actor for each rover. A centralized critic estimates both values during training using both observations, action masks and the three link probabilities. At execution each actor uses its own observation and permitted actions. Rewards favor confirmed images, on-site ACKs and finishing before the deadline. Waiting with an undelivered photo costs time.
+
+| Policy | Actor inputs | Decision interface |
+| --- | --- | --- |
+| [State v3](guides/state3.md) | Simulator pose, landmarks, local signals, peer messages and mission progress | Scout has 50 features and 4 actions. Relay has 70 features and 8 actions |
+| [Vision v4](guides/vision4.md) | Per-robot RGB encoder, noisy odometry and the [numeric features](guides/vision3.md) | Same roles. The Scout mask removes optional holds when it can progress and no ACK is pending |
+
+The versions differ in both sensing and action masks. Their score difference alone cannot isolate the effect of adding a camera.
+
+## Benchmarks
+
+### Unseen maps
+
+We froze [ten checkpoints and the evaluation protocol](relay_on_me/learning/final_protocol.json) before testing. Each policy ran on 30 new layouts from familiar families and 10 out-of-distribution (OOD) layouts. Each layout had three radio draws and five training seeds. That gives **1,200 local MuJoCo missions on 40 distinct maps**. The two policies faced matched cases.
+
+| Split | State v3 | Vision v4 | Both succeeded | Both failed |
+| --- | ---: | ---: | ---: | ---: |
+| Test | 407/450 (90.4%) | 411/450 (91.3%) | 397 | 29 |
+| OOD | 110/150 (73.3%) | 109/150 (72.7%) | 98 | 29 |
+
+![Mission completion by floor plan. Both policies finished every rectangle and square, but only 38 of 75 linked-room missions.](guides/mission-success.svg)
+
+**The most common failure was an incomplete transfer.** In 156 of 163 timeouts, Scout had already taken all three photos and the base was still missing data. Five missions missed a capture and two ran out of time waiting for the last ACK. The simulator recorded zero collisions.
+
+Both policies completed just **38/75** linked-room missions. Neither completed a single run on Warehouse 800001. The four-mission gap on test reversed by one mission on OOD. See the [full breakdown by layout, seed and failure stage](guides/final-evaluation.md).
+
+### Cyberwave demonstrations
+
+The frozen State v3 actor from training seed 7 ran on three custom layouts with 38 dB of simulated loss per wall. The numbers below use the mission clock. These demonstrations are separate from the test set.
+
+| Layout | Finish | Confirmed images | Confirmed at the panel |
+| --- | ---: | ---: | ---: |
+| Labyrinth | 86.0 s | 3/3 | 2 |
+| Industrial L | 82.6 s | 3/3 | 3 |
+| Warehouse U | 130.4 s | 3/3 | 1 |
+
+[Cloud run details](guides/cloud-mission.md#three-custom-maps-on-27-december-2026) include wall time, camera placement and shutdown checks.
+
+## Ablations
+
+### Does the trained Relay need to move?
+
+We kept the Scout weights and initial conditions fixed, reset the simulation and changed what Relay could do. Each condition used 20 development layouts × 3 radio draws × 5 training seeds. An on-site ACK means the receipt returned while Scout was still at that panel.
+
+| State v3 at execution | Missions completed | Photos confirmed | On-site ACKs |
+| --- | ---: | ---: | ---: |
+| Mobile Relay | **295/300** | **895/900** | **659** |
+| Parked at launch, radio active | 270/300 | 855/900 | 545 |
+| Mobile, optional support disabled | 268/300 | 850/900 | 560 |
+
+Movement recovered 27 missions and lost two relative to parking, a net **+8.33 percentage points**. All gains came from Warehouse 600002 and Office 603003. Both losses came from Labyrinth 601000. On the other 17 layouts the outcomes matched.
+
+The [same study](guides/cooperation.md) ran each scripted reference once on the 60 underlying cases. Scripted recovery completed **60/60**, Return 56, Fixed 42, Deploy 39, Reactive 35 and Direct 30. The results support moving Relay on specific maps. Scripted recovery remains a strong baseline.
+
+### Can retraining compensate?
+
+We trained each variant from scratch with three initializations. Removing crossing keeps reserved support destinations. Removing support also removes the associated crossing plan. Each column below has 180 missions per variant. The attenuation experiment used its own paired draws.
+
+| State v3 variant | Validation-selected | Final checkpoint | 12 dB per wall | 38 dB per wall |
+| --- | ---: | ---: | ---: | ---: |
+| Full | **174** | 156 | **176** | **168** |
+| No crossing | 167 | 160 | 168 | 150 |
+| No support | 164 | 160 | 163 | 153 |
+
+The full model led at validation selection. Both ablations finished four more missions than the full model at the last checkpoint. The conclusion depends on **when weights are selected**. See [retraining and stability](guides/stability.md) and [paired wall losses](guides/wall-loss.md).
+
+### Why change the Vision policy?
+
+In a [fixed-weight intervention](guides/vision4.md), removing unnecessary Scout waits raised Vision v3 from **220/300 to 284/300**. We then trained Vision v4 with the revised action mask. On [another 300 development cases](guides/vision4-comparison.md) the original v3 finished 219, v3 with the override 285, retrained v4 294 and State v3 292. State v3 still returned more receipts at the panels than Vision v4 (641 versus 592).
+
+## Train and evaluate
+
+With the Inspection 02 archive installed, try two CPU updates and compare the resulting policies. Use fresh experiment names on subsequent runs.
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install -r requirements-training.txt
+& $py -m relay_on_me.learning.train --name readme-state --mode state --state-version 3 --workers 2 --updates 2 --save-every 1 --eval-episodes 2 --device cpu
+& $py -m relay_on_me.learning.validation_report .dist/training/readme-state
+& $py -m relay_on_me.learning.evaluate --name readme-eval --workers 2 --count 2 .dist/training/readme-state/checkpoints/update-000001.pt .dist/training/readme-state/checkpoints/update-000002.pt
+```
+
+This small check runs 22 evaluation missions across two cases. Open [Training → Matched missions](http://127.0.0.1:8765/#training) or inspect `.dist/evaluations/readme-eval/missions.csv`. The two updates exercise the pipeline. The published policies used a 500,000-step training target.
+
+- [Train or resume](guides/training.md#train-and-resume) · [State v3 campaigns](guides/state3.md) · [Vision v4](guides/vision4.md) · [Windows CUDA](guides/cuda.md)
+- [Reproduce the cooperation study](guides/cooperation.md#reproduce-the-comparison) · [Frozen evaluation requirements](guides/final-evaluation.md#reproduce-the-frozen-comparison)
+
+Use train and eval for development. Keep the final test and OOD cases out of model selection.
+
+## Tests and source
+
+After installing the training dependencies, run the Python suite. The dashboard tests require Node.js 20.15 or later. The dashboard itself runs without Node.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+node --experimental-default-type=module --test tests/capture.mjs tests/cooperation_dashboard.mjs tests/publications.mjs
+```
+
+Some integration tests skip when local artifacts or hardware are unavailable. The tests do not require a paid simulation.
+
+| Directory | Contents |
+| --- | --- |
+| [inspection02](relay_on_me/inspection02/) | Scene generation, motion, communication, camera capture and Cyberwave control |
+| [learning](relay_on_me/learning/) | Actors, critic, MAPPO training, ablation studies and evaluation |
+| [dashboard](relay_on_me/dashboard/) | Local HTTP server, map editor, telemetry and replay |
+| [diagnostics](relay_on_me/diagnostics/) | [Playground](guides/playground.md), motion checks and position probes |
+| [inspection01](relay_on_me/inspection01/) | [Single-panel prototype](guides/inspection01.md) |
+| [tests](tests/) · [guides](guides/) | Automated checks, experiments and reproduction notes |
