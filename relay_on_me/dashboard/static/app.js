@@ -153,6 +153,7 @@ function show(title,html){
   modal.showModal()
 }
 $('help').onclick=()=>show('Using mission control',`
+  <p>Environments → Editor can publish the current geometry and both Beast starts to Cyberwave. Publishing does not start physics. Automatic publishing applies only when you save a favorite. Radio settings stay local.</p>
   <p>The map seed controls geometry within each family, split and generator configuration. The radio seed drives simulated shadowing and delivery attempts. Save edited layouts as favorites.</p>
   <p>Runs groups local recordings by layout. Benchmarks shows just the current or latest comparison. Telemetry follows Mission control. Cloud · SDK v0 uses a separate Cyberwave position stream or its recording.</p>
   <p>Select a site in Environments or edit a layout. Mission control uses the last valid selection. Choose a strategy and run a local mission, drive manually, or open a matching replay. Each mission starts from reset.</p>
@@ -165,6 +166,7 @@ $('expand').onclick=()=>$('viewer').classList.toggle('enlarged')
 all('[data-tab]').forEach(b=>b.onclick=()=>navigate(b.dataset.tab))
 window.addEventListener('hashchange',()=>{
   const name=location.hash.slice(1)||'mission'
+  if(name==='editor')return navigate(name)
   if(name==='demo'||name==='vision4')return openDemo(name)
   if(name!==tab&&all('[data-tab]').some(b=>b.dataset.tab===name))navigate(name)
 })
@@ -179,11 +181,11 @@ async function openDemo(name){
 function navigate(name,jobId){
   if(!selected)return
   pause();release()
-  tab=name
+  tab=name==='editor'?'maps':name
   if(tab==='maps'&&run?.id&&!run.environment)setupMission()
   if(tab!=='mission')$('viewer').classList.remove('enlarged')
   const demoHash=run?.demo?.phase==='after Relay'?(run.method==='state3'?'#demo':'#vision4'):''
-  history.replaceState(null,'',tab==='mission'?location.pathname+demoHash:'#'+tab)
+  history.replaceState(null,'',tab==='mission'?location.pathname+demoHash:'#'+name)
   for(const b of all('[data-tab]')){
     const selected=b.dataset.tab===tab
     $(b.dataset.tab).hidden=!selected
@@ -194,7 +196,7 @@ function navigate(name,jobId){
   $('meta').hidden=tab!=='mission'
   $('changeMap').hidden=tab!=='mission'
   document.querySelector('.actions').hidden=tab!=='mission'
-  maps.visible(tab==='maps')
+  maps.visible(tab==='maps',name==='editor')
   document.querySelector('.local').hidden=tab==='feedback'
   feedback(tab==='feedback',request)
   training(tab==='training')
@@ -573,7 +575,7 @@ async function init(){
   render=world($('scene'),catalog)
   setupMission()
   if(first==='demo'||first==='vision4')await openDemo(first)
-  if(['maps','runs','telemetry','feedback','training'].includes(first))navigate(first)
+  if(['maps','editor','runs','telemetry','feedback','training'].includes(first))navigate(first)
   if(warning||!catalog.control)notice(warning||'Local scene export required to drive or run a mission.')
 }
 init().catch(err=>notice(err.message))

@@ -68,6 +68,7 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
   }
   function switchPage(name){
     page=name
+    if(visible)history.replaceState(null,'',name==='designer'?'#editor':'#maps')
     tabs()
     if(name==='library')return
     const spec=current()
@@ -301,8 +302,12 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
       tabs()
     }catch(e){notice(e.message)}
   }
-  return {visible(value){
-    if(value&&!visible){page='library';open()}
-    visible=value;tabs()
+  return {async visible(value,editor=false){
+    const entering=value&&!visible
+    visible=value
+    if(entering)page='library'
+    tabs()
+    if(entering)await open()
+    if(visible&&editor&&library&&location.hash==='#editor')switchPage('designer')
   }}
 }
