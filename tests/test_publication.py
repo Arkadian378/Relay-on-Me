@@ -1,8 +1,12 @@
 import math
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from relay_on_me.inspection02.environments import build, generate
-from relay_on_me.inspection02.publication import geometry_id, scene_plan
+from relay_on_me.inspection02.publication import (
+    PublicationError, geometry_id, publish_scene, scene_plan,
+)
 from relay_on_me.inspection02.sync import verify_export
 from relay_on_me.inspection02.warehouse import ARCHIVE
 
@@ -38,3 +42,78 @@ class ScenePlanTest(unittest.TestCase):
         verify_export(data)
         with self.assertRaises(ValueError):
             verify_export(data, generate("warehouse", 7, version=2, shape="u"))
+
+
+class PublishTest(unittest.TestCase):
+    def setUp(self):
+        self.layout = generate("warehouse", 7, version=2, shape="u")
+        self.scenes = []
+        self.twins = []
+        cw = self.cw = Mock()
+        cw.workspaces.list.return_value = [SimpleNamespace(uuid="workspace")]
+        cw.projects.list.return_value = [SimpleNamespace(name="Relay on Me", uuid="project")]
+        cw.assets.get_by_registry_id.return_value = SimpleNamespace(uuid="beast")
+        cw.environments.list.return_value = self.scenes
+        cw.twins.list.return_value = self.twins
+        cw.environments.get.side_effect = lambda uid: self.scenes[0]
+        cw.environments.export_mujoco_scene.return_value = b"export"
+
+        def create(name, description, project_id):
+            scene = SimpleNamespace(name=name, description=description, project_uuid=project_id,
+                                    uuid="env", slug="team/envs/example", settings={},
+                                    has_running_simulation=False)
+            self.scenes.append(scene)
+            return scene
+
+        def twin(asset_id, environment_id, **params):
+            self.twins.append(SimpleNamespace(uuid=str(len(self.twins)), asset_uuid=asset_id,
+                                              environment_uuid=environment_id, **params))
+
+        def bulk(uid, batch):
+            self.scenes[0].settings["procedural_primitives"] = [
+                p.to_dict() for p in batch.procedural_primitives]
+
+        cw.environments.create.side_effect = create
+        cw.twins.create.side_effect = twin
+        self.batch = cw.api.src_app_api_environments_create_environment_procedural_primitives_bulk
+        self.batch.side_effect = bulk
+        check = patch("relay_on_me.inspection02.publication.verify_export")
+        self.check = check.start()
+        self.addCleanup(check.stop)
+
+    def publish(self):
+        return publish_scene(self.cw, self.layout, Mock())
+
+    def test_create_reuse_and_verify_without_starting_simulation(self):
+        self.assertFalse(self.publish()["reused"])
+        self.assertTrue(self.publish()["reused"])
+        self.cw.environments.create.assert_called_once()
+        self.assertEqual(self.cw.twins.create.call_count, 2)
+        self.batch.assert_called_once()
+        self.assertEqual(self.check.call_count, 2)
+        self.check.assert_called_with(b"export", self.layout)
+        self.assertFalse(self.cw.environments.simulations.mock_calls)
+
+    def test_retry_after_interrupted_upload(self):
+        bulk = self.batch.side_effect
+        self.batch.side_effect = TimeoutError
+        with self.assertRaises(TimeoutError):
+            self.publish()
+        self.batch.side_effect = bulk
+        self.assertFalse(self.publish()["reused"])
+        self.assertEqual(self.cw.twins.create.call_count, 2)
+        self.cw.environments.create.assert_called_once()
+
+    def test_refuse_unmanaged_active_or_modified_scenes(self):
+        self.publish()
+        scene = self.scenes[0]
+        for field, value in [("description", "other"), ("has_running_simulation", True),
+                             ("project_uuid", "other")]:
+            with patch.object(scene, field, value), self.assertRaises(PublicationError):
+                self.publish()
+        self.twins[0].rotation_z += .1
+        with self.assertRaises(PublicationError):
+            self.publish()
+        self.batch.assert_called_once()
+        self.assertEqual(self.cw.twins.create.call_count, 2)
+        self.cw.environments.create.assert_called_once()
