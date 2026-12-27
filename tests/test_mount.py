@@ -30,7 +30,7 @@ class MountTest(unittest.TestCase):
         self.cw.twins.update_sensor.side_effect = update
         self.cw.environments.export_mujoco_scene.side_effect = lambda _: self.positions.copy()
 
-    @patch.object(mount, "exported_mounts", side_effect=lambda data: data)
+    @patch.object(mount, "exported_mounts", side_effect=lambda data, layout: data)
     def test_check_apply_retry_restore(self, export):
         mount.configure(self.cw, self.pair)
         self.cw.twins.update_sensor.assert_not_called()
@@ -42,7 +42,7 @@ class MountTest(unittest.TestCase):
         self.assertEqual(set(self.positions.values()), {mount.STOCK})
         self.cw.environments.simulations.start.assert_not_called()
 
-    @patch.object(mount, "exported_mounts", side_effect=lambda data: data)
+    @patch.object(mount, "exported_mounts", side_effect=lambda data, layout: data)
     def test_no_changes_when_busy_or_unknown(self, export):
         self.scene.has_running_simulation = True
         with self.assertRaises(RuntimeError):

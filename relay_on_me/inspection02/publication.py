@@ -72,6 +72,27 @@ def _check_parts(parts, expected):
         raise PublicationError("Object names or colors have changed in Cyberwave.")
 
 
+def published_pair(cw, workspace, layout, publication):
+    """Resolve an existing editor scene without creating or replacing anything."""
+    ident = geometry_id(layout)
+    if (layout.spec["version"] != 2 or layout.spec["split"] != "custom"
+            or publication.get("status") != "verified" or publication["geometry_id"] != ident):
+        raise PublicationError("Choose a verified custom V2 map.")
+    project, = [p for p in cw.projects.list(workspace_id=workspace.uuid) if p.name == PROJECT]
+    marker = f"Relay on Me dashboard geometry {ident}"
+    match, = [s for s in cw.environments.list(project_id=project.uuid) if s.description == marker]
+    scene = _scene(cw, project.uuid, match.uuid, marker)
+    if publication["url"] != "https://cyberwave.com/"+(scene.slug or "environments/"+scene.uuid):
+        raise PublicationError("Scene link changed. Verify again.")
+    twins, objects = scene_plan(layout)
+    _check_parts((scene.settings or {}).get("procedural_primitives", []), objects)
+    items = cw.twins.list(environment_id=scene.uuid)
+    asset = cw.assets.get_by_registry_id(ASSET)
+    if _validate_twins(items, scene.uuid, asset.uuid, twins) != set(twins):
+        raise PublicationError("Missing rover. Verify again.")
+    return {t.name: t for t in items}
+
+
 def publish_scene(cw, layout, progress):
     """Create missing resources only in a tagged scene. Verify the resulting ZIP in memory."""
     ident = geometry_id(layout)

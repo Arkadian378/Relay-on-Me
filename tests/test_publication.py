@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 
 from relay_on_me.inspection02.environments import build, generate
 from relay_on_me.inspection02.publication import (
-    PublicationError, geometry_id, publish_scene, scene_plan,
+    PublicationError, geometry_id, publish_scene, published_pair, scene_plan,
 )
 from relay_on_me.inspection02.sync import verify_export
 from relay_on_me.inspection02.warehouse import ARCHIVE
@@ -83,6 +83,24 @@ class PublishTest(unittest.TestCase):
 
     def publish(self):
         return publish_scene(self.cw, self.layout, Mock())
+
+    def test_existing_mission_target_rechecks_link_twins_and_activity(self):
+        publication = dict(status="verified", **self.publish())
+        space, = self.cw.workspaces.list()
+        def resolve(**override):
+            return published_pair(self.cw, space, self.layout, publication | override)
+        self.assertEqual(set(resolve()), {"Scout", "Relay"})
+        for change in (dict(url="https://cyberwave.com/other"), dict(geometry_id="changed")):
+            with self.assertRaises(PublicationError):
+                resolve(**change)
+        self.scenes[0].has_running_simulation = True
+        with self.assertRaises(PublicationError):
+            resolve()
+        self.scenes[0].has_running_simulation = False
+        self.twins[0].position_y += .2
+        with self.assertRaises(PublicationError):
+            resolve()
+        self.assertFalse(self.cw.environments.simulations.mock_calls)
 
     def test_create_reuse_and_verify_without_starting_simulation(self):
         self.assertFalse(self.publish()["reused"])

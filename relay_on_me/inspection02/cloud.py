@@ -16,7 +16,8 @@ from relay_on_me.local_motion import HZ, ROLES
 from .autonomy import FeedbackMission
 from .demo import frozen_actor
 from .drive import DrivePair
-from .mount import exported_mounts
+from .mount import configure, exported_mounts, LENS_M
+from .publication import published_pair
 from .telemetry import PoseGuard
 from .warehouse import SCENE
 
@@ -112,33 +113,54 @@ def stop_instance(manager, scene, sim):
     return False
 
 
-def run(cw, actor, folder):
+def run(cw, actor, folder, *, layout=None, publication=None, cancel=None):
     if cw.config.runtime_mode != "simulation" or not cw.config.mqtt_use_tls:
         raise RuntimeError("Expected simulation and MQTT/TLS")
     workspace, = cw.workspaces.list()
-    pair = prepare(cw, workspace, cw.assets.get_by_registry_id(ASSET), False, SCENE)
+    if layout is None:
+        pair = prepare(cw, workspace, cw.assets.get_by_registry_id(ASSET), False, SCENE)
+    else:
+        pair = published_pair(cw, workspace, layout, publication)
     scene = pair["Scout"].environment_uuid
     manager = cw.environments.simulations
     pre = manager.preflight(scene, backend="mujoco")
     if not (pre.get("eligible") and pre.get("enabled")):
         raise RuntimeError("MuJoCo unavailable")
-    cameras = exported_mounts(cw.environments.export_mujoco_scene(scene))
+    if layout is None:
+        cameras = exported_mounts(cw.environments.export_mujoco_scene(scene))
+    else:
+        configure(cw, pair, LENS_M, layout=layout)
+        cameras = dict.fromkeys(ROLES, LENS_M)
     robots = {r: cw.twin(twin_id=pair[r].uuid) for r in ROLES}
     guard = PoseGuard()
     subscribe(cw.mqtt, pair, guard)
-    connected = lambda: bool(cw.mqtt.connected)
-    with FeedbackMission(actor, lambda env: camera(env, motors, guard, folder)) as env:
+    def connected():
+        return cw.mqtt.connected and not (cancel and cancel.is_set())
+    with FeedbackMission(actor, lambda env: camera(env, motors, guard, folder), layout) as env:
         if manager.get_active(scene) is not None or not connected():
             raise RuntimeError("Busy scene or MQTT unavailable")
         folder.mkdir(parents=True, exist_ok=False)
+        if layout is not None:
+            (folder/"layout.json").write_text(json.dumps(layout.geometry(), allow_nan=False),
+                                               encoding="utf-8")
         print("Starting", folder.name, flush=True)
         start = time.monotonic()
         motors = DrivePair(robots, connected, start+275)
         report = dict(backend="mujoco", policy="state3", radio="synthetic", limit_s=300,
                       camera_link_xyz_m=cameras, outcome="interrupted", stopped=False)
+        if layout is not None:
+            report.update(geometry_id=publication["geometry_id"], radio_config=layout.spec["radio"])
+        if not connected():
+            raise RuntimeError("Mission cancelled")
         sim = manager.start(scene, backend="mujoco", duration=300, stream_data=True)
         try:
-            sim.wait_until_active(timeout=100)
+            if cancel is None:
+                sim.wait_until_active(timeout=100)
+            else:
+                while sim.status != "running":
+                    if sim.is_terminal or time.monotonic()-start >= 100 or cancel.wait(.75):
+                        raise RuntimeError("Startup interrupted")
+                    sim.refresh()
             print("Active", sim.backend, flush=True)
             time.sleep(1)
             with motors:
@@ -158,7 +180,9 @@ def run(cw, actor, folder):
                     if tr.received is not None:
                         (folder/f"base_{panel}.jpg").write_bytes(tr.received)
             print(json.dumps(report), flush=True)
-            (folder/"report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+            tmp = folder/"report.tmp"
+            tmp.write_text(json.dumps(report, indent=2), encoding="utf-8")
+            tmp.replace(folder/"report.json")
         if not report["stopped"] or report["outcome"] != "success":
             raise SystemExit(1)
 

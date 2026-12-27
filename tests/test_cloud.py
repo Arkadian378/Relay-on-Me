@@ -52,6 +52,13 @@ class CloudTest(unittest.TestCase):
             cloud.run(self.cw, None, self.folder)
         self.manager.start.assert_not_called()
 
+    def test_cancel_before_billing(self):
+        cancel = Mock()
+        cancel.is_set.return_value = True
+        with self.assertRaises(RuntimeError):
+            cloud.run(self.cw, None, self.folder, cancel=cancel)
+        self.manager.start.assert_not_called()
+
     def test_single_start_and_cleanup_on_failure(self):
         self.control.side_effect = TimeoutError
         with self.assertRaises(TimeoutError):

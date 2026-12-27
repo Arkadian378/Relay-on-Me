@@ -47,8 +47,8 @@ def mounts(twins, pair):
     return result
 
 
-def exported_mounts(data):
-    verify_export(data)
+def exported_mounts(data, layout=None):
+    verify_export(data, layout)
     model, prefixes = load_scene(BytesIO(data))
     result = {}
     for role, prefix in prefixes.items():
@@ -59,7 +59,7 @@ def exported_mounts(data):
     return result
 
 
-def configure(cw, pair, target=None):
+def configure(cw, pair, target=None, *, layout=None):
     if target not in (None, STOCK, LENS_M):
         raise ValueError("Unknown camera preset")
     scene = pair["Scout"].environment_uuid
@@ -67,7 +67,7 @@ def configure(cw, pair, target=None):
         raise ValueError("Expected distinct twins in one scene")
     expected = mounts(cw.twins, pair)
     data = cw.environments.export_mujoco_scene(scene)
-    if exported_mounts(data) != expected:
+    if exported_mounts(data, layout) != expected:
         raise RuntimeError("Sensor configuration disagrees with exported cameras")
     print("Current camera positions in metres", expected, flush=True)
     if target is None or all(v == target for v in expected.values()):
@@ -76,7 +76,12 @@ def configure(cw, pair, target=None):
         if expected[role] == target:
             continue
         current = cw.environments.get(scene)
-        if (current.name != SCENE or current.has_running_simulation
+        if layout is None:
+            matches = current.name == SCENE
+        else:
+            from .publication import geometry_id
+            matches = current.description == "Relay on Me dashboard geometry "+geometry_id(layout)
+        if (not matches or current.has_running_simulation
                 or mounts(cw.twins, pair) != expected):
             raise RuntimeError("Scene is busy or configuration changed")
         cw.twins.update_sensor(pair[role].uuid, SENSOR,
@@ -87,7 +92,7 @@ def configure(cw, pair, target=None):
         print(role, "position verified", target, flush=True)
     for _ in range(3):
         data = cw.environments.export_mujoco_scene(scene)
-        if exported_mounts(data) == expected:
+        if exported_mounts(data, layout) == expected:
             print("Both cameras verified in the new Cyberwave export")
             return data
         time.sleep(2)
