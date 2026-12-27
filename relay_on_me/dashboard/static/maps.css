@@ -50,7 +50,9 @@
 #cloudMap label{border-top:1px solid var(--line);padding-top:10px}
 #cloudMap small{display:block;line-height:1.45;margin-top:5px}
 #cloudMapStatus[data-state=verified],#openCloudMap,#cloudSceneLink{color:var(--green)}
-#cloudSceneLink{display:inline-block;margin-top:8px}
+.cloudLinks{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}
+.cloudLinks a{color:var(--blue);font-weight:550;text-decoration:none}
+.cloudLinks a:hover{text-decoration:underline}
 #cloudMapStatus[data-state=failed]{color:#ff879e}
 #openCloudMap{font-weight:600;text-decoration:none;padding:9px 5px}
 #openCloudMap:hover{text-decoration:underline}

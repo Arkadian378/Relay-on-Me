@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relay on Me · Two-tab recording</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="capture.css">
+  <script type="module" src="capture.js"></script>
+</head>
+<body>
+<main class="wrap">
+  <div class="brand"><img src="mark.svg" alt="">Relay on Me</div>
+  <h1>Record two tabs</h1>
+  <p>Choose the Cyberwave scene and the matching Cloud monitor in separate browser tabs. Check both previews before recording. Keep the three windows visible for smooth updates.</p>
+  <div class="captureTools">
+    <button id="pickScene">1 · Select Cyberwave tab</button>
+    <button id="pickData">2 · Select dashboard tab</button>
+    <button class="primary" id="start" disabled>Start recording</button>
+    <button id="stop" disabled>Stop sharing</button>
+    <a id="download" hidden>Download WebM</a>
+  </div>
+  <p id="message" role="status">No audio or uploads. Recording includes everything visible in the selected tabs.</p>
+  <canvas id="output" width="1920" height="1080" aria-label="Side-by-side video preview"></canvas>
+  <p>The clock measures recording time. The two tabs may receive updates at different times. This tool does not launch a simulation or synchronize independent missions.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,9 @@
+main.wrap{max-width:1280px;margin:26px auto}
+.brand{margin-bottom:20px}
+p{color:#babdc9;line-height:1.55;max-width:96ch;margin:12px 0}
+.captureTools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px}
+#message{font-size:14px}
+#download,#message[data-state=ready]{color:var(--green)}
+#message[data-state=error]{color:#ff879e}
+#message[data-state=recording]{color:#ff5676}
+#output{width:100%;height:auto;border-radius:12px;border:1px solid var(--line);display:block}
