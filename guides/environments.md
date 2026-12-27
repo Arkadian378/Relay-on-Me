@@ -31,7 +31,7 @@ The geometry identifier depends on the physical objects and starting poses. Anot
 
 Select **Monitor positions** on a verified layout. The [Cloud panel](http://127.0.0.1:8765/#feedback) subscribes to this scene's two position topics and displays their arrival ages. **Disconnect** releases the subscription. The separate **Recording** view always refers to the Inspection 02 probe. With no position stream, expect missing data and a STOP indication. The guard reports a local decision and sends no commands.
 
-Open the corresponding Cyberwave scene in another tab. The dashboard neither launches cloud physics nor drives the remote twins. Cloud MuJoCo runs can incur charges. Use an authorized simulation if actual motion is needed.
+Open the corresponding Cyberwave scene in another tab. **Monitor positions** is passive. To drive the twins with State v3, use **Run AI mission · Paid** on a verified custom V2 map. This requires the frozen archive and checkpoint. The confirmation starts one [billable cloud mission](cloud-mission.md#run-from-the-editor) with a 300 s server limit. The dashboard opens the matching mission and records its trajectory automatically.
 
 In Chrome, use [Record two tabs](http://127.0.0.1:8765/capture.html) and select the Cyberwave tab, then the matching live dashboard tab. Verify the scene and both previews before starting. Arrange the three tabs in separate visible windows. Near-square source windows make better use of the side-by-side frame. Only share content suitable for the video.
 

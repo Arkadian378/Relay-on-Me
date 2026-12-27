@@ -1,4 +1,30 @@
-# Inspection 02 in Cyberwave
+# Autonomous inspections in Cyberwave
+
+## Run from the editor
+
+1. Prepare the frozen State v3 checkpoint and archive from the [offline demo](demo.md). Set the Cyberwave key for one workspace. Start `python -m relay_on_me.dashboard`.
+2. Select a custom V2 layout in the [editor](http://127.0.0.1:8765/#editor) and [publish it](environments.md#publish-a-layout-to-cyberwave). Publication and passive monitoring leave cloud physics off.
+3. With authorization for one paid simulation, select **Run AI mission · Paid** and check the map in the confirmation. The server verifies the project, tagged scene, twin starts, geometry and camera mounts. It moves stock lenses to the corrected position before starting MuJoCo. The 300 s server limit and shutdown checks also apply here.
+4. Follow the trajectory, link readings, JPEGs and acknowledgements in the mission tab. Use **Stop mission** for early shutdown. Closing a tab leaves the local controller running. Check the final instance status before starting another run.
+5. Open [Mission replays](http://127.0.0.1:8765/pilot.html) and select the recording. The speed selector supports 1×, 2×, 5× and 10× during playback only. Each run stores its own map, threshold, telemetry and photos. The separate two-tab recorder requires permission to share both tabs.
+
+## Three custom maps on 27 December 2026
+
+All three used map seed 7, radio seed 7, 38 dB wall loss and the same frozen State v3 policy. These are demonstration runs on custom maps. The final held-out comparison is unchanged.
+
+| Map and local replay | Mission clock | Wall time | Confirmed | ACKs at panel |
+| --- | ---: | ---: | ---: | ---: |
+| [Labyrinth](http://127.0.0.1:8765/pilot.html?id=pilot-20261227T121637Z) | 86.0 s | 100.41 s | 3/3 | 2 |
+| [Industrial L](http://127.0.0.1:8765/pilot.html?id=pilot-20261227T121858Z) | 82.6 s | 96.73 s | 3/3 | 3 |
+| [Warehouse U](http://127.0.0.1:8765/pilot.html?id=pilot-20261227T122105Z) | 130.4 s | 150.62 s | 3/3 | 1 |
+
+The service confirmed all three stops. The corrected Scout camera showed the lights in all nine cloud JPEGs. Every file received by the simulated base matched its original. In Warehouse U, Scout captured B at 55 s and C at 92 s. The acknowledgements arrived at 126 s and 130.4 s after the rovers moved back into range.
+
+## Two-minute presentation
+
+`python -m relay_on_me.inspection02.reel LABYRINTH_DIR INDUSTRIAL_DIR WAREHOUSE_DIR --screens SCREEN_DIR --output trailer.html` builds an offline HTML presentation. Supply the three recorded pilot directories in the order above. Each needs its report, layout, telemetry and original images. The builder checks confirmed files against the Scout copies and their recorded hashes. The setup section uses five 1920 × 1080 editor screenshots named `editor.jpg`, `labyrinth-preview.jpg`, `labyrinth-upload.jpg`, `labyrinth-saved.jpg` and `launch.jpg`. The presentation reconstructs rover motion from telemetry, shows the actual cloud photos and distinguishes local benchmarks. Space pauses and the arrow keys seek five seconds.
+
+## Original Inspection 02 run
 
 On 27 December 2026, two simulated UGV Beast twins completed one autonomous mission in hosted MuJoCo. A local process ran the frozen State v3 actors (seed 7, update 400), read the twins' SDK v0 positions and quaternions, and sent separate motion commands. Scout traveled 18.39 m and Relay traveled 7.34 m, calculated from sampled XY positions.
 
@@ -16,7 +42,7 @@ Cyberwave provided the physics, positions, rotations and three distinct JPEGs. T
 
 The first cloud run used the stock lenses. Afterwards, both Inspection 02 twins received a position override for `front_camera` on `camera_link`. The stock coordinates were (−58.3, 0, −10) mm. The new coordinates are (54, 0, 2) mm. Both quaternions and the 124.5° vertical field of view are unchanged. The catalog asset and other environments retain their own settings.
 
-The Cyberwave sensor API and fresh MuJoCo exports agreed on the new positions. We rendered both exports locally at the three recorded XY and yaw pairs, using settled local chassis heights and a 5 mm near plane. The original views included 94,494–94,498 pixels of the camera's own rover at 640 × 480. All six corrected views contained zero such pixels. The three Scout views show the indicator lights. These previews are local renders. A hosted run is needed to verify the next cloud JPEGs.
+The Cyberwave sensor API and fresh MuJoCo exports agreed on the new positions. We rendered both exports locally at the three recorded XY and yaw pairs, using settled local chassis heights and a 5 mm near plane. The original views included 94,494–94,498 pixels of the camera's own rover at 640 × 480. All six corrected views contained zero such pixels. The three Scout views show the indicator lights. The three subsequent cloud missions on custom maps also used this mount.
 
 Run `python -m relay_on_me.inspection02.mount` for a read-only check. Append `--preview .dist/runs/pilot-20261227T114210Z` with a completed mission folder to render both cameras at each recorded capture. The command writes previews to a new `.dist/runs/mount-<UTC>/` directory and keeps the frozen archive intact. Avoid overwriting `.dist/inspection02.zip` with a fresh export when reproducing the frozen evaluation.
 

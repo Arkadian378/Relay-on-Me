@@ -2,7 +2,7 @@
 
 Two UGV Beast twins inspect a warehouse in a Cyberwave environment. Local MuJoCo runs use simulated cameras and a synthetic radio model. The MAPPO trainer supports State and Vision policies, parallel rollouts and held-out evaluation. Physical Wi-Fi measurements remain future work.
 
-The [Cyberwave mission](guides/cloud-mission.md) ran frozen State v3 against both UGV Beast twins in hosted MuJoCo. All three Scout camera images reached the base through a simulated radio relay in 95.2 seconds on the mission clock. The separate [offline demo](guides/demo.md) starts both frozen policies from recorded Cyberwave positions.
+Frozen State v3 drove two UGV Beast twins through [three editor maps in Cyberwave](guides/cloud-mission.md). The base confirmed all nine camera images through the simulated radio relay. On Warehouse U, the second photo waited 71 seconds for confirmation. The separate [offline demo](guides/demo.md) starts both frozen policies from recorded Cyberwave positions.
 
 ## Repository layout
 
