@@ -38,7 +38,7 @@ The dashboard defaults to offline playback. **SDK v0** reads the latest compatib
 
 The watchdog checks local receipt age. A missing position, an age outside [0, 300) ms for either rover or a lost MQTT connection gives STOP. This provisional threshold is independent of the simulator's timestep. Arrival age excludes transit time before reception. Identical recorded arrival timestamps can represent different packets. The recorder already filters repeated source timestamps. During live monitoring only non-retained simulation positions with valid XYZ coordinates and increasing source timestamps refresh each rover.
 
-To passively observe an already running Inspection 02 simulation, launch the server with `python -m relay_on_me.dashboard --sdk-v0` and your configured Cyberwave key. This optional mode subscribes to the SDK v0 position topics over MQTT/TLS. It never starts physics, changes the scene or publishes motion commands. STOP on the dashboard reports the watchdog decision. Manual driving remains attached to the local MuJoCo scene. A future remote controller must apply the guard on every control tick and independently stop on loss of contact.
+To passively observe an already running Inspection 02 simulation, launch the server with `python -m relay_on_me.dashboard --sdk-v0` and your configured Cyberwave key. This optional mode subscribes to the SDK v0 position topics over MQTT/TLS. It never starts physics, changes the scene or publishes motion commands. STOP on the dashboard reports the watchdog decision. Manual driving remains attached to the local MuJoCo scene. The separate [cloud mission](cloud-mission.md) checks both position and rotation before issuing simulated commands.
 
 ## Strategies and assumptions
 

@@ -2,7 +2,7 @@
 
 Two UGV Beast twins inspect a warehouse in a Cyberwave environment. Local MuJoCo runs use simulated cameras and a synthetic radio model. The MAPPO trainer supports State and Vision policies, parallel rollouts and held-out evaluation. Physical Wi-Fi measurements remain future work.
 
-The [Inspection 02 demo](guides/demo.md) starts both frozen policies from recorded Cyberwave positions and saves a self-contained replay with decisions, link levels and received photos.
+The [Cyberwave mission](guides/cloud-mission.md) ran frozen State v3 against both UGV Beast twins in hosted MuJoCo. All three Scout camera images reached the base through a simulated radio relay in 95.2 seconds on the mission clock. The separate [offline demo](guides/demo.md) starts both frozen policies from recorded Cyberwave positions.
 
 ## Repository layout
 
@@ -72,6 +72,8 @@ With the local dependencies and scene export above, run
 
 Open [Mission control](http://127.0.0.1:8765/). The server binds to loopback only. No Node installation, external assets or cloud instance is needed. Stop it with Ctrl+C.
 
+Open [Cloud mission](http://127.0.0.1:8765/pilot.html) to view the latest local State v3 cloud log. The timeline shows measured positions and headings, requested motion, synthetic links and camera frames. Logs and photos stay on the machine that ran the mission.
+
 - **[Environments](http://127.0.0.1:8765/#maps)** groups the Library, Editor and Benchmarks. New selections start on Warehouse V2, U-shaped, seed 7. Choose from seven floor plans with planar Relay navigation or select V1 for the original lanes. The browser remembers the full selection across reloads. See [building and comparing maps](guides/environments.md).
 - **[Editor](http://127.0.0.1:8765/#editor)** can [publish a layout to Cyberwave](guides/environments.md#publish-a-layout-to-cyberwave), verify both Beast poses and reopen the same scene. Enable automatic publication on favorite saves if desired. Neither path starts cloud physics.
 - **Mission control** opens at the selected site's start positions. Pick a strategy, then **Run mission** to follow a single local simulation. Open a matching recording from the replay menu. Drag to orbit, Shift-drag to pan and scroll to zoom. Click the radio chart or scrub the timeline to inspect a sample. During replay the base shows only photos received by that time.
@@ -123,7 +125,7 @@ For an independent check, run `.\.venv\Scripts\python.exe -m relay_on_me.diagnos
 
 ## Optional cloud check
 
-Install `requirements-local.txt` before running the probe. For the separate **billable** Inspection 02 cloud check, see [cloud probe](relay_on_me/diagnostics/cloud_probe.py). Only `python -m relay_on_me.diagnostics.cloud_probe --start-billable` requests a new MuJoCo instance. It refuses to reuse an active session, sets a 300 s server limit and requests early shutdown after testing the two simulated rovers and Scout camera. Results go to `.dist/runs/cloud-<UTC>/`. The first run returned v0 positions for both robots. Inspect the saved JPEG before using it for navigation, as the centre of the first frame was obstructed.
+Install `requirements-local.txt` before running the probe. The [straight motion probe](relay_on_me/diagnostics/cloud_probe.py) and [State v3 mission](guides/cloud-mission.md) each request a new **billable** instance when invoked with `--start-billable`. Both refuse an active session, set a 300 s server limit and request early shutdown. The probe saves its data under `.dist/runs/cloud-<UTC>/`. The front camera is partially obstructed.
 
 ## Repeat the experiment locally
 

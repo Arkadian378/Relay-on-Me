@@ -1,6 +1,6 @@
 # Inspection 02 with recorded Cyberwave starts
 
-The two Beast twins start at XY coordinates recorded by the Cyberwave SDK v0 during a straight motion probe. The snapshot contains no heading. Both initial yaw angles are assumed to be zero. MuJoCo runs locally on the original Inspection 02 export with approximate wheels, adjusted cameras and synthetic radio. No command goes to a cloud twin. This demonstrates a local handoff from recorded positions. Live feedback control remains unverified.
+The two Beast twins start at XY coordinates recorded by the Cyberwave SDK v0 during a straight motion probe. The snapshot contains no heading. Both initial yaw angles are assumed to be zero. MuJoCo runs locally on the original Inspection 02 export with approximate wheels, adjusted cameras and synthetic radio. No command goes to a cloud twin. See the [separate Cyberwave mission](cloud-mission.md) for State v3 driving both twins with measured positions and headings.
 
 ## Run offline
 
