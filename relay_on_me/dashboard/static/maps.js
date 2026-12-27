@@ -44,7 +44,7 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
   let geo,library,tool='',undo=[],revision=0,visible=false,page='library',busy=false
   const post=(path,data)=>request('maps/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   const render=world($('preview'),null,'map')
-  const cloud=publications({request,post,byId:$})
+  const cloud=publications({request,post,byId:$,monitor:()=>go('feedback')})
   const batch=benchmarks({request,post,methods,table,replay,viewBatch,notice,families,mapName,manifest,shapes,context:()=>({library,s:geo?.spec})})
   function error(message=''){
     $('mapError').textContent=message
@@ -78,7 +78,7 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
   $('libraryTab').onclick=()=>switchPage('library')
   $('designerTab').onclick=$('editSelected').onclick=()=>switchPage('designer')
   $('benchmarkTab').onclick=()=>switchPage('benchmarks')
-  $('openSelected').onclick=go
+  $('openSelected').onclick=()=>go()
   function sites(){
     const spec=current(), saved=Object.entries(library.favorites)
     $('floorPlan').innerHTML=floorPlan(geometry())

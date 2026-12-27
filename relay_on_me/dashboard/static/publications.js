@@ -1,5 +1,6 @@
 // The server selects the workspace and project, and checks the exported geometry.
-export function publications({request,post,byId}){
+export function publications({request,post,byId,monitor}){
+  const watch=byId('monitorMap')
   const automatic=byId('autoPublish'),setting='relay.publishFavorites.v1'
   try{automatic.checked=localStorage.getItem(setting)==='yes'}catch{}
   function remember(enabled){
@@ -17,6 +18,9 @@ export function publications({request,post,byId}){
       (job.reused?'Reused':'Verified')+' · '+job.objects+' objects · Scout + Relay':
       job.message||'Create this layout with both rovers. Simulation stays off.'
     link.hidden=!verified
+    watch.hidden=!verified
+    watch.disabled=locked
+    watch.textContent='Monitor positions'
     if(verified)link.href=job.url
     else link.removeAttribute('href')
     button.textContent=active?'Publishing…':verified?'Verify again':job.status==='failed'?'Retry':'Publish to Cyberwave'
@@ -48,12 +52,31 @@ export function publications({request,post,byId}){
     }
   }
   button.onclick=()=>update(current,true)
+  watch.onclick=async()=>{
+    const token=revision
+    watch.disabled=true
+    watch.textContent='Connecting…'
+    try{
+      await post('monitor',{geometry_id:current.geometry_id})
+      if(token===revision)monitor()
+    }catch(error){
+      if(token===revision){
+        status.dataset.state='failed'
+        status.textContent=error.message
+      }
+    }finally{
+      if(token===revision){
+        watch.disabled=locked
+        watch.textContent='Monitor positions'
+      }
+    }
+  }
   return {
     load:preview=>update(preview),
     saved(preview,enabled){
       remember(enabled)
       if(enabled)return update(preview,true)
     },
-    lock(value){locked=value;button.disabled=locked||loading||!current}
+    lock(value){locked=value;button.disabled=locked||loading||!current;watch.disabled=locked}
   }
 }

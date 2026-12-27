@@ -28,7 +28,7 @@ let drive=null,pending=false,timer,brake=false
 all('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
 const training=trainingMonitor({request,table,methods,viewBatch:id=>navigate('runs',id)})
 const maps=initMaps({request,show,methods:controllers,table,notice,select:selectEnvironment,
-  current:()=>selected.spec,geometry:()=>selected,go:()=>navigate('mission'),viewBatch:id=>navigate('runs',id),
+  current:()=>selected.spec,geometry:()=>selected,go:(page='mission')=>navigate(page),viewBatch:id=>navigate('runs',id),
   replay:async id=>{
     catalog=await request('runs')
     const r=catalog.runs.find(r=>r.id===id)

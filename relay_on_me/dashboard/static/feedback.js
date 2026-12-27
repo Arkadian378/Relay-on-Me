@@ -2,7 +2,7 @@ import {$,icon} from './ui.js'
 import {surface,red,blue} from './scene.js'
 
 const roles=['Scout','Relay']
-let session=0, timer, replay, frames=[], cursor=0, limit, live, playing=false
+let session=0, timer, replay, frames=[], cursor=0, limit, live, playing=false, publication
 const fmt=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):'—'
 const cards=roles.map((name,i)=>`<div class="pose" style="--role:${i?blue:red}">
   <div class="heading"><h2>${icon('rover')}${name}</h2><strong id="health${name}"></strong></div>
@@ -110,6 +110,12 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&!live)paus
 function selectMode(isLive,request){
   const token=++session
   pause();live=isLive;frames=[];cursor=0
+  const scene=live&&publication
+  $('cloudScene').textContent=scene?scene.name:'Cyberwave simulation · Inspection 02'
+  $('cloudSceneLink').hidden=!scene
+  if(scene)$('cloudSceneLink').href=scene.url
+  $('cloudInfo').textContent=live?'Read-only monitor. Start physics separately in Cyberwave to receive positions.':
+    'Recorded positions from Inspection 02. This recording is independent of the selected editor layout.'
   $('cloudMode').textContent=live?'SDK v0 · Live position stream':'SDK v0 · Recorded positions'
   $('cloudBadge').textContent=live?'Live · Read only':replay?'Recording':'No recording'
   $('recordedV0').classList.toggle('active',!live)
@@ -139,6 +145,9 @@ function selectMode(isLive,request){
       const started=performance.now()
       const f=await request('v0/live',{signal:AbortSignal.timeout(300)})
       if(session!==token)return
+      if((f.geometry_id??null)!==(publication?.geometry_id??null)){
+        return feedback(true,request)
+      }
       if(performance.now()-started>=f.limit_ms)throw Error('Delayed response')
       limit=f.limit_ms
       $('cloudBadge').textContent=f.connected?'Live · Read only':'Disconnected'
@@ -163,6 +172,7 @@ export async function feedback(visible,request){
   const token=++session
   pause()
   if(!visible)return
+  $('cloudSceneLink').hidden=$('disconnectMap').hidden=true
   $('cloudMode').textContent='SDK v0 positions'
   $('cloudBadge').textContent='Loading…'
   $('v0Source').textContent='Loading position logs…'
@@ -172,6 +182,17 @@ export async function feedback(visible,request){
     const data=await request('v0')
     if(token!==session)return
     replay=data.recording
+    publication=data.publication
+    $('disconnectMap').hidden=!publication
+    $('disconnectMap').onclick=async()=>{
+      const disconnect=++session
+      pause()
+      try{
+        await request('maps/monitor',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({geometry_id:null})})
+        if(session===disconnect)feedback(true,request)
+      }catch(error){if(session===disconnect)$('v0Source').textContent=error.message}
+    }
     $('recordedV0').disabled=!replay
     $('liveV0').disabled=!data.live
     $('liveV0').title=data.live?'Passive MQTT monitor':'Start the server with --sdk-v0 for passive monitoring'

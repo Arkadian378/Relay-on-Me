@@ -4,12 +4,25 @@ import {publications} from '../relay_on_me/dashboard/static/publications.js'
 
 const preview={geometry_id:'abc',spec:{family:'office',seed:7}}
 const verified={geometry_id:'abc',status:'verified',url:'https://cyberwave.com/test/envs/map',objects:31}
-function controls(request,post){
+function controls(request,post,monitor){
   const elements={}
   const byId=id=>elements[id]??={dataset:{},removeAttribute(name){delete this[name]}}
-  const cloud=publications({request,post,byId})
+  const cloud=publications({request,post,byId,monitor})
   return {cloud,...elements}
 }
+
+test('a verified layout can open its own passive monitor',async()=>{
+  let opened=false
+  const {cloud,monitorMap}=controls(async()=>verified,async(path,data)=>{
+    assert.equal(path,'monitor')
+    assert.deepEqual(data,{geometry_id:preview.geometry_id})
+  },()=>{opened=true})
+  await cloud.load(preview)
+  assert.equal(monitorMap.hidden,false)
+  await monitorMap.onclick()
+  assert.equal(opened,true)
+  assert.equal(monitorMap.disabled,false)
+})
 
 test('opening a layout reads the cached link without publishing', async()=>{
   const {cloud,openCloudMap,publishMap}=controls(async()=>verified,assert.fail)
