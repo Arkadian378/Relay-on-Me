@@ -161,11 +161,14 @@ function runCut(t,i,span){
   }
 }
 function liveView(t,im,screen){
-  shotBG(im)
   if(screen){
-    lower('CYBERWAVE    /    WORKSPACE RECORDING','Inside the simulation.',
-      'The two Beast twins share the same floor plan, obstacles and inspection points.',t)
+    bar(0,0,1920,1080,ink)
+    const s=Math.min(1920/im.width,1080/im.height)
+    ctx.drawImage(im,(1920-im.width*s)/2,0,im.width*s,im.height*s)
+    lower('CYBERWAVE    /    WORKSPACE RECORDING','Labyrinth is ready in Cyberwave.',
+      'The dashboard placed 27 objects and two Beast robots at the chosen coordinates.',t)
   }else{
+    shotBG(im)
     tag('CYBERWAVE    /    3D REPLAY OF EXPORTED MODEL')
     lower('LABYRINTH    /    27 FIXED OBJECTS','The same layout in Cyberwave.',
       'Both Beast twins start at the positions and headings chosen in the editor.',t)

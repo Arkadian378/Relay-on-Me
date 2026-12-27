@@ -24,6 +24,17 @@ The service confirmed all three stops. The corrected Scout camera showed the lig
 
 `python -m relay_on_me.inspection02.reel LABYRINTH_DIR INDUSTRIAL_DIR WAREHOUSE_DIR --screens SCREEN_DIR --output trailer.html` builds an offline HTML presentation. Supply the three recorded pilot directories in the order above. Each needs its report, layout, telemetry and original images. The builder checks confirmed files against the Scout copies and their recorded hashes. The setup section uses five 1920 × 1080 editor screenshots named `editor.jpg`, `labyrinth-preview.jpg`, `labyrinth-upload.jpg`, `labyrinth-saved.jpg` and `launch.jpg`. The presentation reconstructs rover motion from telemetry, shows the actual cloud photos and distinguishes local benchmarks. Space pauses and the arrow keys seek five seconds.
 
+### Extended film
+
+The film follows one photograph from the Scout camera to the base. Warehouse U panel B took 71 mission seconds to confirm. The editor recording shows the published Labyrinth layout before simulation. Close-ups use the exported MuJoCo model with colored bodies to identify the roles. The three accelerated replays use recorded positions, simulated radio and original camera images. The final score bars refer to the separate [local evaluation](final-evaluation.md).
+
+For offline video production, append `--director` to the build command and open the HTML with `#render`. The builder checks map IDs and all capture and confirmation times against the three December runs before enabling the extended captions. The normal HTML player retains the two-minute edit.
+
+1. Call `await window.sources({a, b, c})` with three image data URLs in Labyrinth, Industrial, Warehouse order.
+2. Call `await window.director(t, level, raw, screen)` once per frame. The return value is a base64 JPEG at 1920 × 1080. Use seconds in the interval [0, 152.64) and an audio amplitude between zero and one.
+3. Supply a bare base64 JPEG as `raw` for the Scout close-up (9.08–14.98 s), panel approach (14.98–20.76 s), Relay close-up (20.76–26.53 s) and Labyrinth view (43.31–50.06 s). Use an empty string elsewhere. Set `screen` to true only for an actual recording of the Cyberwave editor in the last interval. The default caption identifies a 3D reconstruction.
+4. Encode the frames and add the soundtrack separately. Keep workspace recordings, scene assets, photos and music local.
+
 ## Original Inspection 02 run
 
 On 27 December 2026, two simulated UGV Beast twins completed one autonomous mission in hosted MuJoCo. A local process ran the frozen State v3 actors (seed 7, update 400), read the twins' SDK v0 positions and quaternions, and sent separate motion commands. Scout traveled 18.39 m and Relay traveled 7.34 m, calculated from sampled XY positions.
