@@ -1,13 +1,20 @@
 """Check or reposition the two Inspection 02 front cameras without starting physics."""
 import argparse
+from datetime import datetime, timezone
 from io import BytesIO
+import json
 import logging
 import math
+from pathlib import Path
 import time
 
+import mujoco as mj
+
+from relay_on_me import ROOT
 from relay_on_me.diagnostics.playground import ASSET, playground_client, prepare
 from relay_on_me.local_motion import ROLES, load_scene
-from .camera import LENS_M
+from .camera import LENS_M, _render_settings, inspection_frame, self_pixels
+from .physics import configure_drive
 from .sync import verify_export
 from .warehouse import SCENE
 
@@ -87,19 +94,58 @@ def configure(cw, pair, target=None):
     raise RuntimeError("Camera settings saved but new export not confirmed")
 
 
+def preview(data, recording, output):
+    """Render the exported cameras at recorded XY/yaw. Never substitute a local lens."""
+    events = json.loads((recording/"report.json").read_bytes())["events"]
+    poses = {r["t"]: r["poses"] for r in map(json.loads,
+             (recording/"trace.jsonl").read_bytes().splitlines())}
+    frames = {panel: poses[events[panel]["capture"]] for panel in "ABC"}
+    model, prefixes = load_scene(BytesIO(data))
+    configure_drive(model)
+    _render_settings(model)
+    state = mj.MjData(model)
+    mj.mj_step(model, state, nstep=round(1/model.opt.timestep))
+    output.mkdir(parents=True, exist_ok=False)
+    counts = {}
+    with mj.Renderer(model, height=480, width=640) as renderer:
+        for panel, pair in frames.items():
+            for role in ROLES:
+                x, y, yaw = pair[role]
+                if not all(map(math.isfinite, (x, y, yaw))):
+                    raise ValueError("Invalid recorded pose")
+                q = state.joint(prefixes[role]+"spawn").qpos
+                q[:2] = x, y
+                q[3:7] = math.cos(yaw/2), 0., 0., math.sin(yaw/2)
+            mj.mj_forward(model, state)
+            for role, prefix in prefixes.items():
+                key = f"{panel}_{role}"
+                counts[key] = self_pixels(renderer, model, state, prefix)
+                (output/f"local_{key}.jpg").write_bytes(inspection_frame(renderer, state, prefix))
+    summary = dict(source="local render of Cyberwave export", recording=recording.name,
+                   camera_link_xyz_m=exported_mounts(data), self_pixels=counts)
+    (output/"preview.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return counts
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="Move the lenses outside the turret")
     mode.add_argument("--restore", action="store_true", help="Restore stock lens coordinates")
+    parser.add_argument("--preview", type=Path, metavar="PILOT_DIR",
+                        help="Render local views at the recorded capture positions")
     args = parser.parse_args()
     cw = playground_client()
     try:
         space, = cw.workspaces.list()
         pair = prepare(cw, space, cw.assets.get_by_registry_id(ASSET), False, SCENE)
-        configure(cw, pair, LENS_M if args.apply else STOCK if args.restore else None)
+        data = configure(cw, pair, LENS_M if args.apply else STOCK if args.restore else None)
     finally:
         cw.disconnect()
+    if args.preview:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        folder = ROOT/".dist/runs"/f"mount-{stamp}"
+        print(folder, preview(data, args.preview, folder))
 
 
 if __name__ == "__main__":
