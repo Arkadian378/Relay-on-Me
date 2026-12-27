@@ -1,6 +1,7 @@
 """Create or download Inspection 02 in Cyberwave without starting cloud physics."""
 import argparse
 import logging
+import math
 from io import BytesIO
 
 import mujoco as mj
@@ -14,23 +15,27 @@ from relay_on_me.local_motion import load_scene
 from relay_on_me.inspection02.warehouse import ARCHIVE, SCENE, boxes, objects
 
 
-def verify_export(data):
+def verify_export(data, layout=None):
     """Validate all boxes and both initial positions before replacing the local ZIP."""
     model, prefixes = load_scene(BytesIO(data))
     state = mj.MjData(model)
     mj.mj_forward(model, state)
-    for role, y in START_Y.items():
-        xyz = state.body(prefixes[role] + "base_footprint").xpos
-        if not np.allclose(xyz, [0, y, 0.05], atol=1e-5):
-            raise SystemExit(f"Unexpected spawn for {role}: {xyz}")
+    spawns = layout.spawns if layout else {r: (0, y, 0) for r, y in START_Y.items()}
+    for role, (x, y, yaw) in spawns.items():
+        body = state.body(prefixes[role] + "base_footprint")
+        rotation = [math.cos(yaw/2), 0, 0, math.sin(yaw/2)]
+        if (not np.allclose(body.xpos, [x, y, 0.05], atol=1e-5, rtol=0)
+                or not any(np.allclose(sign*body.xquat, rotation, atol=1e-5, rtol=0)
+                           for sign in (-1, 1))):
+            raise ValueError(f"Unexpected position or heading for {role}")
     indices = set(np.flatnonzero(model.geom_type == mj.mjtGeom.mjGEOM_BOX))
-    for name, pos, size, _ in boxes():
+    for name, pos, size, _ in layout.boxes if layout else boxes():
         matches = [i for i in indices if np.allclose(state.geom_xpos[i], pos)
                    and np.allclose(2*model.geom_size[i], size)
                    and np.allclose(state.geom_xmat[i], np.eye(3).ravel())]
         # Cyberwave exports separate visual and collision boxes per primitive.
         if len(matches) != 2 or {int(model.geom_group[i]) for i in matches} != {2, 3}:
-            raise SystemExit(f"Unexpected geometry for {name} in the Cyberwave export.")
+            raise ValueError(f"Unexpected geometry for {name} in the Cyberwave export.")
         indices.difference_update(matches)
 
 

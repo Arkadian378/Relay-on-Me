@@ -42,8 +42,8 @@ def boxes(walls=WALLS, base=BASE, panels=PANELS):
                    (0.11, 0.05, 0.13), light)
 
 
-def objects():
-    for name, xyz, (w, d, h), color in boxes():
+def objects(geometry=None):
+    for name, xyz, (w, d, h), color in boxes() if geometry is None else geometry:
         yield Primitive(name=name, template_key="cyberwave/box", position=Position(list(xyz)),
                         fixed_base=True, parameters=dict(color=color, width=w, depth=d, height=h))
 
