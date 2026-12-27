@@ -265,19 +265,28 @@ export function initMaps({request,show,methods,table,notice,select,current,geome
     if(key)load(library.favorites[key].spec,'new',key)
   }
   $('saveMap').onclick=()=>{
-    const id=$('favorites').value
+    const id=$('favorites').value,preview=geo
     show('Favorite environment','<form id="favoriteForm"><input required maxlength="60" aria-label="Name" id="favoriteName">'+
-      '<button class="primary">Save</button>'+(id?'<button type="button" id="removeMap">Remove</button>':'')+'</form>')
+      '<button class="primary">Save</button>'+(id?'<button type="button" id="removeMap">Remove</button>':'')+
+      '<label><input id="savePublish" type="checkbox">Publish saved favorites to Cyberwave</label>'+
+      '<small>Remembered in this browser. Removing a favorite only removes the local copy.</small></form>')
+    $('savePublish').checked=$('autoPublish').checked
     const input=$('favoriteName')
     input.value=library.favorites[id]?.name||mapName(geo.spec)
     input.select()
+    let saving=false
     async function save(remove){
+      if(saving)return
+      saving=true
+      const auto=$('savePublish').checked
       try{
         const name=input.value.trim()
-        library.favorites=await post(remove?'remove':'save',remove?{id}:{name,spec:geo.spec})
+        library.favorites=await post(remove?'remove':'save',remove?{id}:{name,spec:preview.spec})
         favorites(remove?'':Object.keys(library.favorites).find(k=>library.favorites[k].name===name))
         document.querySelector('dialog').close()
+        if(!remove)cloud.saved(preview,auto)
       }catch(e){input.setCustomValidity(e.message);input.reportValidity()}
+      finally{saving=false}
     }
     input.oninput=()=>input.setCustomValidity('')
     $('favoriteForm').onsubmit=e=>{e.preventDefault();save(false)}

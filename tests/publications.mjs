@@ -51,3 +51,24 @@ test('an earlier response cannot attach its URL to another map',async()=>{
   assert.equal(openCloudMap.href,undefined)
   assert.equal(publishMap.textContent,'Publish to Cyberwave')
 })
+
+test('auto publication is opt-in and only runs on save, even after reload',async()=>{
+  const saved=new Map()
+  globalThis.localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v)}
+  try{
+    const posts=[]
+    const make=()=>controls(async()=>({geometry_id:'abc',status:'local'}),
+      async(path,data)=>{posts.push(data);return verified})
+    const first=make()
+    assert.equal(first.autoPublish.checked,false)
+    await first.cloud.saved(preview,false)
+    await first.cloud.saved(preview,true)
+    const second=make()
+    assert.equal(second.autoPublish.checked,true)
+    await second.cloud.load(preview)
+    assert.deepEqual(posts,[preview])
+    await second.cloud.saved(preview,false)
+    assert.equal(make().autoPublish.checked,false)
+    assert.equal(posts.length,1)
+  }finally{delete globalThis.localStorage}
+})

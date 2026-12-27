@@ -1,5 +1,12 @@
 // The server selects the workspace and project, and checks the exported geometry.
 export function publications({request,post,byId}){
+  const automatic=byId('autoPublish'),setting='relay.publishFavorites.v1'
+  try{automatic.checked=localStorage.getItem(setting)==='yes'}catch{}
+  function remember(enabled){
+    automatic.checked=enabled
+    try{localStorage.setItem(setting,enabled?'yes':'no')}catch{}
+  }
+  automatic.onchange=()=>remember(automatic.checked)
   const button=byId('publishMap'),link=byId('openCloudMap'),status=byId('cloudMapStatus')
   let current=null,revision=0,timer,locked=false,loading=false
   function display(job){
@@ -43,7 +50,10 @@ export function publications({request,post,byId}){
   button.onclick=()=>update(current,true)
   return {
     load:preview=>update(preview),
-    publish:preview=>update(preview,true),
+    saved(preview,enabled){
+      remember(enabled)
+      if(enabled)return update(preview,true)
+    },
     lock(value){locked=value;button.disabled=locked||loading||!current}
   }
 }
