@@ -21,6 +21,9 @@ nav,#scale{position:absolute;left:15px;bottom:15px;gap:4px}
 button{font:inherit;background:#262934;border:1px solid #3c404d;color:inherit;padding:7px 12px;border-radius:8px;cursor:pointer}
 button:hover,.active{background:#444859}
 #play{background:#ea2853;border:none;font-weight:bold;min-width:85px}
+select{background:#262934;color:inherit;border:1px solid #444859;padding:7px;border-radius:8px;font:inherit;max-width:100%}
+#halt{background:#c3193d}
+@media(max-width:600px){.transport{flex-wrap:wrap}.transport input{order:4;flex-basis:100%}}
 input{flex:1;min-width:50px;accent-color:#ed345b;cursor:pointer}
 output,.pair span,.radio b{font:16px Consolas,monospace}
 output{min-width:76px;text-align:right}

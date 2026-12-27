@@ -10,13 +10,15 @@
 <body>
   <header>
     <a href="/#feedback"><img src="mark.svg" alt=""> Relay on Me</a>
+    <select id="archive" aria-label="Recorded missions"><option>Mission history</option></select>
     <span id="source">Cyberwave · MuJoCo</span>
+    <button id="halt" hidden>Stop mission</button>
     <a href="capture.html">Record two tabs ↗</a>
   </header>
   <main>
     <section>
       <div class="title"><div><small>State v3 &nbsp; / &nbsp; Cyberwave MuJoCo</small>
-        <h1>Inspection 02</h1></div><strong id="score">0 / 3 ACK</strong></div>
+        <h1 id="site">Mission control</h1></div><strong id="score">0 / 3 ACK</strong></div>
       <div class="stage">
         <canvas id="scene" aria-label="Recorded rover positions"></canvas>
         <nav><button id="orbit" class="active">Orbit</button><button id="top">Top</button>
@@ -25,6 +27,10 @@
         <div id="scale">1 m</div>
       </div>
       <div class="transport"><button id="play" disabled>Replay</button>
+        <select id="speed" aria-label="Playback speed" disabled>
+          <option value="1">1×</option><option value="2">2×</option>
+          <option value="5">5×</option><option value="10">10×</option>
+        </select>
         <input type="range" min="0" max="0" id="time" aria-label="Mission time">
         <output id="clock">0.0 s</output></div>
     </section>

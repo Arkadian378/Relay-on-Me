@@ -4,6 +4,30 @@ import {publications} from '../relay_on_me/dashboard/static/publications.js'
 
 const preview={geometry_id:'abc',spec:{family:'office',seed:7}}
 const verified={geometry_id:'abc',status:'verified',url:'https://cyberwave.com/test/envs/map',objects:31}
+
+test('only an explicitly confirmed custom V2 preview can launch a billable mission',async()=>{
+  const posts=[]
+  const {cloud,runPilot}=controls(async()=>verified,async(path,data)=>{
+    posts.push({path,data})
+    return {id:'pilot-1'}
+  })
+  const spec={...preview.spec,version:2,split:'custom'}
+  await cloud.load(preview)
+  assert.equal(runPilot.hidden,true)
+  await cloud.load({...preview,spec})
+  assert.equal(runPilot.hidden,false)
+  try{
+    globalThis.confirm=()=>false
+    await runPilot.onclick()
+    assert.equal(posts.length,0)
+    globalThis.confirm=()=>true
+    let url
+    globalThis.location={assign:value=>{url=value}}
+    await runPilot.onclick()
+    assert.deepEqual(posts,[{path:'pilot',data:{geometry_id:'abc',spec,billable:true}}])
+    assert.equal(url,'pilot.html?id=pilot-1')
+  }finally{delete globalThis.confirm;delete globalThis.location}
+})
 function controls(request,post,monitor){
   const elements={}
   const byId=id=>elements[id]??={dataset:{},removeAttribute(name){delete this[name]}}

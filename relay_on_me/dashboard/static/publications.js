@@ -1,6 +1,8 @@
 // The server selects the workspace and project, and checks the exported geometry.
 export function publications({request,post,byId,monitor}){
   const watch=byId('monitorMap')
+  const fly=byId('runPilot'),viewer=byId('pilotLink')
+  let starting=false
   const automatic=byId('autoPublish'),setting='relay.publishFavorites.v1'
   try{automatic.checked=localStorage.getItem(setting)==='yes'}catch{}
   function remember(enabled){
@@ -19,6 +21,8 @@ export function publications({request,post,byId,monitor}){
       job.message||'Create this layout with both rovers. Simulation stays off.'
     link.hidden=!verified
     watch.hidden=!verified
+    fly.hidden=!verified||current?.spec.version!==2||current.spec.split!=='custom'
+    fly.disabled=locked||starting
     watch.disabled=locked
     watch.textContent='Monitor positions'
     if(verified)link.href=job.url
@@ -52,6 +56,26 @@ export function publications({request,post,byId,monitor}){
     }
   }
   button.onclick=()=>update(current,true)
+  fly.onclick=async()=>{
+    if(starting||locked||fly.hidden||!current)return
+    const {spec,geometry_id}=current
+    if(!confirm('Start one paid Cyberwave MuJoCo mission on '+spec.family+' '+spec.shape+
+      ' · seed '+spec.seed+'? This checks and adjusts both front cameras, drives the two simulated Beast twins and saves the replay locally. Server limit 5 minutes.'))return
+    starting=true
+    fly.disabled=true
+    try{
+      const job=await post('pilot',{spec,geometry_id,billable:true})
+      viewer.href='pilot.html?id='+encodeURIComponent(job.id)
+      viewer.textContent='Follow mission ↗'
+      location.assign(viewer.href)
+    }catch(error){
+      status.dataset.state='failed'
+      status.textContent=error.message
+    }finally{
+      starting=false
+      fly.disabled=locked
+    }
+  }
   watch.onclick=async()=>{
     const token=revision
     watch.disabled=true
@@ -77,6 +101,6 @@ export function publications({request,post,byId,monitor}){
       remember(enabled)
       if(enabled)return update(preview,true)
     },
-    lock(value){locked=value;button.disabled=locked||loading||!current;watch.disabled=locked}
+    lock(value){locked=value;button.disabled=locked||loading||!current;watch.disabled=locked;fly.disabled=locked||starting}
   }
 }
