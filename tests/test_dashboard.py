@@ -43,6 +43,22 @@ class DashboardTest(unittest.TestCase):
         finally:
             client.close()
 
+    def test_pilot_reads_only_complete_rows_and_indexed_frames(self):
+        self.request("/api/pilot", 404)
+        folder = self.root.parent/"runs"/"pilot-20261227T114210Z"
+        folder.mkdir(parents=True)
+        (folder/"trace.jsonl").write_bytes(b'{"t":0}\n{"t":0.1}\n{"t":')
+        (folder/"scout_A.jpg").write_bytes(b"jpeg")
+        view = self.request("/api/pilot?offset=1")
+        self.assertEqual(view["rows"], [{"t":.1}])
+        self.assertIsNone(view["report"])
+        self.assertEqual(self.request("/api/pilot/image?panel=A"), b"jpeg")
+        self.request("/api/pilot/image?panel=../A", 400)
+        self.request("/api/pilot?id=..", 404)
+        self.request("/api/pilot?offset=-1", 400)
+        (folder/"report.json").write_text('{"stopped":true}')
+        self.assertTrue(self.request("/api/pilot")["report"]["stopped"])
+
     def test_evaluation_summary_and_mission_export(self):
         root = self.root.parent/"evaluations"/"state-01"
         root.mkdir(parents=True)

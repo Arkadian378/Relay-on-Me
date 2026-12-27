@@ -189,6 +189,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def api(self, path, params):
         server = self.server
+        if path in ("/api/pilot", "/api/pilot/image"):
+            return self.pilot(path, params)
         if path == "/api/training":
             return self.json(monitor(server.root.parent, params))
         if path == "/api/training/missions.csv":
@@ -237,6 +239,34 @@ class Handler(BaseHTTPRequestHandler):
             if image.resolve() == image and image.is_file():
                 return self.send(image.read_bytes(), "image/jpeg")
         self.json({"error": "Recording not found"}, 404)
+
+    def pilot(self, path, params):
+        root = self.server.root.parent/"runs"
+        runs = {f.name: f for f in sorted(root.glob("pilot-*"), reverse=True)
+                if re.fullmatch(r"pilot-\d{8}T\d{6}Z", f.name) and f.resolve() == f
+                and f.is_dir() and not any(p.is_symlink() for p in f.iterdir())}
+        folder = runs.get(params.get("id", next(iter(runs), "")))
+        if not folder:
+            return self.json({"error": "No cloud mission recorded"}, 404)
+        if path.endswith("/image"):
+            panel = params["panel"]
+            if panel not in PANELS:
+                raise ValueError
+            image = folder/f"scout_{panel}.jpg"
+            if image.resolve() == image and image.is_file():
+                return self.send(image.read_bytes(), "image/jpeg")
+            return self.json({"error": "No cloud frame"}, 404)
+        report = folder/"report.json"
+        trace = folder/"trace.jsonl"
+        offset = int(params.get("offset", 0))
+        if offset < 0:
+            raise ValueError
+        # A concurrent writer may still be flushing the final line.
+        lines = trace.read_bytes().split(b"\n")[:-1] if trace.is_file() else []
+        rows = [json.loads(line) for line in lines[offset:]]
+        return self.json(dict(id=folder.name, rows=rows, boxes=list(boxes()), base=BASE,
+                              panels=PANELS, report=json.loads(report.read_bytes())
+                              if report.is_file() else None))
 
     def body_json(self, limit):
         size = int(self.headers["Content-Length"])
