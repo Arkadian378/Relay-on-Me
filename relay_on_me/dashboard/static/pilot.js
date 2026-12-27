@@ -2,6 +2,7 @@ import {world} from './scene.js'
 const el=id=>document.getElementById(id)
 const rows=[],cards={},panels=['A','B','C']
 let id,draw,playing=false,finished=false,index=0,start,animation
+const selected=new URLSearchParams(location.search).get('id')
 for(const p of panels){
   const btn=document.createElement('button')
   btn.disabled=true
@@ -63,7 +64,9 @@ el('play').onclick=()=>{
 el('time').oninput=e=>seek(Number(e.target.value))
 async function update(){
   try{
-    const response=await fetch('/api/pilot?offset='+rows.length+(id?'&id='+id:''))
+    const params=new URLSearchParams({offset:rows.length})
+    if(id||selected)params.set('id',id||selected)
+    const response=await fetch('/api/pilot?'+params)
     if(!response.ok)throw Error()
     const data=await response.json()
     id=data.id
@@ -72,6 +75,10 @@ async function update(){
     const report=data.report
     if(report){
       finished=true
+      const mount=report.camera_link_xyz_m?.Scout
+      el('mount').textContent=mount?.[0]===.054&&mount?.[2]===.002
+        ?'Scout camera mounted ahead of the turret.'
+        :'Stock mount. The rover partially obstructs the lens.'
       if(rows.length&&report.elapsed_s>rows.at(-1).t){
         rows.push({...rows.at(-1),t:report.elapsed_s,scout:report.poses.Scout,relay:report.poses.Relay,
           drives:{Scout:['stop',0,0],Relay:['stop',0,0]},events:report.events})

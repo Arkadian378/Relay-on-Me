@@ -16,7 +16,7 @@ from relay_on_me.local_motion import HZ, ROLES
 from .autonomy import FeedbackMission
 from .demo import frozen_actor
 from .drive import DrivePair
-from .sync import verify_export
+from .mount import exported_mounts
 from .telemetry import PoseGuard
 from .warehouse import SCENE
 
@@ -122,7 +122,7 @@ def run(cw, actor, folder):
     pre = manager.preflight(scene, backend="mujoco")
     if not (pre.get("eligible") and pre.get("enabled")):
         raise RuntimeError("MuJoCo unavailable")
-    verify_export(cw.environments.export_mujoco_scene(scene))
+    cameras = exported_mounts(cw.environments.export_mujoco_scene(scene))
     robots = {r: cw.twin(twin_id=pair[r].uuid) for r in ROLES}
     guard = PoseGuard()
     subscribe(cw.mqtt, pair, guard)
@@ -135,7 +135,7 @@ def run(cw, actor, folder):
         start = time.monotonic()
         motors = DrivePair(robots, connected, start+275)
         report = dict(backend="mujoco", policy="state3", radio="synthetic", limit_s=300,
-                      outcome="interrupted", stopped=False)
+                      camera_link_xyz_m=cameras, outcome="interrupted", stopped=False)
         sim = manager.start(scene, backend="mujoco", duration=300, stream_data=True)
         try:
             sim.wait_until_active(timeout=100)

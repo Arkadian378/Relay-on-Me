@@ -25,11 +25,12 @@ class CloudTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.folder = Path(temp.name)/"pilot"
         pair = {r: Mock(environment_uuid="scene") for r in cloud.ROLES}
-        for key in ["prepare", "verify_export", "FeedbackMission", "subscribe", "control"]:
+        for key in ["prepare", "exported_mounts", "FeedbackMission", "subscribe", "control"]:
             p = patch.object(cloud, key)
             self.addCleanup(p.stop)
             setattr(self, key, p.start())
         self.prepare.return_value = pair
+        self.exported_mounts.return_value = {r: [.054, 0., .002] for r in cloud.ROLES}
         self.FeedbackMission.return_value.__enter__.return_value = object()
 
     def test_existing_simulation_left_alone(self):
@@ -45,6 +46,12 @@ class CloudTest(unittest.TestCase):
             cloud.run(self.cw, None, self.folder)
         self.manager.start.assert_not_called()
 
+    def test_unknown_mount_fails_before_start(self):
+        self.exported_mounts.side_effect = ValueError
+        with self.assertRaises(ValueError):
+            cloud.run(self.cw, None, self.folder)
+        self.manager.start.assert_not_called()
+
     def test_single_start_and_cleanup_on_failure(self):
         self.control.side_effect = TimeoutError
         with self.assertRaises(TimeoutError):
@@ -55,6 +62,7 @@ class CloudTest(unittest.TestCase):
         self.assertEqual(self.cw.twin.return_value.locomotion.stop.call_count, 2)
         report = json.loads((self.folder/"report.json").read_bytes())
         self.assertTrue(report["stopped"])
+        self.assertEqual(report["camera_link_xyz_m"], self.exported_mounts.return_value)
         self.assertEqual(report["outcome"], "interrupted")
 
     @patch.object(cloud.time, "sleep")
