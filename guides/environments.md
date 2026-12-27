@@ -1,6 +1,6 @@
 # Dashboard environments
 
-Start the [dashboard](../README.md#local-dashboard) with a local Inspection 02 or Playground export. Generating a map changes only the local preview. Publishing creates a separate Cyberwave environment. The original archive and Inspection 02 stay unchanged.
+Start the [dashboard](../README.md#local-dashboard) to preview and edit maps offline. Driving and running local missions require an Inspection 02 or Playground export. Publishing creates a separate Cyberwave environment. The original archive and Inspection 02 stay unchanged.
 
 ## Pick or build a map
 
