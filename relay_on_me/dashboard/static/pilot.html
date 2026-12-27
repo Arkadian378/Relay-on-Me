@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inspection 02 · Cyberwave | Relay on Me</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="pilot.css">
+</head>
+<body>
+  <header>
+    <a href="/#feedback"><img src="mark.svg" alt=""> Relay on Me</a>
+    <span id="source">Cyberwave · MuJoCo</span>
+    <a href="capture.html">Record two tabs ↗</a>
+  </header>
+  <main>
+    <section>
+      <div class="title"><div><small>State v3 &nbsp; / &nbsp; Cyberwave MuJoCo</small>
+        <h1>Inspection 02</h1></div><strong id="score">0 / 3 ACK</strong></div>
+      <div class="stage">
+        <canvas id="scene" aria-label="Recorded rover positions"></canvas>
+        <nav><button id="orbit" class="active">Orbit</button><button id="top">Top</button>
+          <button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button>
+          <button id="home">Reset</button></nav>
+        <div id="scale">1 m</div>
+      </div>
+      <div class="transport"><button id="play" disabled>Replay</button>
+        <input type="range" min="0" max="0" id="time" aria-label="Mission time">
+        <output id="clock">0.0 s</output></div>
+    </section>
+    <aside>
+      <small>Motion commands</small>
+      <div class="pair"><b>Scout</b><span id="Scout">—</span></div>
+      <div class="pair"><b>Relay</b><span id="Relay">—</span></div>
+      <small>Synthetic radio · dBm</small>
+      <div class="radio"><div>Scout → Relay<b id="sr">—</b></div>
+        <div>Relay → Base<b id="rb">—</b></div><div>Direct<b id="sb">—</b></div></div>
+      <small>Scout camera · Cloud JPEG</small>
+      <div id="photos"></div>
+      <p>Part of the rover obstructs the lens. Select a photo to jump to its capture.</p>
+    </aside>
+  </main>
+  <footer><span id="run">Waiting for the mission log</span><span id="status"></span></footer>
+  <script type="module" src="pilot.js"></script>
+</body>
+</html>
