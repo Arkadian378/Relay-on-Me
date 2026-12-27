@@ -31,3 +31,7 @@ At 38 dB per wall and radio seed 7, State v3 chose `probe3` first in both runs. 
 | After Relay | Vision v4 | 22.6 s | 68.6 s | 114.6 s |
 
 These are simulated times on one demo scene. See the [separate evaluation](final-evaluation.md) for generalization. The sparse snapshots and the position arrivals in `poses.json` have different clocks. The latter lack yaw and do not show the Relay's full motion. They cannot establish closed-loop latency or validate live steering.
+
+## Portable presentation
+
+Run `python -m relay_on_me.inspection02.showcase PATH_TO_STATE3_FOLDER` on a successful default recording. Open the resulting `showcase.html` in Chrome and press **Play**. The file embeds the scene renderer, trajectory, radio levels, and three received images. It plays offline at the 10 Hz recording rate and includes English captions. The closing comparison uses the [300 paired development missions](cooperation.md) and [frozen test and OOD results](final-evaluation.md) separately. It is independent of the single replay shown.

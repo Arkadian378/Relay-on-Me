@@ -4,9 +4,27 @@ import tempfile
 import unittest
 
 from relay_on_me.inspection02.replay import build_replay, recorded_run
+from relay_on_me.inspection02.showcase import build_showcase
+from unittest.mock import patch
 
 
 class ReplayTest(unittest.TestCase):
+    def test_showcase_is_portable_and_rejects_unconfirmed_photos(self):
+        run = dict(method="state3", outcome="success", hz=10, elapsed_s=.1, deadline_s=180,
+                   demo=dict(live=False, physics="local MuJoCo", radio="synthetic",
+                             assumed_yaw_rad=0, phase="after Relay", recording="</script>"),
+                   events={p: dict(image="YWJj", confirmed=.1) for p in "ABC"},
+                   radio=dict(wall_db=38), samples=[[0], [.1]])
+        with tempfile.TemporaryDirectory() as tmp, patch(
+                "relay_on_me.inspection02.showcase.recorded_run", return_value=run):
+            page = build_showcase(Path(tmp)).read_text(encoding="utf-8")
+            self.assertIn("export function world(", page)
+            self.assertNotIn("/*RECORDING*/null", page)
+            self.assertEqual(page.count("</script>"), 1)
+            del run["events"]["C"]["confirmed"]
+            with self.assertRaises(ValueError):
+                build_showcase(Path(tmp))
+
     def test_only_received_images_and_demo_commands_are_embedded(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)/"state3"

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay on Me · Inspection 02</title>
+<style>
+body{background:#07090e;color:white;font:16px "Segoe UI",sans-serif;margin:0;display:grid;place-items:center;min-height:100vh}
+main{width:min(100vw,168vh)}#film{width:100%;display:block}
+footer{display:flex;align-items:center;gap:18px;padding:12px 3%}
+input{flex:1;accent-color:#fc385d}button{border:none;background:#f32954;color:white;border-radius:6px;padding:8px 18px;font:inherit}
+#map{position:fixed;left:-2000px;top:0;width:846px;height:492px}
+</style>
+<main><canvas id="film" width="1280" height="720" aria-label="Recorded State v3 warehouse inspection"></canvas>
+<footer><button id="play">Play</button><input id="seek" aria-label="Presentation time" type="range" min="0" value="0" step="1"><output id="time"></output></footer></main>
+<canvas id="map"></canvas>
+<script type="module">
+/*SCENE*/
+const {run,geometry}=/*RECORDING*/null
+for(const id of ['scale','plus','minus','home','top','orbit']){
+  const el=document.createElement('span');el.id=id;document.body.appendChild(el)
+}
+const canvas=document.querySelector('#film'),ctx=canvas.getContext('2d')
+const map=document.querySelector('#map'),render=world(map,geometry)
+const rows=run.samples.map(s=>({t:s[0],scout:s.slice(1,4),relay:s.slice(4,7),
+  links:{sr:{dbm:s[8]},rb:{dbm:s[9]}},progress:s[10],policy:s[11]}))
+const panels=Object.keys(run.events),photos={}
+await Promise.all(panels.map(async p=>{
+  const img=photos[p]=new Image()
+  img.src='data:image/jpeg;base64,'+run.events[p].image
+  await img.decode()
+}))
+const ink='#f5f7fc',muted='#a3aec2',green='#59e3ba',bg='#0b0e15'
+function text(value,x,y,size,color=ink,weight=500,align='left'){
+  ctx.fillStyle=color;ctx.font=weight+' '+size+'px "Segoe UI", sans-serif'
+  ctx.textAlign=align;ctx.fillText(value,x,y)
+}
+function block(x,y,w,h,fill,r=10){rect(ctx,x,y,w,h,r,fill)}
+function clock(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
+const lead=80,finish=lead+rows.length-1,count=finish+160
+const [a,b,c]=panels.map(p=>run.events[p])
+function caption(t){
+  if(t<a.capture-8)return 'The Scout visits three panels. The Relay keeps a radio path open to the base.'
+  if(t<a.capture)return 'Each rover chooses a goal once per second using its own observations.'
+  if(t<a.confirmed)return 'The Scout sends photo A in fragments. The Relay forwards them to the base.'
+  if(t<a.confirmed+9)return 'The base confirmed photo A. The Scout can leave the first aisle.'
+  if(t<b.capture-20)return 'The two rovers exchange position and intent twice a second when the link allows.'
+  if(t<b.capture-9)return 'The radio model accounts for distance, walls, shadowing and packet loss.'
+  if(t<b.capture)return 'The Relay can reposition while the Scout approaches panel B.'
+  if(t<b.confirmed)return 'Each photo needs its own acknowledgement before the deadline.'
+  if(t<b.confirmed+10)return 'Two images confirmed. The last panel is farthest from the base.'
+  if(t<c.capture-16)return 'Both policies learned together. Each rover now acts from local information.'
+  if(t<c.capture-7)return 'The Relay needs a usable link to both the Scout and the base.'
+  if(t<c.capture)return 'The Scout turns into the final aisle for the third image.'
+  if(t<c.confirmed)return 'The base checks the last image before returning its acknowledgement.'
+  return 'All three photos confirmed in '+t.toFixed(1)+' simulated seconds, within the 180-second limit.'
+}
+function draw(frame){
+  ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720)
+  text('Relay on Me',36,53,32,ink,700)
+  text('INSPECTION 02     /     CYBERWAVE SIMULATION TRACK',263,50,16,muted,600)
+  text('MAPPO   /   STATE v3',1242,50,18,blue,650,'right')
+  if(frame>=finish+55){
+    text('How much did movement help?',56,163,49,ink,700)
+    text('300 paired development missions with the same Scout weights and radio seeds',58,209,24,muted)
+    for(const [i,name,n,color] of [[0,'Mobile Relay',295,green],[1,'Parked Relay',270,blue]]){
+      const y=275+i*83
+      text(name,60,y+23,24)
+      block(285,y,755,28,'#242b39',5);block(285,y,755*n/300,28,color,5)
+      text(n+' / 300',1210,y+23,25,color,700,'right')
+    }
+    text('The mobile Relay recovered 27 missions and lost 2. Gains came from two of 20 layouts.',58,461,24)
+    text('SEPARATE EVALUATION   /   STATE v3',58,539,17,muted,600)
+    text('407 / 450 on new test maps',58,595,31,ink,650)
+    text('110 / 150 on unfamiliar geometries',610,595,31,ink,650)
+    text('Local MuJoCo   ·   Synthetic radio   ·   github.com/Arkadian378/Relay-on-Me',58,675,21,muted)
+    return
+  }
+  const index=Math.max(0,Math.min(rows.length-1,frame-lead)),row=rows[index],t=row.t
+  const acks=panels.filter(p=>t>=run.events[p].confirmed)
+  block(32,86,846,492,'#131822')
+  render({rows,index,limit:run.radio.midpoint_dbm,acks})
+  ctx.drawImage(map,32,86,846,492)
+  text('LOCAL MUJOCO   /   SYNTHETIC RADIO',53,119,15,muted,650)
+  text(t.toFixed(1)+' / 180 s',857,120,19,ink,650,'right')
+  text('Scout → Relay   '+row.links.sr.dbm.toFixed(1)+' dBm',52,558,19,red,600)
+  text('Relay → Base   '+row.links.rb.dbm.toFixed(1)+' dBm',366,558,19,blue,600)
+  text('38 dB / wall',856,558,17,muted,500,'right')
+  text('Base inbox',914,118,26,ink,650)
+  text(acks.length+' / 3 ACK',1243,118,21,green,650,'right')
+  panels.forEach((p,i)=>{
+    const e=run.events[p],y=143+148*i
+    block(902,y,346,136,'#171e2b')
+    block(916,y+14,144,108,'#242d40',5)
+    if(t>=e.received)ctx.drawImage(photos[p],916,y+14,144,108)
+    else text(p,988,y+82,42,'#7987a1',700,'center')
+    text('Panel '+p,1078,y+42,22,ink,650)
+    const confirmed=t>=e.confirmed
+    const status=confirmed?'Confirmed':t>=e.received?'Received':t>=e.capture?'Transmitting':'Pending'
+    text(status,1078,y+75,19,confirmed?green:muted,600)
+    if(confirmed)text('ACK   '+e.confirmed.toFixed(1)+' s',1078,y+105,17,muted)
+    else if(t>=e.capture)text(row.progress[p][0]+' / '+e.chunks+' parts',1078,y+105,17,muted)
+  })
+  block(32,605,1216,3,'#222b39',1)
+  if(t>0)block(32,605,1216*t/run.elapsed_s,3,green,1)
+  const intro=frame<lead
+  text(intro?'RECORDED START   /   CYBERWAVE SDK v0':acks.length===3?'MISSION COMPLETE':'MISSION REPLAY   /   1×',36,645,16,green,650)
+  text(intro?'Cyberwave supplied both starting positions. We assumed zero heading and simulated motion locally.':caption(t),36,687,24,ink,550)
+}
+const play=document.querySelector('#play'),seek=document.querySelector('#seek'),time=document.querySelector('#time')
+let origin,playing=false,position=0
+seek.max=count-1
+function show(n){
+  position=n;seek.value=n;draw(n)
+  time.textContent=clock(n/10)+' / '+clock(count/10)
+}
+function pause(){playing=false;play.textContent='Play'}
+function animate(now){
+  if(!playing)return
+  const n=Math.max(0,Math.min(count-1,Math.floor((now-origin)/100)))
+  if(n!==position)show(n)
+  if(n===count-1)pause()
+  else requestAnimationFrame(animate)
+}
+play.onclick=()=>{
+  if(playing)return pause()
+  if(position===count-1)show(0)
+  playing=true;origin=performance.now()-position*100;play.textContent='Pause'
+  requestAnimationFrame(animate)
+}
+seek.oninput=()=>{pause();show(+seek.value)}
+show(0)
+window.showcase={canvas,draw,count}
+</script>
+</html>
