@@ -11,11 +11,11 @@ from relay_on_me.inspection02.mission import DEADLINE
 from relay_on_me.inspection02.physics import WHEEL_TORQUE_NM
 from relay_on_me.inspection02.warehouse import ARCHIVE
 from relay_on_me.local_motion import HZ
+from .artifacts import PROTOCOL, checkpoint
 from .cooperation import record
 from .evaluate import digest, policies, write_json
 from .vision_sweep import episodes
 
-PROTOCOL = Path(__file__).with_name("final_protocol.json")
 SEEDS = (7, 42, 123, 456, 789)
 ARMS = (("vision4", "vision", 4), ("state3", "state", 3))
 SIZES = {"test": 30, "ood": 10}
@@ -52,11 +52,6 @@ def frozen():
     if fingerprint(cases) != cfg["cases_sha256"]:
         raise ValueError("Held-out scenario manifest changed")
     return dict(cfg, cases=cases)
-
-
-def checkpoint(arm, seed, source):
-    name = f"update-{source['update']:06d}.pt"
-    return ROOT/".dist"/"training"/f"{arm}-500k-{seed}"/"checkpoints"/name
 
 
 def load(cfg):
