@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from relay_on_me.inspection02.reel import recording
+from relay_on_me.inspection02.reel import FILM_CUES, SCREENS, build, recording
 
 
 class ReelTest(unittest.TestCase):
@@ -42,3 +42,33 @@ class ReelTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.load()
             path.write_bytes(self.photo)
+
+    def test_extended_edit_uses_recorded_timing_only(self):
+        folders = []
+        for name, (geometry_id, elapsed, times) in zip(
+                ("labyrinth", "industrial", "warehouse"), FILM_CUES):
+            folder = self.folder/name
+            folder.mkdir()
+            folders.append(folder)
+            (folder/"layout.json").write_text(json.dumps({"spec": {"family": name}}))
+            events = {}
+            for panel, (capture, confirmed) in zip("ABC", times):
+                events[panel] = self.report["events"]["A"] | dict(capture=capture, confirmed=confirmed)
+                for side in ("scout", "base"):
+                    (folder/f"{side}_{panel}.jpg").write_bytes(self.photo)
+            report = self.report | dict(geometry_id=geometry_id, elapsed_s=elapsed, events=events, confirmed=3)
+            (folder/"report.json").write_text(json.dumps(report))
+            (folder/"trace.jsonl").write_text("\n".join(
+                json.dumps(dict(poses=report["poses"], t=i/10, links={}))
+                for i in range(round(10*elapsed))))
+        for name in SCREENS:
+            (self.folder/f"{name}.jpg").write_bytes(self.photo)
+        out = self.folder/"film.html"
+        build(folders, self.folder, out, director=True)
+        self.assertIn("window.director=", out.read_text(encoding="utf-8"))
+        report["events"]["B"]["confirmed"] -= 1
+        (folders[-1]/"report.json").write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError, "Extended captions"):
+            build(folders, self.folder, out, director=True)
+        build(folders, self.folder, out)
+        self.assertNotIn("window.director=", out.read_text(encoding="utf-8"))

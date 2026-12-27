@@ -1,4 +1,4 @@
-"""Build a self-contained two-minute presentation from three recorded cloud runs."""
+"""Build a two-minute presentation with optional offline film rendering hooks."""
 import argparse
 import base64
 import hashlib
@@ -8,6 +8,19 @@ from pathlib import Path
 from relay_on_me import ROOT
 
 SCREENS = ("editor", "labyrinth-preview", "labyrinth-upload", "labyrinth-saved", "launch")
+
+# The extended edit describes specific frames, wall crossings and ACK delays.
+FILM_CUES = (
+    ("472e357937ef88e0", 86.0, ((28, 31.2), (57, 63.4), (82, 86))),
+    ("ded2b0ab1396002c", 82.6, ((16, 19.6), (42, 45.2), (79, 82.6))),
+    ("4d4ef7c1c0df02a0", 130.4, ((14, 17.2), (55, 126), (92, 130.4))),
+)
+
+
+def film_cues(report):
+    events = [report["events"].get(p, {}) for p in "ABC"]
+    return (report.get("geometry_id"), report["elapsed_s"],
+            tuple((e.get("capture"), e.get("confirmed")) for e in events))
 
 
 def jpeg(path):
@@ -46,7 +59,7 @@ def recording(folder):
     return dict(geometry=geometry, report=report, photos=photos, rows=rows)
 
 
-def build(folders, screens, output):
+def build(folders, screens, output, *, director=False):
     missions = list(map(recording, folders))
     if [m["geometry"]["spec"]["family"] for m in missions] != ["labyrinth", "industrial", "warehouse"]:
         raise ValueError("Expected Labyrinth, Industrial and Warehouse in that order")
@@ -54,6 +67,10 @@ def build(folders, screens, output):
     payload = json.dumps(data, allow_nan=False, separators=(",", ":")).replace("<", "\\u003c")
     scene = (ROOT/"relay_on_me/dashboard/static/scene.js").read_text(encoding="utf-8")
     script = Path(__file__).with_name("reel.js").read_text(encoding="utf-8")
+    if director:
+        if tuple(film_cues(m["report"]) for m in missions) != FILM_CUES:
+            raise ValueError("Extended captions require the three December 27 demo runs")
+        script += "\n" + Path(__file__).with_name("director.js").read_text(encoding="utf-8")
     output.write_text("""<!doctype html><html lang="en"><meta charset="utf-8">
 <title>Relay on Me · Cyberwave</title>
 <style>body{background:#090c12;margin:0;display:grid;place-items:center;height:100vh;overflow:hidden}
@@ -70,5 +87,6 @@ if __name__ == "__main__":
     parser.add_argument("folders", type=Path, nargs=3)
     parser.add_argument("--screens", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--director", action="store_true", help="Include the extended offline frame renderer")
     args = parser.parse_args()
-    build(args.folders, args.screens, args.output)
+    build(args.folders, args.screens, args.output, director=args.director)

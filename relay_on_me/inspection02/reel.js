@@ -116,10 +116,10 @@ function editor(t){
     ctx.arc(a,b,24+(u-2)*23,0,PI*2);ctx.stroke()
   }
 }
-function mission(t,i){
+function mission(t,i,cut={}){
   const m=reel.missions[i],r=m.report
-  const length=i===2?28:20
-  const elapsed=Math.min(r.elapsed_s,r.elapsed_s*t/(length-1.6))
+  const length=cut.duration??(i===2?28:20)
+  const elapsed=cut.elapsed??Math.min(r.elapsed_s,r.elapsed_s*t/(length-1.6))
   const index=Math.min(m.rows.length-1,Math.floor(elapsed*10+.00001)),row=m.rows[index]
   const events=Object.entries(r.events).filter(([,e])=>e.capture<=elapsed)
   const acks=events.filter(([,e])=>e.confirmed<=elapsed).map(([p])=>p)
@@ -130,7 +130,7 @@ function mission(t,i){
   txt('STATE V3     /     MAP SEED 7',80,257,25,grey,600,'left',true)
   const done=elapsed>=r.elapsed_s
   txt(elapsed.toFixed(1)+' s',1264,210,48,white,650,'right',true)
-  txt(done?r.outcome.toUpperCase(): (r.elapsed_s/(length-1.6)).toFixed(1)+'×   PLAYBACK',1264,255,24,mint,600,'right',true)
+  txt(done?r.outcome.toUpperCase():cut.speed??(r.elapsed_s/(length-1.6)).toFixed(1)+'×   PLAYBACK',1264,255,24,mint,600,'right',true)
   display({rows:m.rows,index,geometry:m.geometry,acks,limit:-72,angle:.28*cos(t*.16+i),elevation:.84+.16*sin(.26*t+i)})
   ctx.save()
   const z=1+.09*ease(t/1.5)*(1-ease((t-4)/2))
@@ -157,7 +157,7 @@ function mission(t,i){
     const sent=events.some(([k])=>k===p),ok=acks.includes(p)
     const col=ok?mint:sent?'#ffbf6a':grey
     bar(x+168*j,632,154,54,ok?'#16352f':'#222b3c',10)
-    txt(p+'  '+(ok?'ACK':sent?'SENT':'—'),x+168*j+77,668,26,col,700,'center',true)
+    txt(p+'  '+(ok?'ACK':sent?'WAIT':'—'),x+168*j+77,668,26,col,700,'center',true)
   }
   txt('SYNTHETIC RADIO    /    dBm',x,747,23,grey,600,'left',true)
   for(const [j,k] of ['sr','rb','sb'].entries()){
@@ -177,7 +177,7 @@ function mission(t,i){
     line=acks.includes('B')?'Panel B confirmed after '+wait+' seconds.':
       'Panel B has waited '+wait+' s. The image stays in the queue.'
   }
-  txt(done?acks.length+' of 3 images confirmed at the base.':line,79,974,39,white,570)
+  txt(done?acks.length+' of 3 images confirmed at the base.':cut.caption??line,79,974,39,white,570)
   txt(acks.length+' / 3 ACK',1844,975,42,mint,750,'right',true)
   bar(78,1021,1764,6,'#293345',3)
   bar(78,1021,1764*elapsed/r.elapsed_s,6,mint,3)
