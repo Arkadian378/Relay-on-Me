@@ -170,12 +170,8 @@ class LayoutV2(Site, Layout):
         self.base = tuple(spec["base"])
         self.spawns = {k:tuple(v) for k,v in spec["spawns"].items()}
         self.panels = {k:tuple(spec["panels"][k]) for k in "ABC"}
+        self._add_obstacles(spec["obstacles"])
         blocks = list(self.walls.values())
-        for i,box in enumerate(spec["obstacles"],1):
-            if not self.fits(box, blocks):
-                raise ValueError("Keep obstacles separate and inside the perimeter")
-            self.walls[f"Obstacle {i}"] = tuple(box)
-            blocks.append(box)
         for box in [(*self.base,.38,.42), *map(panel_box,self.panels.values())]:
             if not self.fits(box, blocks):
                 raise ValueError("Base or panel overlaps a wall or another object")
@@ -200,6 +196,12 @@ class LayoutV2(Site, Layout):
         self.channel = Channel(tuple(self.walls.values()), **{k:cfg[k] for k in
             ("wall_db","reference_dbm","exponent","midpoint_dbm")})
         self.calibrate()
+
+    def _add_obstacles(self, obstacles):
+        for i,box in enumerate(obstacles,1):
+            if not self.fits(box, self.walls.values()):
+                raise ValueError("Keep obstacles separate and inside the perimeter")
+            self.walls[f"Obstacle {i}"] = tuple(box)
 
     def calibrate(self):
         # Offline nominal scores. The probe never sees the live position of the Scout.

@@ -215,6 +215,13 @@ class MultiAgentEnv:
             break
 
     def _tick(self, commands):
+        drives = self._drives(commands)
+        for role, (speed, turn) in drives.items():
+            steer(self.data, role, speed, turn)
+        return self._advance_physics()
+
+    def _drives(self, commands):
+        drives = {}
         for role, (action, goal) in commands.items():
             if action == "peer" and not self.inboxes[role]["valid"]:
                 # Resume only after the next policy decision, even if a packet arrives.
@@ -226,8 +233,8 @@ class MultiAgentEnv:
             if action == "return" and intent == "approach":
                 intent = "returning"
             self.intent[role] = intent
-            steer(self.data, role, speed, turn)
-        return self._advance_physics()
+            drives[role] = speed, turn
+        return drives
 
     def _advance_physics(self):
         """Integrate one pair of motor commands, also used to verify recorded controls."""

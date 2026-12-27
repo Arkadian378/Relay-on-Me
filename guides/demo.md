@@ -1,0 +1,29 @@
+# Inspection 02 with recorded Cyberwave starts
+
+The two Beast twins start at XY coordinates recorded by the Cyberwave SDK v0 during a straight motion probe. The snapshot contains no heading. Both initial yaw angles are assumed to be zero. MuJoCo runs locally on the original Inspection 02 export with approximate wheels, adjusted cameras and synthetic radio. No command goes to a cloud twin. This demonstrates a local handoff from recorded positions. Live feedback control remains unverified.
+
+## Run offline
+
+Use the training environment with `requirements-training.txt` installed. This replay requires local artifacts excluded from Git.
+
+- The original `.dist/inspection02.zip` and the seed 7 State v3 update 400 and Vision v4 update 450 files under `.dist/training/{state3,vision4}-500k-7/checkpoints/`. The demo verifies the scene and checkpoint hashes against the [frozen protocol](../relay_on_me/learning/final_protocol.json).
+- A local `motion.jsonl` from the Inspection 02 straight-line probe. The default directory is `.dist/runs/cloud-20261219T235853Z`. Use `--recording DIRECTORY` to specify another recording of the same probe.
+
+```powershell
+python -m relay_on_me.inspection02.demo --arm both
+python -m relay_on_me.inspection02.demo --phase baseline
+```
+
+Open the printed `inspection02.html` in a browser. Select a policy, play the mission or scrub through an ACK. The two commands produce separate folders. Each contains per-policy traces at 10 Hz, summaries, and JPEGs from the Scout and base. The actors choose goals once per second. The local waypoint controller follows them between decisions. Vision uses locally rendered RGB and synthetic odometry.
+
+## What changes with the recorded start
+
+At 38 dB per wall and radio seed 7, State v3 chose `probe3` first in both runs. The recorded XY coordinates anchor the navigation grid, so the Relay's decoded goal changed from (5.1201, 0.7502) m at baseline to (5.2646, 0.1123) m after both motion probes. Vision v4 chose `support` toward (1.4246, 0.1123) m at the second start. This is a change in the target geometry. It does not establish a change in the State actor's discrete choice.
+
+| Start | Policy | ACK A | ACK B | ACK C |
+|---|---|---:|---:|---:|
+| Baseline | State v3 | 23.0 s | 68.6 s | 114.6 s |
+| After Relay | State v3 | 22.6 s | 68.6 s | 114.6 s |
+| After Relay | Vision v4 | 22.6 s | 68.6 s | 114.6 s |
+
+These are simulated times on one demo scene. See the [separate evaluation](final-evaluation.md) for generalization. The sparse snapshots and the position arrivals in `poses.json` have different clocks. The latter lack yaw and do not show the Relay's full motion. They cannot establish closed-loop latency or validate live steering.

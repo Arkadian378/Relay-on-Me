@@ -17,6 +17,8 @@ def build_replay(folder):
                 rows.append([row["t"], *[round(v, 4) for v in (*row["scout"], *row["relay"])],
                              *[row["links"][k]["dbm"] for k in ("sb", "sr", "rb")],
                              row["progress"]])
+                if run.get("demo"):
+                    rows[-1].append(row["policy"])
         run["samples"] = rows
         for key, event in run["events"].items():
             if "received" in event:

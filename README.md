@@ -2,6 +2,8 @@
 
 Two UGV Beast twins inspect a warehouse in a Cyberwave environment. Local MuJoCo runs use simulated cameras and a synthetic radio model. The MAPPO trainer supports State and Vision policies, parallel rollouts and held-out evaluation. Physical Wi-Fi measurements remain future work.
 
+The [Inspection 02 demo](guides/demo.md) starts both frozen policies from recorded Cyberwave positions and saves a self-contained replay with decisions, link levels and received photos.
+
 ## Repository layout
 
 | Directory | Contents |

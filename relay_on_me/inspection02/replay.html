@@ -33,6 +33,7 @@ th{color:#536a77;font-size:12px}tr.selected{background:#e1f4ef}tr:last-child td{
    <svg viewBox="0 0 600 390" role="img" aria-label="Percorso dei robot, base e collegamenti radio" id="map"></svg>
    <div class="legend"><b style="--ink:#163951">Base</b><b style="--ink:#007c72">Relay</b><b style="--ink:#c26510">Scout</b><b style="--ink:#bc3a40">Sotto −72 dBm</b></div>
    <div id="links"></div>
+   <div id="targets" style="padding:0 18px 12px" hidden></div>
   </section>
   <aside class="card" id="photos"><div class="row"><h2>Immagini alla base</h2><b id="status"></b></div></aside>
  </div>
@@ -44,7 +45,7 @@ th{color:#536a77;font-size:12px}tr.selected{background:#e1f4ef}tr:last-child td{
 <script>
 const data=/*DATA*/null;
 const $=id=>document.getElementById(id);
-const labels={direct:"Diretto",return:"Rientro in copertura",fixed:"Fisso in posizione",deploy:"Fisso dal via",reactive:"Reattivo"};
+const labels={direct:"Diretto",return:"Rientro in copertura",fixed:"Fisso in posizione",deploy:"Fisso dal via",reactive:"Reattivo",state3:"MAPPO State v3",vision4:"MAPPO Vision v4"};
 const panels=Object.keys(data.panels),X=x=>105+x*52,Y=y=>105-y*52,pt=a=>X(a[0])+','+Y(a[1]);
 const seconds=t=>t==null?"—":t.toFixed(1).replace('.',',')+" s";
 const meters=t=>t.toFixed(2).replace('.',',')+" m";
@@ -80,6 +81,14 @@ function draw(i){
  }
  $("map").innerHTML=svg+robot(data.base,"#163951","B")+(direct(method)?"":robot(re,"#007c72","R"))+robot(sc,"#c26510","S");
  $("links").innerHTML=html;
+ $("targets").hidden=!run.demo;
+ if(run.demo){
+  const command=role=>{
+   const [action,goal]=s[11][role]||["stop",null];
+   return role+" · "+action+(goal?" → ("+goal.map(meters).join(" / ")+")":"");
+  };
+  $("targets").textContent=["Scout","Relay"].map(command).join("    |    ");
+ }
  for(const n of panels){
   const e=run.events[n]||{},atBase=t>=e.received,ok=t>=e.confirmed;
   if(ok)acks++;
@@ -96,7 +105,8 @@ function select(k){
  $("source").textContent="MuJoCo locale · "+(run.source==="playground"?"Playground ricostruito":"Export Inspection 02")+" · seed "+run.seed;
  const immediate=Object.values(data.runs).every(r=>r.depart_immediately);
  const rule=immediate?"In tutte le prove lo Scout riparte subito dopo ogni foto.":"Nel rientro lo Scout usa il link diretto e riparte subito dopo ogni foto.";
- $("notes").textContent="Tempi simulati dall’avvio. Il fisso in posizione parte a x = "+meters(run.fixed_x)+". "+rule+" Le ruote sono approssimate. Radio sintetica con "+run.radio.wall_db+" dB per parete, ombreggiamento σ = "+run.radio.sigma+" dB e perdite aggiuntive del "+(100*run.radio.loss).toLocaleString("it-IT")+"%.";
+ const start=run.demo?"Coordinate iniziali registrate su Cyberwave ("+run.demo.phase+"). Orientamento iniziale assunto pari a zero. Movimento e immagini simulati in locale.":"Il fisso in posizione parte a x = "+meters(run.fixed_x)+". "+rule;
+ $("notes").textContent="Tempi simulati dall’avvio. "+start+" Le ruote sono approssimate. Radio sintetica con "+run.radio.wall_db+" dB per parete, ombreggiamento σ = "+run.radio.sigma+" dB e perdite aggiuntive del "+(100*run.radio.loss).toLocaleString("it-IT")+"%.";
  $("notes").textContent+=" Gli ACK sul posto sono quelli ricevuti entro 10 cm dal punto di ispezione. La copertura indica la quota di tempo con tutti i collegamenti richiesti ad almeno −72 dBm.";
  for(const n of panels){
   const image=run.events[n]?.image;
