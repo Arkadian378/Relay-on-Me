@@ -259,3 +259,22 @@ class DashboardTest(unittest.TestCase):
         self.server.monitor.sample.return_value = {"stop": True}
         self.assertTrue(self.request("/api/v0/live")["stop"])
         self.assertEqual(self.control.mock_calls, [])
+
+    @patch("relay_on_me.dashboard.__main__.LiveMonitor.connect")
+    def test_monitor_uses_only_verified_scenes_and_disconnects(self, connect):
+        ident = "1234567890abcdef"
+        def watch(key, code=200):
+            return self.request("/api/maps/monitor", code, dict(geometry_id=key), Origin=self.origin)
+        watch(ident, 503)
+        connect.assert_not_called()
+        publication = dict(geometry_id=ident, status="verified", url="https://cyberwave.com/a/envs/b")
+        self.server.publications.jobs[ident] = publication
+        connect.return_value.sample.return_value = {"stop": True}
+        self.assertTrue(watch(ident)["live"])
+        self.assertTrue(watch(ident)["live"])
+        connect.assert_called_once_with(publication)
+        self.assertEqual(self.request("/api/v0")["publication"], publication)
+        self.assertEqual(self.request("/api/v0/live")["geometry_id"], ident)
+        self.assertFalse(watch(None)["live"])
+        connect.return_value.client.disconnect.assert_called_once()
+        self.request("/api/v0/live",404)

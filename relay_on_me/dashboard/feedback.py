@@ -10,7 +10,7 @@ from cyberwave.data.state_representation import cartesian_pose_from_position_pay
 from cyberwave.mqtt import pass_message
 
 from relay_on_me import ROOT
-from relay_on_me.diagnostics.playground import ASSET, playground_client, prepare
+from relay_on_me.diagnostics.playground import ASSET, PROJECT, playground_client, prepare
 from relay_on_me.diagnostics.pose_probe import xyz
 from relay_on_me.inspection02.warehouse import SCENE
 
@@ -189,12 +189,29 @@ class LiveMonitor:
                     **self.guard.sample(now, connected))
 
     @classmethod
-    def connect(cls):
+    def connect(cls, publication=None):
         client = playground_client()
         try:
             space, = client.workspaces.list()
-            pair = prepare(client, space, client.assets.get_by_registry_id(ASSET),
-                           False, SCENE, passive=True)
+            asset = client.assets.get_by_registry_id(ASSET)
+            if publication is None:
+                pair = prepare(client, space, asset, False, SCENE, passive=True)
+            else:
+                project, = [p for p in client.projects.list(workspace_id=space.uuid)
+                            if p.name == PROJECT]
+                marker = "Relay on Me dashboard geometry " + publication["geometry_id"]
+                scene, = [s for s in client.environments.list(project_id=project.uuid)
+                          if s.description == marker and s.project_uuid == project.uuid]
+                slug = scene.slug or "environments/"+scene.uuid
+                if publication["url"] != "https://cyberwave.com/"+slug:
+                    raise ValueError("Reverify the Cyberwave scene")
+                items = client.twins.list(environment_id=scene.uuid)
+                pair = {t.name:t for t in items}
+                if (len(items) != 2 or set(pair) != set(ROLES)
+                        or len({t.uuid for t in items}) != 2
+                        or any(t.environment_uuid != scene.uuid or t.asset_uuid != asset.uuid
+                               or t.fixed_base for t in items)):
+                    raise ValueError("Unexpected Cyberwave rover pair")
             return cls(client, pair)
         except BaseException:
             client.disconnect()

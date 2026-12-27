@@ -94,6 +94,7 @@ class Dashboard(HTTPServer):
         self.runs = None
         self.control = None
         self.monitor = None
+        self.monitored_scene = None
         self.maps = MapLibrary(self.root)
         self.publications = Publications(self.maps.root)
         self.mission = MapLibrary(self.root, single=True)
@@ -104,6 +105,18 @@ class Dashboard(HTTPServer):
             from relay_on_me.inspection02.control import LocalControl
             self.control = LocalControl()
         return self.control
+
+    def attach(self, ident):
+        publication = self.publications.status(ident) if ident else None
+        if publication and publication["status"] != "verified":
+            raise ValueError("Publish and verify this environment first.")
+        if self.monitor is not None and publication == self.monitored_scene:
+            return
+        monitor = LiveMonitor.connect(publication) if ident else None
+        old = self.monitor
+        self.monitor, self.monitored_scene = monitor, publication
+        if old is not None:
+            old.client.disconnect()
 
     def server_close(self):
         super().server_close()
@@ -193,11 +206,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(initial())
         if path == "/api/v0":
             return self.json(dict(recording=latest_recording(server.root.parent/"runs"),
-                                  live=server.monitor is not None))
+                                  live=server.monitor is not None, publication=server.monitored_scene))
         if path == "/api/v0/live":
             if server.monitor is None:
                 return self.json({"error": "Passive monitor disabled"}, 404)
-            return self.json(server.monitor.sample())
+            sample = server.monitor.sample()
+            return self.json(dict(sample, geometry_id=(server.monitored_scene or {}).get("geometry_id")))
         if path == "/api/frame":
             role = params["role"]
             if role not in ROLES:
@@ -234,6 +248,15 @@ class Handler(BaseHTTPRequestHandler):
     def map_operation(self, name):
         data = self.body_json(512*1024)
         try:
+            if name == "monitor":
+                ident = data["geometry_id"]
+                if ident is not None and (not isinstance(ident, str) or not ident):
+                    raise ValueError("Invalid environment")
+                try:
+                    self.server.attach(ident)
+                except (Exception, SystemExit):
+                    return self.json({"error":"Could not connect. Verify the scene and SDK access."},503)
+                return self.json(dict(live=self.server.monitor is not None))
             if name == "publish":
                 return self.json(self.server.publications.submit(data), 202)
             if name == "mission":
