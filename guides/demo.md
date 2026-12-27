@@ -16,6 +16,10 @@ python -m relay_on_me.inspection02.demo --phase baseline
 
 Open the printed `inspection02.html` in a browser. Select a policy, play the mission or scrub through an ACK. The two commands produce separate folders. Each contains per-policy traces at 10 Hz, summaries, and JPEGs from the Scout and base. The actors choose goals once per second. The local waypoint controller follows them between decisions. Vision uses locally rendered RGB and synthetic odometry.
 
+## View the decisions in 3D
+
+Start `python -m relay_on_me.dashboard` after generating the recordings. Open [State v3](http://127.0.0.1:8765/#demo) or [Vision v4](http://127.0.0.1:8765/#vision4) for the latest replay from the **after Relay** snapshot. The rover cards show the current command. Pause at any time and open **Telemetry** to inspect the recorded start, active waypoint, peer messages and delivery times. For the control run, search **Runs** for `demo baseline`.
+
 ## What changes with the recorded start
 
 At 38 dB per wall and radio seed 7, State v3 chose `probe3` first in both runs. The recorded XY coordinates anchor the navigation grid, so the Relay's decoded goal changed from (5.1201, 0.7502) m at baseline to (5.2646, 0.1123) m after both motion probes. Vision v4 chose `support` toward (1.4246, 0.1123) m at the second start. This is a change in the target geometry. It does not establish a change in the State actor's discrete choice.

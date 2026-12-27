@@ -165,15 +165,25 @@ $('expand').onclick=()=>$('viewer').classList.toggle('enlarged')
 all('[data-tab]').forEach(b=>b.onclick=()=>navigate(b.dataset.tab))
 window.addEventListener('hashchange',()=>{
   const name=location.hash.slice(1)||'mission'
+  if(name==='demo'||name==='vision4')return openDemo(name)
   if(name!==tab&&all('[data-tab]').some(b=>b.dataset.tab===name))navigate(name)
 })
+async function openDemo(name){
+  if(!catalog||live||manual)return
+  const method=name==='demo'?'state3':'vision4'
+  const demo=catalog.runs.find(r=>r.method===method&&r.demo?.phase==='after Relay')
+  if(!demo)return notice('No recorded '+methods[method]+' demo found. Run the Inspection 02 demo first.')
+  if(tab!=='mission')navigate('mission')
+  await openRun(demo)
+}
 function navigate(name,jobId){
   if(!selected)return
   pause();release()
   tab=name
   if(tab==='maps'&&run?.id&&!run.environment)setupMission()
   if(tab!=='mission')$('viewer').classList.remove('enlarged')
-  history.replaceState(null,'',tab==='mission'?location.pathname:'#'+tab)
+  const demoHash=run?.demo?.phase==='after Relay'?(run.method==='state3'?'#demo':'#vision4'):''
+  history.replaceState(null,'',tab==='mission'?location.pathname+demoHash:'#'+tab)
   for(const b of all('[data-tab]')){
     const selected=b.dataset.tab===tab
     $(b.dataset.tab).hidden=!selected
@@ -307,6 +317,7 @@ function paint(){
     const scoutState=(run.environment||run.demo)&&row.differential&&!row.scout_v?'Turning':
       row.state==='east'&&row.scout_v?'Cruising':states[row.state]||row.state
     $(name+'State').textContent=ready?'Ready':manual?(row.collision?'Stopped':name!==role?'Idle':row.state):
+      row.policy?.[name]?row.policy[name][0]:
       done?'Stopped':name==='Scout'?scoutState:isDirect(run)?'Standby':row.relay_v?'Moving':row.relay_differential?'Turning':'Stationary'
   }
   if(manual){
@@ -412,6 +423,15 @@ function telemetry(){
       return `<tr><td>${name}</td><td>${number(x,3)} m</td><td>${number(y,3)} m</td><td>${number(a*180/Math.PI)}°</td><td>${number(r.distance_m[name],2)} m</td></tr>`
     }))}
     </article>
+    ${run.demo?`<article><div class="heading"><h2>${icon('branch')}Policy decisions</h2><small>1 Hz · Local simulation</small></div>
+      <p>Recorded Cyberwave SDK v0 start · ${escapeHTML(run.demo.phase)} · Initial heading assumed 0°</p>
+      ${table(['Rover','Recorded start (m)','Action','Waypoint (m)'],roles.map(name=>{
+        const [action,goal]=r.policy?.[name]||['stop',null]
+        const xy=point=>point?point.map(v=>number(v,4)).join(' · '):'—'
+        return '<tr><td>'+name+'</td><td>'+xy(run.demo.start_xy[name])+'</td><td>'+escapeHTML(action)+'</td><td>'+xy(goal)+'</td></tr>'
+      }))}
+      <p>Only the starting coordinates came from the recording. MuJoCo produced the motion and camera frames. Radio and ACK traffic are synthetic.</p>
+    </article>`:''}
     <article><div class="heading"><h2>${icon('radio')}Simulated radio</h2><small>Radio seed ${+run.seed} · ${+run.radio.wall_db} dB per wall</small></div>
     ${table(['Radio link','Signal','Hop delivery probability','Walls crossed','Route'],Object.entries(edges).map(([k,[text]])=>{
       const l=r.links[k]
@@ -552,6 +572,7 @@ async function init(){
   catalog=initial[0];remember(initial[1])
   render=world($('scene'),catalog)
   setupMission()
+  if(first==='demo'||first==='vision4')await openDemo(first)
   if(['maps','runs','telemetry','feedback','training'].includes(first))navigate(first)
   if(warning||!catalog.control)notice(warning||'Local scene export required to drive or run a mission.')
 }
