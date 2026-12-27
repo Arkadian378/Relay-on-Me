@@ -191,13 +191,16 @@ class MultiAgentEnv:
             scout, relay = privileged(a, scout), privileged(b, relay)
         return critic_state(scout, relay, self.links)
 
+    def _photo(self):
+        return inspection_frame(self._camera(), self.data, self.prefixes["Scout"])
+
     def _capture(self):
         index = len(self.photos)
         panel = PANELS[index]
         if math.dist(self.poses["Scout"][:2], self.layout.panels[panel]) > .10:
             # A noisy estimate alone cannot certify a valid inspection.
             return
-        photo = inspection_frame(self._camera(), self.data, self.prefixes["Scout"])
+        photo = self._photo()
         if photo in self.photos.values():
             raise RuntimeError("Repeated inspection image")
         self.photos[panel] = photo
@@ -245,21 +248,24 @@ class MultiAgentEnv:
 
     def _advance_physics(self):
         """Integrate one pair of motor commands, also used to verify recorded controls."""
-        # Each interval uses its left endpoint, matching mission.run's samples[:-1].
-        self.coverage.advance(self.links)
         mj.mj_step(self.model, self.data, nstep=self.substeps)
         mj.mj_forward(self.model, self.data)
+        poses = {r: pose(self.data, self.prefixes[r]) for r in ROLES}
+        bodies = self.model.geom_bodyid[self.data.contact.geom]
+        collision = bool(np.any((bodies[:, 0] != self.floor) & (bodies[:, 1] != self.floor)))
+        return self._advance_poses(poses, collision=collision)
+
+    def _advance_poses(self, poses, *, collision):
+        # Each interval uses its left endpoint, matching mission.run's samples[:-1].
+        self.coverage.advance(self.links)
         self.tick += 1
         for role in ROLES:
-            current = pose(self.data, self.prefixes[role])
+            current = poses[role]
             self.distance[role] += math.dist(self.poses[role][:2], current[:2])
             self.poses[role] = current
             if self.sensors:
                 self.sensors[role].odometry.update(current)
         self._sample()
-        # Inspect the contact array at once instead of creating a Python wrapper per contact.
-        bodies = self.model.geom_bodyid[self.data.contact.geom]
-        collision = bool(np.any((bodies[:, 0] != self.floor) & (bodies[:, 1] != self.floor)))
         return self.score.advance(self.time, self.events, self.distance, collision=collision)
 
     def _info(self, team=0.):
@@ -271,10 +277,7 @@ class MultiAgentEnv:
                 info["coordination"] = self.v3.summary()
         return info
 
-    def step(self, actions):
-        """Advance up to one second. A terminal physics tick stops both drives immediately."""
-        if not self.active:
-            raise RuntimeError("Call reset before stepping")
+    def _begin_decision(self, actions):
         if not isinstance(actions, dict) or set(actions) != set(ROLES):
             raise ValueError("One action required per rover")
         commands = {r: self.decisions[r].decode(actions[r]) for r in ROLES}
@@ -286,6 +289,13 @@ class MultiAgentEnv:
                                            len(self.photos) > len(self.score.acks))
         if commands["Scout"][0] == "capture":
             self._capture()
+        return commands, cost
+
+    def step(self, actions):
+        """Advance up to one second. A terminal physics tick stops both drives immediately."""
+        if not self.active:
+            raise RuntimeError("Call reset before stepping")
+        commands, cost = self._begin_decision(actions)
         rewards = dict.fromkeys(ROLES, 0.)
         rewards["Scout"] -= cost
         team = 0.
