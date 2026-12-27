@@ -12,9 +12,19 @@ These are 10 Hz mission ticks. The full session took 109.56 seconds of wall time
 
 Cyberwave provided the physics, positions, rotations and three distinct JPEGs. The base received byte-identical copies through the local fragmentation, loss and ACK model with radio seed 7 and 38 dB walls. The radio values are synthetic. Each frame shows the corresponding panel color around the rover body, which blocks the central view. The camera API returns the latest image without a verified exposure time. State v3 uses pose feedback for navigation. A delivery ACK does not certify visual fault detection.
 
+## Front camera mounts
+
+The first cloud run used the stock lenses. Afterwards, both Inspection 02 twins received a position override for `front_camera` on `camera_link`. The stock coordinates were (−58.3, 0, −10) mm. The new coordinates are (54, 0, 2) mm. Both quaternions and the 124.5° vertical field of view are unchanged. The catalog asset and other environments retain their own settings.
+
+The Cyberwave sensor API and fresh MuJoCo exports agreed on the new positions. We rendered both exports locally at the three recorded XY and yaw pairs, using settled local chassis heights and a 5 mm near plane. The original views included 94,494–94,498 pixels of the camera's own rover at 640 × 480. All six corrected views contained zero such pixels. The three Scout views show the indicator lights. These previews are local renders. A hosted run is needed to verify the next cloud JPEGs.
+
+Run `python -m relay_on_me.inspection02.mount` for a read-only check. Append `--preview .dist/runs/pilot-20261227T114210Z` with a completed mission folder to render both cameras at each recorded capture. The command writes previews to a new `.dist/runs/mount-<UTC>/` directory and keeps the frozen archive intact. Avoid overwriting `.dist/inspection02.zip` with a fresh export when reproducing the frozen evaluation.
+
+On an idle Inspection 02 scene, `--apply` updates camera positions on the two twins. Use `--restore` to set the original coordinates. The two updates are separate API calls. If one fails, check the positions again before retrying. Neither operation starts cloud physics.
+
 ## Review a local recording
 
-Run `python -m relay_on_me.dashboard` and open [Cloud mission](http://127.0.0.1:8765/pilot.html). The viewer loads the latest `.dist/runs/pilot-<UTC>/` folder. Replay from the beginning or select an available photo to seek to its capture. The chart and map use the mission clock. The final position and ACK come from `report.json` after the last drive interval. Motion labels describe controller requests. The viewer can also follow a log while it is being written. Opening it never starts a simulation.
+Run `python -m relay_on_me.dashboard` and open [Cloud mission](http://127.0.0.1:8765/pilot.html). The viewer loads the latest `.dist/runs/pilot-<UTC>/` folder. Use a [recording link](http://127.0.0.1:8765/pilot.html?id=pilot-20261227T114210Z) to select a specific log. Replay from the beginning or select an available photo to seek to its capture. The chart and map use the mission clock. The final position and ACK come from `report.json` after the last drive interval. Motion labels describe controller requests. The viewer can also follow a log while it is being written. Opening it never starts a simulation.
 
 The [two-tab recorder](http://127.0.0.1:8765/capture.html) requires browser permission for each tab. A dashboard replay rendered after the mission is a reconstruction from telemetry. It does not contain a recording of the Cyberwave editor.
 

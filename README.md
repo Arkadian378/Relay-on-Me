@@ -125,7 +125,7 @@ For an independent check, run `.\.venv\Scripts\python.exe -m relay_on_me.diagnos
 
 ## Optional cloud check
 
-Install `requirements-local.txt` before running the probe. The [straight motion probe](relay_on_me/diagnostics/cloud_probe.py) and [State v3 mission](guides/cloud-mission.md) each request a new **billable** instance when invoked with `--start-billable`. Both refuse an active session, set a 300 s server limit and request early shutdown. The probe saves its data under `.dist/runs/cloud-<UTC>/`. The front camera is partially obstructed.
+Install `requirements-local.txt` before running the probe. The [straight motion probe](relay_on_me/diagnostics/cloud_probe.py) and [State v3 mission](guides/cloud-mission.md) each request a new **billable** instance when invoked with `--start-billable`. Both refuse an active session, set a 300 s server limit and request early shutdown. The probe saves its data under `.dist/runs/cloud-<UTC>/`. [Check the camera mounts](guides/cloud-mission.md#front-camera-mounts) before recording a new mission.
 
 ## Repeat the experiment locally
 
