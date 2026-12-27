@@ -10,6 +10,7 @@ from zipfile import BadZipFile
 from relay_on_me import ROOT
 from relay_on_me.dashboard.feedback import LiveMonitor, latest_recording
 from relay_on_me.dashboard.maps import MapLibrary, initial
+from relay_on_me.dashboard.publications import Publications
 from relay_on_me.dashboard.training import evaluation_file, monitor
 from relay_on_me.inspection02.environments import Layout, build
 from relay_on_me.inspection02.warehouse import ARCHIVE, BASE, PANELS, boxes
@@ -94,6 +95,7 @@ class Dashboard(HTTPServer):
         self.control = None
         self.monitor = None
         self.maps = MapLibrary(self.root)
+        self.publications = Publications(self.maps.root)
         self.mission = MapLibrary(self.root, single=True)
         self.checked = {}
 
@@ -105,6 +107,8 @@ class Dashboard(HTTPServer):
 
     def server_close(self):
         super().server_close()
+        if hasattr(self, "publications"):
+            self.publications.close()
         for worker in (getattr(self, "maps", None), getattr(self, "mission", None)):
             if worker and worker.thread:
                 worker.cancel.set()
@@ -179,6 +183,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(csv.read_bytes(), "text/csv; charset=utf-8")
         if path == "/api/maps":
             return self.json(server.maps.catalog())
+        if path == "/api/maps/publication":
+            return self.json(server.publications.status(params["id"]))
         if path == "/api/maps/batch":
             return self.json(server.maps.status())
         if path == "/api/maps/mission":
@@ -228,6 +234,8 @@ class Handler(BaseHTTPRequestHandler):
     def map_operation(self, name):
         data = self.body_json(512*1024)
         try:
+            if name == "publish":
+                return self.json(self.server.publications.submit(data), 202)
             if name == "mission":
                 return self.json(self.server.mission.start(dict(maps=[data["spec"]],
                                  methods=[data["method"]], depart=data["depart"])))

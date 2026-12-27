@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from http.client import HTTPConnection
 from pathlib import Path
-from threading import Thread
-from unittest.mock import Mock
+from threading import Event, Thread
+from unittest.mock import Mock, patch
 
 from relay_on_me.dashboard.__main__ import Dashboard
 from relay_on_me import ROOT
@@ -184,6 +184,46 @@ class DashboardTest(unittest.TestCase):
         summary["demo"]["live"] = True
         path.write_text(json.dumps(summary))
         self.assertEqual(self.request("/api/runs")["runs"], [])
+
+    def test_publish_preview_only_and_persist_verified_link(self):
+        from relay_on_me.dashboard.publications import Publications
+        spec = dict(version=2, family="warehouse", seed=7, shape="u")
+        def post(data, status=202):
+            return self.request("/api/maps/publish", status, data, Origin=self.origin)
+        finish = Event()
+        def send(layout, progress):
+            progress("Uploading")
+            finish.wait(3)
+            return dict(geometry_id=ident, url="https://cyberwave.com/test/envs/map", objects=27)
+        with patch("relay_on_me.dashboard.publications.publish", side_effect=send) as publish:
+            preview = self.request("/api/maps/preview", 200, spec, Origin=self.origin)
+            ident = preview["geometry_id"]
+            status = "/api/maps/publication?id="+ident
+            data = dict(spec=preview["spec"], geometry_id=ident)
+            self.request("/api/maps/publish", 403, data, Origin="https://example.org")
+            self.request("/api/maps/publication?id=../x", 400)
+            post(dict(data, geometry_id="wrong"), 400)
+            self.assertEqual(self.request(status)["status"], "local")
+            publish.assert_not_called()
+            self.assertEqual(post(data)["status"], "publishing")
+            self.assertEqual(post(data)["status"], "publishing")
+            self.assertEqual(self.request(status)["status"], "publishing")
+            finish.set()
+            self.server.publications.close()
+            publish.assert_called_once()
+            self.assertEqual(self.request(status)["status"], "verified")
+            self.server.publications = Publications(self.server.maps.root)
+            self.assertEqual(self.request(status)["url"], "https://cyberwave.com/test/envs/map")
+
+    def test_remote_errors_are_sanitized(self):
+        spec = dict(family="office", seed=7)
+        with patch("relay_on_me.dashboard.publications.publish", side_effect=RuntimeError("secret")):
+            ident = self.request("/api/maps/preview", 200, spec, Origin=self.origin)["geometry_id"]
+            self.request("/api/maps/publish", 202, dict(spec=spec, geometry_id=ident), Origin=self.origin)
+            self.server.publications.close()
+            job = self.request("/api/maps/publication?id="+ident)
+            self.assertEqual(job["status"], "failed")
+            self.assertNotIn("secret", str(job))
 
     def test_loopback_only(self):
         self.assertIn(b"Relay on Me", self.request("/"))

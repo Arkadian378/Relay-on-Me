@@ -133,8 +133,9 @@ class MapLibrary:
         if not isinstance(data, dict):
             raise ValueError("Expected map parameters")
         if name == "preview":
+            from relay_on_me.inspection02.publication import geometry_id
             layout = build(data)
-            return dict(layout.preview(), initial=initial(layout))
+            return dict(layout.preview(), initial=initial(layout), geometry_id=geometry_id(layout))
         if name in ("save","remove"):
             saved = self.saved()
             if name == "save":
