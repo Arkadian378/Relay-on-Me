@@ -46,10 +46,18 @@ def recordings(root, checked=None):
             if folder.resolve() != folder or any(p.is_symlink() for p in folder.iterdir()):
                 continue
             summary = json.loads(path.read_text(encoding="utf-8"))
+            if folder.name in ("state3", "vision4"):
+                demo = summary["demo"]
+                if (demo["live"] is not False or demo["physics"] != "local MuJoCo"
+                        or demo["radio"] != "synthetic"
+                        or demo["phase"] not in ("baseline", "after Scout", "after Relay")
+                        or any(len(demo["start_xy"][r]) != 2 for r in ROLES)):
+                    continue
+            elif (folder.name not in ("direct", "return", "fixed", "deploy", "reactive")
+                  or not isinstance(summary["depart_immediately"], bool) or "demo" in summary):
+                continue
             if (not re.fullmatch(r"-?\d+-\d{8}T\d+Z", folder.parent.name)
-                    or folder.name not in ("direct", "return", "fixed", "deploy", "reactive")
                     or summary["method"] != folder.name
-                    or not isinstance(summary["depart_immediately"], bool)
                     or not {"seed", "deadline_s", "outcome"} <= summary.keys()
                     or not {"wall_db", "midpoint_dbm"} <= summary["radio"].keys()
                     or not set(ROLES) <= summary["distance_m"].keys()

@@ -5,7 +5,8 @@ import {initMaps,mapName,sameMap,defaultMap,floorPlan} from './maps.js'
 import {runArchive} from './archive.js'
 import {trainingMonitor} from './training.js'
 
-const methods={direct:'Direct',return:'Return to coverage',fixed:'Fixed relay',deploy:'Deploy relay',reactive:'Reactive relay'}
+const controllers={direct:'Direct',return:'Return to coverage',fixed:'Fixed relay',deploy:'Deploy relay',reactive:'Reactive relay'}
+const methods={...controllers,state3:'MAPPO State v3',vision4:'MAPPO Vision v4'}
 const states={cruise:'Cruising',south:'Turning',east:'Turning',approach:'Approaching',reverse:'Reversing',returning:'Returning',hold:'Holding',parked:'Parked'}
 const roles=['Scout','Relay'],panels=['A','B','C']
 const all=s=>Array.from(document.querySelectorAll(s))
@@ -26,7 +27,7 @@ let drive=null,pending=false,timer,brake=false
 
 all('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
 const training=trainingMonitor({request,table,methods,viewBatch:id=>navigate('runs',id)})
-const maps=initMaps({request,show,methods,table,notice,select:selectEnvironment,
+const maps=initMaps({request,show,methods:controllers,table,notice,select:selectEnvironment,
   current:()=>selected.spec,geometry:()=>selected,go:()=>navigate('mission'),viewBatch:id=>navigate('runs',id),
   replay:async id=>{
     catalog=await request('runs')
@@ -75,7 +76,7 @@ function replayOptions(){
     if(!sameMap(r.environment?.spec,run.environment?.spec))continue
     const stamp=batch(r).split('-').at(-1)
     const date=stamp.slice(4,6)+'/'+stamp.slice(6,8)+' '+stamp.slice(9,11)+':'+stamp.slice(11,13)
-    const label=methods[r.method]+' · '+r.outcome+' · '+date+' UTC'+
+    const label=methods[r.method]+(r.demo?' · '+r.demo.phase:'')+' · '+r.outcome+' · '+date+' UTC'+
       (run.environment?'':' · '+r.radio.wall_db+' dB · seed '+r.seed)
     picker.add(new Option(label,r.id,false,r.id===run.id))
   }
@@ -94,12 +95,13 @@ function missionControls(){
   $('briefing').hidden=manual
   $('leaveOption').hidden=!ready||['direct','return'].includes(run.method)
   $('missionInfo').textContent=ready?'3 panels · 180 s'+(run.method==='return'?' · Immediate departure':run.method==='direct'?' · Wait for ACK':''):
-    live?'Simulating…':methods[run.method]+' · '+(run.depart_immediately?'Immediate':'Wait for ACK')
+    live?'Simulating…':run.demo?'Cyberwave start · '+run.demo.phase+' · Synthetic radio':
+    methods[run.method]+' · '+(run.depart_immediately?'Immediate':'Wait for ACK')
   $('viewLabel').textContent=manual?'Manual drive':ready?'Start positions':(live?'Live · ':'Replay · ')+methods[run.method]
   $('player').hidden=manual||ready||live
   replayOptions()
 }
-for(const [key,name] of Object.entries(methods))$('launchMethod').add(new Option(name,key,false,key==='reactive'))
+for(const [key,name] of Object.entries(controllers))$('launchMethod').add(new Option(name,key,false,key==='reactive'))
 $('launchMethod').onchange=setupMission
 $('changeMap').onclick=()=>navigate('maps')
 $('launch').onclick=async()=>{
@@ -302,7 +304,7 @@ function paint(){
     const yaw=prev?Math.atan2(Math.sin(delta),Math.cos(delta))*180/Math.PI/(t-prev.t):null
     $(name+'Yaw').textContent=(Math.abs(yaw??1)<.05?'0.0':number(yaw))+' °/s'
     $(name+'Distance').textContent=number(row.distance_m[name],2)+' m'
-    const scoutState=run.environment&&row.differential&&!row.scout_v?'Turning':
+    const scoutState=(run.environment||run.demo)&&row.differential&&!row.scout_v?'Turning':
       row.state==='east'&&row.scout_v?'Cruising':states[row.state]||row.state
     $(name+'State').textContent=ready?'Ready':manual?(row.collision?'Stopped':name!==role?'Idle':row.state):
       done?'Stopped':name==='Scout'?scoutState:isDirect(run)?'Standby':row.relay_v?'Moving':row.relay_differential?'Turning':'Stationary'
@@ -421,7 +423,7 @@ function telemetry(){
     (run.peer_protocol?.hz??2)+' Hz · Stale after '+(run.peer_protocol?.stale_s??1.5)+' s':''}</small></div>
     ${messages(r)}</article>`
   if(!manual&&!ready&&!live)$('telemetry').innerHTML+=`<article><h2>${icon('camera')}Full mission · ${escapeHTML(run.outcome)} in ${number(run.elapsed_s)} s</h2>
-    <p>${setup(run)} camera · ${run.depart_immediately?'Immediate departure':'Wait for ACK'} · ${number(run.coverage.below_threshold_s)} s below threshold · longest interruption ${number(run.coverage.longest_below_threshold_s)} s</p>
+    <p>${setup(run)} camera · ${run.demo?'Policy-controlled departure':run.depart_immediately?'Immediate departure':'Wait for ACK'} · ${number(run.coverage.below_threshold_s)} s below threshold · longest interruption ${number(run.coverage.longest_below_threshold_s)} s</p>
     ${table(['Panel','Captured (s)','Received (s)','ACK (s)','Latency (s)','Bytes','Fragments','Attempts','Drops','ACK on site'],panels.map(p=>{
       const e=run.events[p]||{}
       return '<tr><td>'+p+'</td>'+[e.capture,e.received,e.confirmed,e.latency_s,e.bytes,e.chunks,e.attempts,e.drops].map((n,i)=>'<td>'+number(n,i<4?1:0)+'</td>').join('')+'<td>'+(e.ack_at_panel==null?'—':e.ack_at_panel?'Yes':'No')+'</td></tr>'

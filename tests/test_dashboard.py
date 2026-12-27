@@ -160,6 +160,31 @@ class DashboardTest(unittest.TestCase):
         (folder / "base_A.jpg").unlink()
         self.assertEqual(self.request("/api/runs")["runs"], [])
 
+    def test_frozen_demo_must_identify_local_replay(self):
+        key = "7-20261227T000000Z/state3"
+        folder = self.root / key
+        folder.mkdir(parents=True)
+        summary = dict(method="state3", seed=7, outcome="timeout", events={}, elapsed_s=0,
+                       deadline_s=180, hz=10, distance_m={"Scout": 0, "Relay": 0},
+                       coverage=dict(above_threshold_fraction=1, below_threshold_s=0,
+                                     longest_below_threshold_s=0),
+                       radio=dict(wall_db=38, midpoint_dbm=-72))
+        row = dict(t=0, scout=[1, 0, 0], relay=[2, 0, 0], scout_v=0, relay_v=0,
+                   state="hold", panel="A", progress={}, policy={},
+                   links={k: {"dbm": -42} for k in ("sr", "rb", "sb")})
+        (folder/"trace.jsonl").write_text(json.dumps(row))
+        path = folder/"summary.json"
+        path.write_text(json.dumps(summary))
+        self.assertEqual(self.request("/api/runs")["runs"], [])
+        summary["demo"] = dict(phase="baseline", start_xy=dict(Scout=[1, 0], Relay=[2, 0]),
+                               physics="local MuJoCo", radio="synthetic", live=False)
+        path.write_text(json.dumps(summary))
+        self.assertEqual(self.request("/api/runs")["runs"], [dict(summary, id=key)])
+        self.assertEqual(self.request(f"/api/trace?id={key}"), [row])
+        summary["demo"]["live"] = True
+        path.write_text(json.dumps(summary))
+        self.assertEqual(self.request("/api/runs")["runs"], [])
+
     def test_loopback_only(self):
         self.assertIn(b"Relay on Me", self.request("/"))
         for path in ("/.env", "/../.env", "/%2E%2E/%2Eenv", "/api/trace?id=../x"):

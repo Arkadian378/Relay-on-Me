@@ -54,7 +54,7 @@ export function runArchive({methods,number,escapeHTML,setup,torque,openRun,refre
       if(!layouts.has(name))layouts.set(name,new Set())
       layouts.get(name).add(key)
       const search=[title,spec?.seed,spec?.split,methods[r.method],r.method,r.seed,r.radio.wall_db,setup(r),
-        torque(r),r.outcome,r.depart_immediately?'immediate':'wait',date(stamp(r)),sources[kind],job,r.id]
+        torque(r),r.outcome,r.demo?'demo cyberwave '+r.demo.phase:r.depart_immediately?'immediate':'wait',date(stamp(r)),sources[kind],job,r.id]
         .join(' ').toLowerCase().split(/\s+/)
       return {i,r,key,name,title,spec,kind,job,search}
     })
@@ -76,7 +76,7 @@ export function runArchive({methods,number,escapeHTML,setup,torque,openRun,refre
     const cfg=r.radio
     return `<div class="record${r.id===playingId?' now':''}">
       <div class="runMain"><b>${methods[r.method]}</b><small>${date(stamp(r))} UTC</small></div>
-      <div><span class="sourceLabel">${sources[kind]}</span><small>${r.depart_immediately?'Immediate':'Wait for ACK'}</small></div>
+      <div><span class="sourceLabel">${r.demo?'Recorded start':sources[kind]}</span><small>${r.demo?escapeHTML(r.demo.phase):r.depart_immediately?'Immediate':'Wait for ACK'}</small></div>
       <div><b>Radio seed ${+r.seed}</b><small>${+cfg.wall_db} dB per wall</small></div>
       <div><b>${percent(r.coverage.above_threshold_fraction)}</b><small>Coverage</small></div>
       <div><b>${number(r.elapsed_s)} s</b><small>${acks}/3 ACK</small></div>
