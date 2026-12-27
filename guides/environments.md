@@ -1,6 +1,6 @@
-# Local environments
+# Dashboard environments
 
-Start the [dashboard](../README.md#local-dashboard) with a local Inspection 02 or Playground export. Generated geometry replaces scene primitives in memory. The original archive and Cyberwave scene stay unchanged.
+Start the [dashboard](../README.md#local-dashboard) with a local Inspection 02 or Playground export. Generating a map changes only the local preview. Publishing creates a separate Cyberwave environment. The original archive and Inspection 02 stay unchanged.
 
 ## Pick or build a map
 
@@ -15,6 +15,27 @@ Use **Apply radio** to update the signal model. The coverage overlay shows nomin
 The V2 radio card counts sampled Relay positions where both hops meet the threshold for each panel. The dBm value is the best weaker-hop power across samples. Zero means no sampled position met the threshold. Another route, a later transmission while driving or a different radio configuration may still allow delivery.
 
 In Warehouse · Seed 7, the number is the map generator input. The radio seed drives the random sequence for shadowing and transmission attempts. To compare radio conditions, keep the same map and vary the radio seed. Save a favorite to reproduce hand edits, dimensions and radio settings. A seed alone cannot reproduce hand edits.
+
+## Publish a layout to Cyberwave
+
+The server uses the local `CYBERWAVE_API_KEY` and expects a single workspace containing the **Relay on Me** project. The browser does not need the key. Generating maps, changing settings, starting benchmarks and opening the library do not publish anything.
+
+1. Open the [Editor](http://127.0.0.1:8765/#editor) and check the preview. Use **Generate layout** to apply changed generator fields first.
+2. Select **Publish to Cyberwave**. The server sends walls, obstacles, base, three panels, indicators and both Beast starts, including their headings. Radio conditions stay local.
+3. Wait for **Verified**. The server checks the two rover poses and the visual and collision geometry in a fresh MuJoCo export. **Open in Cyberwave** opens the verified scene. The link persists under `.dist/environments/cyberwave/`. **Verify again** checks the current remote state.
+4. To automate this, enable **Publish automatically when I save a favorite**. The checkbox defaults to off and the browser remembers the choice. Saving the favorite happens first. A failed upload leaves the local favorite intact. Removing a favorite never deletes an online scene.
+
+The geometry identifier depends on the physical objects and starting poses. Another radio seed or favorite label reuses the same scene. Moving a rover or editing walls creates a separate scene. The publisher can resume missing steps after a connection failure. It refuses to modify a running scene, overwrite a conflicting rover or guess between duplicate scenes. If verification fails, inspect the remote environment before retrying.
+
+## Record the scene and position monitor together
+
+Select **Monitor positions** on a verified layout. The [Cloud panel](http://127.0.0.1:8765/#feedback) subscribes to this scene's two position topics and displays their arrival ages. **Disconnect** releases the subscription. The separate **Recording** view always refers to the Inspection 02 probe. With no position stream, expect missing data and a STOP indication. The guard reports a local decision and sends no commands.
+
+Open the corresponding Cyberwave scene in another tab. The dashboard neither launches cloud physics nor drives the remote twins. Cloud MuJoCo runs can incur charges. Use an authorized simulation if actual motion is needed.
+
+In Chrome, use [Record two tabs](http://127.0.0.1:8765/capture.html) and select the Cyberwave tab, then the matching live dashboard tab. Verify the scene and both previews before starting. Arrange the three tabs in separate visible windows. Near-square source windows make better use of the side-by-side frame. Only share content suitable for the video.
+
+Choose **Start recording**, then **Stop & finish** and **Download WebM** before closing the recorder. The browser combines both tabs locally on a 1920 × 1080 canvas, with no audio or upload. The capture clock measures wall time. Rendering and telemetry can have different delays. The recorder cannot align two independent runs or prove frame-level synchronization.
 
 ## Run one mission
 
