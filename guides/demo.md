@@ -1,12 +1,37 @@
-# Inspection 02 with recorded Cyberwave starts
+# Inspection 02 with trained policies
+
+## Portable demo
+
+Follow the [quick start](../README.md#set-up-the-experiment) with Python 3.12, OpenGL and the training dependencies. The following commands assume an active virtual environment. From the repository root run
+
+```powershell
+python -m relay_on_me.models
+python -m relay_on_me.models --check
+python -m relay_on_me.inspection02.demo --portable --arm both
+```
+
+Only the first command needs network access on an empty cache. To try just one policy, add `--arm state3` or `--arm vision4` to the downloader and check commands, then use the same arm in the demo. The [GitHub release](https://github.com/Arkadian378/Relay-on-Me/releases/tag/demo-v1) contains the original PyTorch checkpoints, including optimizer and RNG state. Each checkpoint contains both robot actors and the critic.
+
+| Asset | Local destination under `.dist/training/` |
+| --- | --- |
+| `state3-seed7-update-000400.pt` | `state3-500k-7/checkpoints/update-000400.pt` |
+| `vision4-seed7-update-000450.pt` | `vision4-500k-7/checkpoints/update-000450.pt` |
+
+For manual installation, place each asset at the exact destination above and run the offline check. If a local file has a different hash, preserve it in a separate directory before retrying. The expected digests are in [final_protocol.json](../relay_on_me/learning/final_protocol.json).
+
+Open the standalone replay at the printed path under `.dist/portable/`. Select either policy and press **Riproduci**. Each run also contains a summary, a 10 Hz trace and the camera and base JPEGs. Use `--wall-db 12` to try lower attenuation. The default is 38 dB.
+
+The [portable rig](../relay_on_me/inspection02/portable.py) builds two carts, cameras and the warehouse from MuJoCo primitives. Both rovers start at nominal coordinates. Different dynamics and image sizes can change trajectories and ACK times. These runs stay outside the recorded-start dashboard archive and the benchmark. The demo does not contact Cyberwave.
+
+## Replay a recorded start
 
 The two Beast twins start at XY coordinates recorded by the Cyberwave SDK v0 during a straight motion probe. The snapshot contains no heading. Both initial yaw angles are assumed to be zero. MuJoCo runs locally on the original Inspection 02 export with approximate wheels, adjusted cameras and synthetic radio. No command goes to a cloud twin. See the [separate Cyberwave mission](cloud-mission.md) for State v3 driving both twins with measured positions and headings.
 
-## Run offline
+### Additional files
 
 Use the training environment with `requirements-training.txt` installed. This replay requires local artifacts excluded from Git.
 
-- The original `.dist/inspection02.zip` and the seed 7 State v3 update 400 and Vision v4 update 450 files under `.dist/training/{state3,vision4}-500k-7/checkpoints/`. The demo verifies the scene and checkpoint hashes against the [frozen protocol](../relay_on_me/learning/final_protocol.json).
+- The original `.dist/inspection02.zip` in addition to the verified checkpoints above. The demo checks the scene hash against the [frozen protocol](../relay_on_me/learning/final_protocol.json).
 - A local `motion.jsonl` from the Inspection 02 straight-line probe. The default directory is `.dist/runs/cloud-20261219T235853Z`. Use `--recording DIRECTORY` to specify another recording of the same probe.
 
 ```powershell

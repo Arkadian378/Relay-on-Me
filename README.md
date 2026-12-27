@@ -6,7 +6,7 @@ In a [Cyberwave warehouse run](guides/cloud-mission.md), Scout photographed pane
 
 Relay on Me pairs a camera robot, **Scout**, with a mobile radio relay, **Relay**. An operator needs to see the indicator lights on three panels. The robots have **180 simulated seconds** to photograph the panels, deliver three distinct JPEGs intact and get all three acknowledgements (ACKs) back to Scout. The operator interprets the images.
 
-[Quick start](#set-up-the-experiment) · [How it works](#how-it-works) · [Benchmarks](#benchmarks) · [Ablations](#ablations) · [Training](#train-and-evaluate) · [All guides](guides/)
+[Run the demo](#set-up-the-experiment) · [Model downloads](https://github.com/Arkadian378/Relay-on-Me/releases/tag/demo-v1) · [How it works](#how-it-works) · [Benchmarks](#benchmarks) · [Ablations](#ablations) · [Training](#train-and-evaluate) · [All guides](guides/)
 
 | Experiment | Result |
 | --- | --- |
@@ -18,17 +18,29 @@ Relay on Me pairs a camera robot, **Scout**, with a mobile radio relay, **Relay*
 
 ## Set up the experiment
 
-Use **Python 3.12** and PowerShell. Once the dependencies are installed, the editor works offline without a key, a downloaded scene or trained weights. Run subsequent commands from the repository root.
+Try both trained policies on a CPU with **Python 3.12**, PowerShell and working OpenGL. The portable demo needs no Cyberwave account, scene export or training run. Run subsequent commands from the repository root.
 
 ```powershell
 git clone https://github.com/Arkadian378/Relay-on-Me.git
 cd Relay-on-Me
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-local.txt
-.\.venv\Scripts\python.exe -m relay_on_me.dashboard
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install -r requirements-training.txt
+& $py -m relay_on_me.models
+& $py -m relay_on_me.inspection02.demo --portable --arm both
 ```
 
+Open the printed **`inspection02.html`** file. Switch between State v3 and Vision v4, scrub the timeline and inspect the photos and ACK times. The portable scene uses simple four-wheel carts at nominal starts. It keeps the inspection layout and radio protocol. Its results are separate from the Cyberwave demonstrations and frozen benchmarks.
+
+The [release](https://github.com/Arkadian378/Relay-on-Me/releases/tag/demo-v1) contains the original seed 7 State v3 and Vision v4 checkpoints (19.34 MB total). The downloader checks SHA-256 against the [frozen protocol](relay_on_me/learning/final_protocol.json), reuses verified files and refuses to overwrite different weights. Run `python -m relay_on_me.models --check` in the active environment for offline verification. See [demo options and file locations](guides/demo.md).
+
 ### Local dashboard
+
+The dashboard also works with just `requirements-local.txt` installed. It can preview maps without model downloads. Start the server separately.
+
+```powershell
+.\.venv\Scripts\python.exe -m relay_on_me.dashboard
+```
 
 Open the [map editor](http://127.0.0.1:8765/#editor). Select **V2 → Labyrinth → Rectangle**, keep **Custom** and seed **7**, then choose **Generate layout**. In **2D**, move a wall or a starting point. Switch back to **3D** and compare the direct and fixed relay coverage overlays. Stop the loopback server with Ctrl+C.
 
@@ -38,7 +50,7 @@ Open the [map editor](http://127.0.0.1:8765/#editor). Select **V2 → Labyrinth 
 | Drive, capture images and run local missions | Scene export and working OpenGL |
 | Train new policies | Scene export and [training dependencies](requirements-training.txt) |
 | Publish an editor layout | Cyberwave API key and a workspace with the Relay on Me project |
-| Replay the original frozen policies | Original scene and hash-matched checkpoints. The [offline demo](guides/demo.md) also uses a recorded starting pose |
+| Recreate the recorded-start demo | Original scene, verified checkpoints and the [recorded starting pose](guides/demo.md#replay-a-recorded-start) |
 | Run a paid cloud mission | Verified scene, API key, training dependencies and original frozen State v3 artifacts |
 
 ### Inspection 02
@@ -72,7 +84,7 @@ Open the printed `inspection02.html` to compare Direct, Return, Fixed, Deploy an
 3. **Run AI mission · Paid** starts a billable simulation after confirmation. The runner checks camera mounts, follows MQTT pose feedback and requests shutdown at the end. Use **Stop mission** to end early and check that the instance stopped. Closing the tab leaves the controller running.
 4. Open [Mission replays](http://127.0.0.1:8765/pilot.html) on the machine that ran the mission. See [publication](guides/environments.md#publish-a-layout-to-cyberwave) and [cloud controls](guides/cloud-mission.md) for the full procedure.
 
-The repository includes code, protocols and results. Scene archives, recordings, keys and trained weights stay local. The frozen runner verifies the original archive and seed 7 State v3 update 400 against the [protocol](relay_on_me/learning/final_protocol.json). A new export or freshly trained policy can have a different hash. Use the local baselines and training path below if you only have a fresh clone.
+Scene archives, telemetry and keys stay local. The cloud runner verifies the original archive and seed 7 State v3 update 400 against the [protocol](relay_on_me/learning/final_protocol.json). A new export or freshly trained policy can have a different hash. The full held-out study used ten checkpoints across five seeds. The public demo includes the two seed 7 checkpoints.
 
 ## How it works
 

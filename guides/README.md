@@ -8,7 +8,7 @@ Start with the [installation and first run](../README.md#set-up-the-experiment).
 | --- | --- |
 | Build a floor plan, edit radio settings, publish twins | [Environments](environments.md) |
 | Run a three-panel baseline, adjust the camera or drive manually | [Inspection 02](inspection02.md) |
-| Replay from recorded starting positions with frozen weights | [Offline demo](demo.md) |
+| Download trained weights and try the portable or recorded-start simulation | [Offline demo](demo.md) |
 | Launch and stop a paid simulation, verify the images and replay a log | [Cyberwave missions](cloud-mission.md) |
 | Check motion and SDK feedback independently | [Playground](playground.md) |
 | Revisit the one-panel prototype | [Inspection 01](inspection01.md) |
