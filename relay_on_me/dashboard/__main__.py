@@ -11,6 +11,7 @@ from relay_on_me import ROOT
 from relay_on_me.dashboard.feedback import LiveMonitor, latest_recording
 from relay_on_me.dashboard.maps import MapLibrary, initial
 from relay_on_me.dashboard.publications import Publications
+from relay_on_me.dashboard.pilots import Pilots
 from relay_on_me.dashboard.training import evaluation_file, monitor
 from relay_on_me.inspection02.environments import Layout, build
 from relay_on_me.inspection02.warehouse import ARCHIVE, BASE, PANELS, boxes
@@ -97,6 +98,7 @@ class Dashboard(HTTPServer):
         self.monitored_scene = None
         self.maps = MapLibrary(self.root)
         self.publications = Publications(self.maps.root)
+        self.pilots = Pilots(self.root.parent/"runs", self.publications)
         self.mission = MapLibrary(self.root, single=True)
         self.checked = {}
 
@@ -120,6 +122,8 @@ class Dashboard(HTTPServer):
 
     def server_close(self):
         super().server_close()
+        if hasattr(self, "pilots"):
+            self.pilots.close()
         if hasattr(self, "publications"):
             self.publications.close()
         for worker in (getattr(self, "maps", None), getattr(self, "mission", None)):
@@ -189,6 +193,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def api(self, path, params):
         server = self.server
+        if path == "/api/pilot/status":
+            return self.json(server.pilots.status())
         if path in ("/api/pilot", "/api/pilot/image"):
             return self.pilot(path, params)
         if path == "/api/training":
@@ -264,8 +270,11 @@ class Handler(BaseHTTPRequestHandler):
         # A concurrent writer may still be flushing the final line.
         lines = trace.read_bytes().split(b"\n")[:-1] if trace.is_file() else []
         rows = [json.loads(line) for line in lines[offset:]]
-        return self.json(dict(id=folder.name, rows=rows, boxes=list(boxes()), base=BASE,
-                              panels=PANELS, report=json.loads(report.read_bytes())
+        layout = folder/"layout.json"
+        geometry = (json.loads(layout.read_bytes()) if layout.is_file()
+                    else dict(boxes=list(boxes()), base=BASE, panels=PANELS))
+        return self.json(dict(id=folder.name, rows=rows, **geometry,
+                              recordings=list(runs), report=json.loads(report.read_bytes())
                               if report.is_file() else None))
 
     def body_json(self, limit):
@@ -278,6 +287,10 @@ class Handler(BaseHTTPRequestHandler):
     def map_operation(self, name):
         data = self.body_json(512*1024)
         try:
+            if name == "pilot":
+                return self.json(self.server.pilots.start(data), 202)
+            if name == "pilot-stop":
+                return self.json(self.server.pilots.stop(data["id"]))
             if name == "monitor":
                 ident = data["geometry_id"]
                 if ident is not None and (not isinstance(ident, str) or not ident):

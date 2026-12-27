@@ -58,6 +58,32 @@ class DashboardTest(unittest.TestCase):
         self.request("/api/pilot?offset=-1", 400)
         (folder/"report.json").write_text('{"stopped":true}')
         self.assertTrue(self.request("/api/pilot")["report"]["stopped"])
+        (folder/"layout.json").write_text('{"spec":{"family":"industrial"},"boxes":[]}')
+        data = self.request("/api/pilot?id="+folder.name)
+        self.assertEqual(data["spec"]["family"], "industrial")
+        self.assertEqual(data["recordings"], [folder.name])
+
+    def test_paid_mission_requires_confirmation_verified_map_and_exclusive_slot(self):
+        spec = dict(version=2, family="industrial", shape="l", seed=7)
+        def post(path, status, data):
+            return self.request(path, status, data, Origin=self.origin)
+        key = post("/api/maps/preview", 200, spec)["geometry_id"]
+        data = dict(spec=spec, geometry_id=key)
+        endpoint = "/api/maps/pilot"
+        post(endpoint, 400, data)
+        data["billable"] = True
+        self.request(endpoint, 403, data, Origin="https://example.org")
+        post(endpoint, 400, data)
+        self.server.publications.status = Mock(return_value=dict(status="verified"))
+        post(endpoint, 400, data | {"geometry_id": "wrong"})
+        self.server.pilots._run = lambda *args: self.server.pilots.cancel.wait(5)
+        job = post(endpoint, 202, data)
+        self.assertEqual(job, self.request("/api/pilot/status"))
+        post(endpoint, 400, data)
+        post(endpoint+"-stop", 400, {"id":"unknown"})
+        result = post(endpoint+"-stop", 200, {"id":job["id"]})
+        self.assertEqual(result["status"], "stopping")
+        self.assertTrue(self.server.pilots.cancel.is_set())
 
     def test_evaluation_summary_and_mission_export(self):
         root = self.root.parent/"evaluations"/"state-01"
