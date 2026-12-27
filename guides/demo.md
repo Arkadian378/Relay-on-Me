@@ -35,3 +35,13 @@ These are simulated times on one demo scene. See the [separate evaluation](final
 ## Portable presentation
 
 Run `python -m relay_on_me.inspection02.showcase PATH_TO_STATE3_FOLDER` on a successful default recording. Open the resulting `showcase.html` in Chrome and press **Play**. The file embeds the scene renderer, trajectory, radio levels, and three received images. It plays offline at the 10 Hz recording rate and includes English captions. The closing comparison uses the [300 paired development missions](cooperation.md) and [frozen test and OOD results](final-evaluation.md) separately. It is independent of the single replay shown.
+
+## Check the recorded position stream
+
+```powershell
+python -m relay_on_me.diagnostics.state_probe
+```
+
+This second experiment reads `poses.json` from the straight probe. It feeds recorded XY into the State v3 observation pipeline with assumed zero heading, a fixed map, synthetic radio and neutral intent. Each continuous segment starts with a fresh peer queue and a new episode clock. State v3 proposes a goal immediately and once per second thereafter. No action is applied. No credentials, broker connection or running cloud instance are needed.
+
+The position guard checks both rovers every 50 ms. Missing data or a local receipt age of at least 300 ms ends the segment. On the December 20 recording there were eight usable segments, 18 joint proposals and 51 blocked samples (four missing Relay positions at startup and 47 stale pairs). These counts measure a replay of local receipt times. They cannot establish sensor latency, executed stops or autonomous cloud motion.

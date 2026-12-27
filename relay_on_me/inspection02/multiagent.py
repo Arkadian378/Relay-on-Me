@@ -78,8 +78,17 @@ class MultiAgentEnv:
         mj.mj_step(self.model, self.data, nstep=self.substeps * HZ)
         mj.mj_forward(self.model, self.data)
         verify_scene(self.model, self.data, self.layout)
+        poses = {r: pose(self.data, self.prefixes[r]) for r in ROLES}
+        observations = self._start_observations(poses)
+        self.active = True
+        return observations, self._info()
+
+    def _start_observations(self, poses):
+        """Reset the observation pipeline independently of the source of the poses."""
+        cfg = self.layout.spec["radio"]
+        seed = self.seed
         self.tick = 0
-        self.poses = {r: pose(self.data, self.prefixes[r]) for r in ROLES}
+        self.poses = poses
         self.distance = dict.fromkeys(ROLES, 0.)
         self.intent = dict.fromkeys(ROLES, "hold")
         self.nav = {r: Navigator(self.layout, r) for r in ROLES}
@@ -104,9 +113,7 @@ class MultiAgentEnv:
         self.scout_beacons = random.Random(f"scout-base/{seed}")
         self.peers = PeerNetwork(seed, HZ)
         self._sample()
-        observations = self._observe()
-        self.active = True
-        return observations, self._info()
+        return self._observe()
 
     def _sample(self):
         self.links = self.radio.sample(self.poses["Scout"][:2], self.poses["Relay"][:2])
