@@ -2,7 +2,7 @@
 
 [Project overview](../README.md) · [Run the demo](../README.md#set-up-the-experiment) · [Understand the method](#understand-the-method) · [Read the evidence](#read-the-evidence)
 
-**Start with one photo.** Run the [portable demo](demo.md#portable-demo), select a model and pause at the first panel. Follow the [three event times](demo.md#follow-a-single-photo) from the shutter to the base and back to Scout. This works locally without a Cyberwave account.
+**Start with one photo.** Open the [web replay](https://arkadian378.github.io/Relay-on-Me/) and select panel B in Warehouse U. Follow the [delivery timeline](demo.md#explore-the-web-replay) to see why Scout waits 71 seconds for the receipt. To run both trained models yourself, use the [portable demo](demo.md#portable-demo).
 
 ## Understand the method
 
@@ -19,6 +19,7 @@
 
 | What you want to do | Guide |
 | --- | --- |
+| Watch recorded missions and compare two teams on one clock | [Web replay](demo.md#explore-the-web-replay) |
 | Download the models, run the portable demo or replay a recorded start | [Offline demo](demo.md) |
 | Edit a floor plan, change radio settings or publish a layout | [Map editor](environments.md) |
 | Compare five strategies, adjust the camera or drive manually | [Three-panel inspection](inspection02.md) |

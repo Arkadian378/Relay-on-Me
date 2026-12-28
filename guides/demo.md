@@ -1,12 +1,23 @@
 # Run the trained rovers and inspect their decisions
 
-[Guide index](README.md) · [Portable demo](#portable-demo) · [Recorded start](#replay-a-recorded-start) · [3D viewer](#view-the-decisions-in-3d)
+[Guide index](README.md) · [Web replay](#explore-the-web-replay) · [Portable demo](#portable-demo) · [Recorded start](#replay-a-recorded-start) · [3D viewer](#view-the-decisions-in-3d)
 
 | What you have | What to run | What you can learn |
 | --- | --- | --- |
+| A browser | [Interactive replay](https://arkadian378.github.io/Relay-on-Me/) | Follow three recorded Cyberwave missions or compare a mobile and a parked Relay |
 | A fresh checkout | Portable demo | How the two policies move and deliver photos in a simplified scene |
 | The original scene and a recorded starting position | Recorded start | How changing the start affects a destination |
 | A completed cloud recording | [Cloud replay](cloud-mission.md#review-a-local-recording) | What the simulated Beast rovers did in that run |
+
+## Explore the web replay
+
+The [guided tour](https://arkadian378.github.io/Relay-on-Me/#tour) plays three Cyberwave missions and the last 40 seconds of a separate local experiment. Playback runs in your browser without an account. No robot commands are sent. The viewer reconstructs the motion from samples recorded ten times per second. It enlarges the rovers for visibility.
+
+1. Select [Warehouse U](https://arkadian378.github.io/Relay-on-Me/#warehouse) and choose **B** on the timeline. Scout takes the photo at 55 seconds. Amber lines indicate simulated signal strength below −72 dBm.
+2. Select **C**. At 92 seconds its photo joins the queue behind B. Open the **Panel B** thumbnail and choose **Confirmed** to see the instant when C can start transmitting. Thumbnails let you preview all three recorded photos at any time. The labels show the delivery state at the current time.
+3. Open [Compare relays](https://arkadian378.github.io/Relay-on-Me/#comparison) and jump to **B**. Both Scouts take a photo at 142 seconds. Watch the signal between Scout and Relay on each map. Only the mobile team receives the last two confirmations.
+
+The [exporter](../relay_on_me/inspection02/public_replay.py) checks the cloud JPEGs against the Scout originals and the recorded hashes. The last cloud position comes from the final report and retains the preceding signal reading. The comparison replays saved actions from development case 17 on Warehouse 600002 and checks the resulting photo events against both original records. See the [full comparison](cooperation.md#where-outcomes-changed) for layouts where the outcome was different.
 
 ## Portable demo
 
