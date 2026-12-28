@@ -2,7 +2,11 @@
 
 **Relay on Me trains two rovers to inspect a building when walls interrupt the radio link.** Scout photographs the indicator lights on three panels. Relay moves to keep a path open to the base. The team must deliver three distinct photos intact and get all three confirmations back to Scout within **180 simulated seconds**. A collision ends the mission.
 
-[Run the demo](#set-up-the-experiment) · [How it works](#how-it-works) · [Training](#what-the-rovers-learn) · [Results](#benchmarks) · [Map editor](#local-dashboard) · [Guides](guides/)
+**[▶ Watch the tour](https://arkadian378.github.io/Relay-on-Me/#tour)** &nbsp; · &nbsp; **[Interactive 3D demo](https://arkadian378.github.io/Relay-on-Me/)** &nbsp; · &nbsp; **[Research results](guides/experiments.md)**
+
+Try [moving vs. parked Relay](https://arkadian378.github.io/Relay-on-Me/#comparison) in your browser. Jump to **B** on the timeline and watch which team gets the last two photos through. Both runs use the same local simulation and radio seed.
+
+[How it works](#how-it-works) · [Run locally](#set-up-the-experiment) · [Training](#what-the-rovers-learn) · [Benchmarks](#benchmarks) · [Map editor](#local-dashboard) · [Guides](guides/)
 
 ## How it works
 
