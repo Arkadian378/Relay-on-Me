@@ -73,3 +73,27 @@ In **Radio model**, set **Wall loss** to 38 dB, **Threshold** to −72 dBm and *
 **Look at B and C.** Both stay below threshold in this example. The **Relay positions above threshold** card checks more than one possible site. At A, 40 of 62 sampled sites meet the threshold on both hops. At B and C, none do. A photo can still reach the base later as Scout drives back into coverage.
 
 Try changing only wall loss to 12 dB and applying the radio settings again. Compare the site counts. The overlay excludes shadowing and packet loss. Use a recorded mission to check actual delivery times in the [radio simulation](radio.md).
+
+## Run a mission or drive manually
+
+With the [scene export](inspection02.md#reproduce-the-experiment) installed, return to **Mission control**. Pick a strategy, check the departure rule and select **Run mission**. For a first run, leave **Depart immediately** unchecked and choose **Reactive relay**.
+
+| Strategy | What to watch |
+| --- | --- |
+| Direct | Scout waits for receipts over the direct link. |
+| Return to coverage | Scout leaves each panel immediately and can deliver while moving. |
+| Fixed relay | Relay starts at the calibrated site and stays there. |
+| Deploy relay | Relay first drives to that site. |
+| Reactive relay | Relay can change sites when it misses repeated beacons. |
+
+At the end, press **Play** to review the recording. A timeout is also available for inspection. Select **New mission** to return to setup. For the trained State and Vision policies, see [recorded demos](demo.md).
+
+### Manual driving
+
+Choose **Drive rovers** to start a separate local simulation from the initial positions. Pick **Scout** or **Relay** under the map. The camera follows that choice.
+
+![Manual drive with Scout selected, the front camera facing the orange panel, arrow controls and a red Stop button.](dashboard/manual.png)
+
+Hold **W/A/S/D** or the arrow keys to drive and turn. Use **Space** or **Stop** to brake. A collision freezes the simulation. The reset button beside **Stop** resets both rovers. **Back to setup** exits manual mode.
+
+Use this mode to inspect sight lines and radio levels. It shares one simulation across tabs on the same server and saves no photo mission.
