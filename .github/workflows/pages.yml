@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'package.json'
       - 'demo/**'
       - 'relay_on_me/dashboard/static/scene.js'
       - 'relay_on_me/dashboard/static/mark.svg'
@@ -27,9 +28,9 @@ jobs:
           persist-credentials: false
       - name: Check player and delivery timelines
         run: |
-          node --experimental-default-type=module --check demo/app.js
-          node --experimental-default-type=module --check relay_on_me/dashboard/static/scene.js
-          node --experimental-default-type=module --test tests/public_replay.mjs
+          node --check demo/app.js
+          node --check relay_on_me/dashboard/static/scene.js
+          npm test
       - name: Stage only the public replay assets
         run: |
           mkdir -p _site/demo/data _site/relay_on_me/dashboard/static

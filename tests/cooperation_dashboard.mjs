@@ -1,4 +1,4 @@
-// Run with node --experimental-default-type=module --test tests/cooperation_dashboard.mjs
+// Run with node --test tests/cooperation_dashboard.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {evaluationLabel,trainingMonitor} from '../relay_on_me/dashboard/static/training.js'

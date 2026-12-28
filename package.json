@@ -1,0 +1,8 @@
+{
+  "name": "relay-on-me",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/capture.mjs tests/cooperation_dashboard.mjs tests/publications.mjs tests/public_replay.mjs"
+  }
+}

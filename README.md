@@ -148,7 +148,7 @@ Install the [training dependencies](requirements-training.txt) for the Python te
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests
-node --experimental-default-type=module --test tests/capture.mjs tests/cooperation_dashboard.mjs tests/publications.mjs
+npm test
 ```
 
 Some integration tests skip when local files or hardware are unavailable. The tests do not require a paid simulation.
