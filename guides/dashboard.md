@@ -149,3 +149,13 @@ The **Full mission** table includes events after the playhead. Read across row *
 | ACK | 68.6 s | Scout learned that the transfer succeeded. |
 
 The full delay was **68.6 − 63.0 = 5.6 seconds**. The last 0.2 seconds explain the difference between the two counters in the replay. **ACK on site** says whether Scout was still at that panel when the receipt arrived. The third ACK completed this mission at 114.6 s.
+
+## Compare strategies in Benchmarks
+
+Go to **Environments → Benchmarks**. For a small local comparison choose **Current map**, radio seed `7`, **Fixed relay** and **Reactive relay**. Keep the same departure rule. Check that the summary says **2 missions** before selecting **Start batch**. This requires a scene export. **Stop after run** lets the current trial finish.
+
+![Benchmarks with the current batch controls above a completed comparison of five strategies across 25 missions.](dashboard/benchmarks.png)
+
+The controls at the top describe the next batch. **Strategy results** shows the current or most recent batch. The saved example above has 25 missions. Both Return and Reactive completed five of five, but only Reactive averaged three confirmations at the panels. The two strategies use different departure rules.
+
+Use **View in Runs** to check individual failures. **Export CSV** saves the results. For hand-edited geometry, select **Current map** or **All favorites**. See [batch scopes and limits](environments.md#compare-strategies).
