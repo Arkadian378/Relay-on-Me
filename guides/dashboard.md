@@ -31,3 +31,11 @@ These screenshots use a workspace with saved experiments. An empty archive is no
 2. **Find the route.** Scout visits A, B and C. Relay can move to keep a radio path open to the base. Drag to orbit, scroll to zoom or select **2D** for a floor plan.
 3. **Read the right column.** At the start, all three panels are pending. A thumbnail means the base has an image. The counter advances when the acknowledgement (ACK) gets back to Scout.
 4. **Watch the signal chart.** A relayed transfer needs both links. A strong Scout → Relay signal alone cannot tell you whether the image reached the base.
+
+## Choose a floor plan
+
+Open [Environments → Library](http://127.0.0.1:8765/#maps). Select **Warehouse** to load the example below. The five cards select environment families. The small plan at the top shows which layout will open in **Mission control**.
+
+![The Library shows Warehouse U selected above the five family cards and an empty Favorites list.](dashboard/maps.png)
+
+Choose **Edit layout** for a closer look. The browser remembers the last selection. To repeat an experiment after moving a wall, save the edited layout as a favorite. The map seed alone only reproduces the generated geometry.
