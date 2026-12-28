@@ -64,7 +64,7 @@ function intro(t,end=false){
   signal(960,497,155,mint,t)
   txt(end?'CYBERWAVE   /   SIMULATION TRACK':'TWO ROVERS     /     THREE INSPECTIONS     /     ONE BASE',960,133,30,mint,700,'center',true)
   txt('RELAY ON ME',960,925+(1-k)*70,160,white,850,'center')
-  txt(end?'github.com/Arkadian378/Relay-on-Me':'Cooperative inspection with autonomous UGV Beast twins',960,1008,37,grey,500,'center')
+  txt(end?'github.com/Arkadian378/Relay-on-Me':'A camera rover and a mobile radio relay',960,1008,37,grey,500,'center')
 }
 function concept(t){
   grid(t);header(t,'THE MISSION','01   /   05')
@@ -104,10 +104,10 @@ function editor(t){
   ctx.drawImage(shot,a*(1-zoom),b*(1-zoom),1920*zoom,1080*zoom)
   const g=ctx.createLinearGradient(0,650,0,1000)
   g.addColorStop(0,'#080b1100');g.addColorStop(1,'#080b11ff');bar(0,650,1920,430,g)
-  const words=['Choose a floor plan.','Publish the layout to Cyberwave.','Verify the scene and both twins.','Launch the AI mission.']
-  const sub=['The editor generates obstacles, start poses and three inspection points.',
-    'The dashboard builds the same map in the cloud.','The exported geometry is checked against the editor before launch.',
-    'Two rovers. Three maps. The same trained State v3 policy.']
+  const words=['Choose a floor plan.','Publish it to Cyberwave.','Check the layout.','Start the mission.']
+  const sub=['Place walls, rovers and three panels.',
+    'The dashboard builds the same scene in the cloud.','Verify both rovers’ starting positions.',
+    'The State policy controls both rovers on all three maps.']
   txt('0'+(i+1)+'   /   ENVIRONMENT SETUP',84,838,27,mint,700,'left',true)
   txt(words[i],80,926,72,white,760)
   txt(sub[i],84,995,34,white,460)
@@ -127,7 +127,7 @@ function mission(t,i,cut={}){
   grid(t)
   header(t,'CYBERWAVE   /   MUJOCO TELEMETRY REPLAY','MISSION   0'+(i+1)+'   /   03')
   txt(name,79,212,63,white,760)
-  txt('STATE V3     /     MAP SEED 7',80,257,25,grey,600,'left',true)
+  txt('STATE POLICY     /     MAP SEED 7',80,257,25,grey,600,'left',true)
   const done=elapsed>=r.elapsed_s
   txt(elapsed.toFixed(1)+' s',1264,210,48,white,650,'right',true)
   txt(done?r.outcome.toUpperCase():cut.speed??(r.elapsed_s/(length-1.6)).toFixed(1)+'×   PLAYBACK',1264,255,24,mint,600,'right',true)
@@ -177,7 +177,8 @@ function mission(t,i,cut={}){
     line=acks.includes('B')?'Panel B confirmed after '+wait+' seconds.':
       'Panel B has waited '+wait+' s. The image stays in the queue.'
   }
-  txt(done?acks.length+' of 3 images confirmed at the base.':cut.caption??line,79,974,39,white,570)
+  const finish=cut.finish??(acks.length+' of 3 images confirmed at the base.')
+  txt(done?finish:cut.caption??line,79,974,39,white,570)
   txt(acks.length+' / 3 ACK',1844,975,42,mint,750,'right',true)
   bar(78,1021,1764,6,'#293345',3)
   bar(78,1021,1764*elapsed/r.elapsed_s,6,mint,3)
@@ -206,16 +207,17 @@ function gallery(t){
 }
 function evaluation(t){
   grid(t);header(t,'LOCAL EVALUATION   /   HELD-OUT MAPS','05   /   05')
-  txt('How well does it generalize?',80,265,77,white,760)
-  txt('A separate local benchmark with simulated radio and 450 test missions per policy.',84,344,37,grey,500)
+  txt('Missions completed on 30 unseen maps',80,265,72,white,760)
+  txt('450 missions per policy  ·  Simulated radio',84,344,37,grey,500)
   for(const [i,score] of [407,411].entries()){
-    const u=ease((t-i*.45-.1)/1.8),y=473+i*218,color=i?ice:pink
-    txt(['State v3','Vision v4'][i],85,y+39,48,color,750)
-    txt(Math.round(score*u)+' / 450',1830,y+39,46,white,700,'right',true)
+    const u=ease(t/1.2),y=473+i*218,color=i?ice:pink
+    txt(['State','Vision'][i],85,y+39,48,color,750)
+    txt(i?'Camera images and position estimated from motion':'Position and heading from the simulator',320,y+39,39,white,500)
+    txt(score+' / 450',1830,y+39,46,white,700,'right',true)
     bar(85,y+86,1745,32,'#252e43',8)
     bar(85,y+86,1745*u*score/450,32,color,8)
   }
-  txt('Success requires three confirmed images within 180 mission seconds.',84,968,39,white,550)
+  txt('Each mission requires three confirmed photos in 180 seconds.',84,968,39,white,550)
 }
 function render(t){
   ctx.save()

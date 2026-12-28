@@ -53,10 +53,10 @@ function lost(u,recap=false){
   ctx.restore()
   tag('WAREHOUSE U   /   SCOUT CAMERA',96,111)
   txt('PANEL B     /     55.0 s',90,298,31,gold,600,'left',true)
-  const lines=recap?['Two walls.','No direct link.']:['A red light.','No signal.']
+  const lines=recap?['Two walls.','No direct link.']:['A red light.','A weak signal.']
   for(const [i,s] of lines.entries())txt(s,85,448+114*i,84,white,800)
-  txt(recap?'The photo stays on Scout.':'How does the photo',90,691,46,grey,520)
-  txt(recap?'Delivery is still pending.':'reach the control room?',90,751,46,grey,520)
+  txt(recap?'Scout keeps the photo':'How can Scout get',90,691,46,grey,520)
+  txt(recap?'and keeps moving.':'this photo back to base?',90,751,46,grey,520)
   bar(91,861,554,7,'#313b50')
   bar(91,861,554*(1-ease(u/1.8)),7,pink)
   txt(recap?'DIRECT   −135.7 dBm':'AWAITING CONFIRMATION',91,934,31,pink,650,'left',true)
@@ -66,7 +66,7 @@ function architecture(t){
   grid(t)
   header(t,'HOW IT WORKS','SIMULATED RADIO')
   const received=t>3.1,ack=t>4.9
-  center(ack?'The ACK makes the delivery count.':received?'The base rebuilds the image.':'The image travels in fragments.',254,68)
+  center(ack?'Scout gets the ACK.':received?'The base confirms receipt.':'Relay forwards the photo in pieces.',254,68)
   const nodes=[320,960,1600]
   for(const [i,x] of nodes.entries()){
     if(i===2)signal(x,580,172,mint,t)
@@ -88,12 +88,12 @@ function architecture(t){
     const x=1600-1280*ease((t-3.1)/1.8)
     bar(x-57,365,114,52,mint,12);txt('ACK',x,401,31,ink,800,'center')
   }
-  center('Lost fragments are retried. The base sends a receipt back through Relay.',943,39,white,530)
-  center('ACK   /   ACKNOWLEDGEMENT',1010,25,mint,600)
+  center('A photo counts when the confirmation reaches Scout.',943,39,white,530)
+  center('ACK   /   DELIVERY CONFIRMATION',1010,25,mint,600)
 }
 function sites(t,photos){
   grid(t);header(t,'CYBERWAVE   /   SCENE PREVIEWS','CUSTOM MAPS')
-  center('One policy. Three very different routes.',290,69)
+  center('Can the same team handle three layouts?',290,69)
   const labels=['Labyrinth','Industrial L','Warehouse U']
   for(let i=0;i<3;i++){
     const x=68+i*604,y=374+50*(1-ease((t-i*.27)/.6))
@@ -104,24 +104,24 @@ function sites(t,photos){
     txt('0'+(i+1),x+538,y+370,31,mint,500,'right',true)
     ctx.restore()
   }
-  center('The editor checks the walls, panels and both starting poses against each export.',946,36,white,500)
+  center('Each layout puts different walls between Scout and the base.',946,36,white,500)
 }
 function roleShot(im,i,t){
   shotBG(im)
   tag('CYBERWAVE MODEL    /    3D REPLAY')
-  if(i===0)lower('01    /    INDUSTRIAL INSPECTION','Operators need to see the warning lights.',
-    'Two rovers have 180 seconds to send back photos of three hard-to-reach panels.',t)
-  if(i===1)lower('02    /    SCOUT','Scout gets close enough to inspect.',
-    'It takes a photo within 10 cm of each target. Walls can block the return signal.',t)
-  if(i===2)lower('03    /    RELAY','Relay moves to bridge the gap.',
-    'It looks for a position where it can hear both Scout and the base.',t)
+  if(i===0)lower('01    /    INDUSTRIAL INSPECTION','Which warning lights are on?',
+    'The team has 180 seconds to deliver photos of all three panels.',t)
+  if(i===1)lower('02    /    SCOUT','Scout photographs each panel.',
+    'It stops within 10 cm of the target. Walls can block the signal to base.',t)
+  if(i===2)lower('03    /    RELAY','Relay finds a way around the walls.',
+    'It moves where it can reach both Scout and the base by radio.',t)
 }
 function brains(t){
-  grid(t);header(t,'COOPERATIVE LEARNING   /   MAPPO','STATE V3')
+  grid(t);header(t,'COOPERATIVE LEARNING   /   MAPPO','STATE POLICY')
   center('How do the rovers decide where to go?',255,67)
-  const parts=[['TRAIN TOGETHER','The team earns rewards','for confirmed deliveries.'],
-    ['DECIDE LOCALLY','Each rover uses its pose,','signal and peer messages.'],
-    ['DRIVE THE TWINS','The navigator turns goals','into motion commands.']]
+  const parts=[['TRAIN TOGETHER','Both earn rewards for','confirmed photos.'],
+    ['CHOOSE A GOAL','Each rover uses its position','and radio messages.'],
+    ['DRIVE','A navigator steers','toward the goal.']]
   parts.forEach(([title,s,b],i)=>{
     const x=73+i*600
     ctx.save();ctx.globalAlpha=ease((t-.35*i)/.52)
@@ -132,30 +132,30 @@ function brains(t){
     txt(b,x+40,714,34,white,500)
     ctx.restore()
   })
-  center('Cyberwave simulates the robots. Our local model simulates radio loss and retries.',939,36,grey,550)
+  center('Cyberwave simulates motion. A local model simulates the radio link.',939,36,grey,550)
 }
 function runCut(t,i,span){
   const m=reel.missions[i],end=m.report.elapsed_s
   const tm=Math.min(end,t*end/(span-1.42))
   let caption
   if(i===0){
-    caption=tm<25?'The red Scout follows the route. Blue Relay searches for a link.':
-      tm<52?'The first image took 3.2 seconds to confirm.':
-      tm<73?'Scout can keep moving while a photo is in transit.':'The final stop is panel C.'
-    if(tm>=25&&tm<32)caption='At panel A, the camera captures the three indicator lights.'
+    caption=tm<31.2?'Scout (red) heads to A. Relay (blue) looks for a radio link.':
+      tm<57?'Scout gets confirmation 3.2 seconds after taking photo A.':
+      'At B, Scout drives on before the confirmation arrives.'
   }else if(i===1){
-    caption=tm<26?'Each rover chooses a goal once per mission second.':
-      tm<53?'The walls change which positions can support both radio links.':
-      'The positions come from Cyberwave. Radio levels are simulated.'
+    caption=tm<26?'Each rover chooses a goal once a second.':
+      tm<53?'Relay needs a clear signal to both Scout and the base.':
+      'Here, Scout gets each confirmation before leaving the panel.'
   }else{
-    caption=tm<40?'Watch the distance between Scout and Relay.':
-      tm<55?'The U-shaped walls weaken both paths out of the bay.':
-      tm<92?'Panel B is waiting. The direct signal has crossed two walls.':
-      tm<112?'Two photos are waiting. Scout heads back toward Relay.':
-      tm<126?'Both hops recover as the rovers move into range.':'Panel B confirmed after 71 seconds. Panel C follows.'
+    caption=tm<30?'Scout approaches A with a clear link to Relay.':
+      tm<55?'On the way to B, Scout moves behind the warehouse walls.':
+      tm<92?'Two walls block the direct link. Scout queues photo B and heads to C.':
+      tm<126?'Scout heads back toward Relay with two photos still to deliver.':
+      'Photo B confirmed after 71 seconds.'
   }
-  mission(t,i,{elapsed:tm,duration:span,speed:'ACCELERATED REPLAY',caption})
-  if(i===2&&tm>=55&&tm<end){
+  const finish=i===2?caption:undefined
+  mission(t,i,{elapsed:tm,duration:span,speed:'ACCELERATED REPLAY',caption,finish})
+  if(i===2&&tm>=55){
     bar(83,296,344,61,'#080e19ef',10)
     txt(tm>=126?'B   /   ACK +71 s':'B   /   WAIT '+(tm-55).toFixed(1)+' s',103,338,30,tm>=126?mint:gold,700,'left',true)
   }
@@ -166,7 +166,7 @@ function liveView(t,im,screen){
     const s=Math.min(1920/im.width,1080/im.height)
     ctx.drawImage(im,(1920-im.width*s)/2,0,im.width*s,im.height*s)
     lower('CYBERWAVE    /    WORKSPACE RECORDING','Labyrinth is ready in Cyberwave.',
-      'The dashboard placed 27 objects and two Beast robots at the chosen coordinates.',t)
+      'The dashboard placed 27 objects and two Beast rovers on the map.',t)
   }else{
     shotBG(im)
     tag('CYBERWAVE    /    3D REPLAY OF EXPORTED MODEL')
