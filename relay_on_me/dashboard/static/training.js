@@ -84,7 +84,7 @@ function curves(data){
   slider.oninput=()=>{
     const index=Number(slider.value)
     $('trainPlots').innerHTML=chartDefs.map(def=>chart(data,def,index)).join('')
-    $('trainCursor').querySelector('span').textContent='Step '+data[index].step.toLocaleString()
+    $('trainCursor').querySelector('span').textContent='Step '+data[index].step.toLocaleString('en-US')
     slider.style.setProperty('--pct',index/Math.max(1,data.length-1)*100+'%')
   }
   slider.oninput()
@@ -157,7 +157,7 @@ export function trainingMonitor({request,table,methods,viewBatch}){
       'Training curves will appear when the trainer logs reward, success rate, actor losses and critic loss.')+
       (d.skipped?' · '+d.skipped+' invalid entries skipped':'')
     $('trainStats').hidden=!latest
-    if(latest)$('trainStats').innerHTML=[['Environment steps',latest.step.toLocaleString()],['Episodes',latest.episodes.toLocaleString()],
+    if(latest)$('trainStats').innerHTML=[['Environment steps',latest.step.toLocaleString('en-US')],['Episodes',latest.episodes.toLocaleString('en-US')],
       ['Mean reward',fmt(latest.reward)],['Training success',pct(latest.success_rate)]].map(([label,v])=>
         `<div><small>${label}</small><strong>${v}</strong></div>`).join('')
     curves(d.history)

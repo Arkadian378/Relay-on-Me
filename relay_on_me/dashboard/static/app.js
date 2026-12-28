@@ -6,7 +6,7 @@ import {runArchive} from './archive.js'
 import {trainingMonitor} from './training.js'
 
 const controllers={direct:'Direct',return:'Return to coverage',fixed:'Fixed relay',deploy:'Deploy relay',reactive:'Reactive relay'}
-const methods={...controllers,state3:'MAPPO State v3',vision4:'MAPPO Vision v4'}
+const methods={...controllers,state3:'State',vision4:'Vision'}
 const states={cruise:'Cruising',south:'Turning',east:'Turning',approach:'Approaching',reverse:'Reversing',returning:'Returning',hold:'Holding',parked:'Parked'}
 const roles=['Scout','Relay'],panels=['A','B','C']
 const all=s=>Array.from(document.querySelectorAll(s))

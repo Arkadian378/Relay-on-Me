@@ -10,7 +10,7 @@ footer{display:flex;align-items:center;gap:18px;padding:12px 3%}
 input{flex:1;accent-color:#fc385d}button{border:none;background:#f32954;color:white;border-radius:6px;padding:8px 18px;font:inherit}
 #map{position:fixed;left:-2000px;top:0;width:846px;height:492px}
 </style>
-<main><canvas id="film" width="1280" height="720" aria-label="Recorded State v3 warehouse inspection"></canvas>
+<main><canvas id="film" width="1280" height="720" aria-label="Recorded warehouse inspection with State"></canvas>
 <footer><button id="play">Play</button><input id="seek" aria-label="Presentation time" type="range" min="0" value="0" step="1"><output id="time"></output></footer></main>
 <canvas id="map"></canvas>
 <script type="module">
@@ -58,7 +58,7 @@ function draw(frame){
   ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720)
   text('Relay on Me',36,53,32,ink,700)
   text('INSPECTION 02     /     CYBERWAVE SIMULATION TRACK',263,50,16,muted,600)
-  text('MAPPO   /   STATE v3',1242,50,18,blue,650,'right')
+  text('MAPPO   /   STATE',1242,50,18,blue,650,'right')
   if(frame>=finish+55){
     text('How much did movement help?',56,163,49,ink,700)
     text('300 paired development missions with the same Scout weights and radio seeds',58,209,24,muted)
@@ -69,7 +69,7 @@ function draw(frame){
       text(n+' / 300',1210,y+23,25,color,700,'right')
     }
     text('The mobile Relay recovered 27 missions and lost 2. Gains came from two of 20 layouts.',58,461,24)
-    text('SEPARATE EVALUATION   /   STATE v3',58,539,17,muted,600)
+    text('SEPARATE EVALUATION   /   STATE',58,539,17,muted,600)
     text('407 / 450 on new test maps',58,595,31,ink,650)
     text('110 / 150 on unfamiliar geometries',610,595,31,ink,650)
     text('Local MuJoCo   ·   Synthetic radio   ·   github.com/Arkadian378/Relay-on-Me',58,675,21,muted)
