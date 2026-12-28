@@ -3,12 +3,25 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from relay_on_me.inspection01.replay import build_replay as build_single_panel_replay
 from relay_on_me.inspection02.replay import build_replay, recorded_run
 from relay_on_me.inspection02.showcase import build_showcase
 from unittest.mock import patch
 
 
 class ReplayTest(unittest.TestCase):
+    def test_single_panel_replay_uses_english_controls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)/"direct"
+            folder.mkdir()
+            (folder/"summary.json").write_text(json.dumps(dict(method="direct", bytes_at_base=0)))
+            (folder/"trace.jsonl").write_text("")
+            build_single_panel_replay(folder.parent)
+            page = (folder.parent/"inspection.html").read_text(encoding="utf-8")
+            self.assertIn('<html lang="en">', page)
+            self.assertIn('<button id="play">Play</button>', page)
+            self.assertIn('aria-label="Mission time"', page)
+
     def test_showcase_is_portable_and_rejects_unconfirmed_photos(self):
         run = dict(method="state3", outcome="success", hz=10, elapsed_s=.1, deadline_s=180,
                    demo=dict(live=False, physics="local MuJoCo", radio="synthetic",
@@ -44,6 +57,9 @@ class ReplayTest(unittest.TestCase):
             self.assertEqual(run["samples"][0][11], trace["policy"])
             build_replay(folder.parent)
             page = (folder.parent/"inspection02.html").read_text(encoding="utf-8")
+            self.assertIn('<html lang="en">', page)
+            self.assertIn('<button id="play">Play</button>', page)
+            self.assertIn('aria-label="Mission time"', page)
             self.assertIn("YWJj", page)
             self.assertNotIn("/*DATA*/null", page)
             del summary["demo"]

@@ -81,7 +81,7 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m relay_on_me.inspection02.demo --portable --arm both
 ```
 
-Open **`inspection02.html`** at the path printed on the last line. Select a model and press **Riproduci** (Play). Watch how long each photo takes to reach the base and when Scout gets confirmation. The replay calls that confirmation an **ACK** (acknowledgement).
+Open **`inspection02.html`** at the path printed on the last line. Choose **State** or **Vision** and press **Play**. Watch how long each photo takes to reach the base and when Scout gets confirmation. The replay calls that confirmation an **ACK** (acknowledgement).
 
 The demo uses simple four-wheel carts in a local warehouse. Its runs are separate from the [benchmark results](#benchmarks). Each run saves the replay, photos and movement logs in a new folder under `.dist/portable/`.
 

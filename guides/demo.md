@@ -27,7 +27,7 @@ Only the first command needs network access on an empty cache. To try just one p
 
 For manual installation, place each asset at the exact destination above and run the offline check. If a local file has a different hash, preserve it in a separate directory before retrying. The expected digests are in [final_protocol.json](../relay_on_me/learning/final_protocol.json).
 
-Open the standalone replay at the printed path under `.dist/portable/`. Select either policy and press **Riproduci**. Each run also contains a summary, a 10 Hz trace and the camera and base JPEGs. Use `--wall-db 12` to try lower attenuation. The default is 38 dB.
+Open the standalone replay at the printed path under `.dist/portable/`. It opens on the final frame. Choose **State** or **Vision** and press **Play** to watch from the start. Press **Pause** or drag the timeline to inspect a decision. Each run also contains a summary, a 10 Hz trace and the camera and base JPEGs. Use `--wall-db 12` to try lower attenuation. The default is 38 dB.
 
 The [portable rig](../relay_on_me/inspection02/portable.py) builds two carts, cameras and the warehouse from MuJoCo primitives. Both rovers start at nominal coordinates. Different dynamics and image sizes can change trajectories and ACK times. These runs stay outside the recorded-start dashboard archive and the benchmark. The demo does not contact Cyberwave.
 
