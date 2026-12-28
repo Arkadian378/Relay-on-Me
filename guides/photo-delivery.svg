@@ -37,40 +37,45 @@
       <ellipse rx="126" ry="42" fill="none" stroke="currentColor" opacity=".45"/>
       <ellipse rx="102" ry="29" fill="#030911" opacity=".75"/>
     </g>
-    <g id="wheel" stroke-linejoin="round">
-      <path d="M-5-26 13-34C39-43 50 9 25 18L6 26Z" fill="url(#rubber)" stroke="#070e19" stroke-width="2"/>
-      <path d="m-4-23 18-8m-7 9 18-8M14-15l18-8M18-5l18-8M18 5l18-8M15 15l18-8"
-            fill="none" stroke="#090f1a" stroke-width="4"/>
-      <ellipse rx="21" ry="27" fill="#0b101c" stroke="#45566c" stroke-width="2"/>
-      <ellipse rx="15" ry="20" fill="url(#metal)"/>
-      <ellipse rx="12" ry="16" fill="#19273b"/>
-      <ellipse rx="8.5" ry="11" fill="currentColor"/>
-      <ellipse rx="4" ry="5.5" fill="#192438" stroke="#b3c5d8" stroke-width="1.5"/>
+    <!-- Project a circular tire onto the side of the chassis. The tread spans the axle. -->
+    <g id="wheel" transform="matrix(.8 .26667 0 .92 0 0)" stroke-linejoin="round">
+      <path d="M-16-22 4-36.5A27 27 0 0 1 36 7.5L16 22Z" fill="url(#rubber)" stroke="#070e19" stroke-width="2"/>
+      <path d="M-9-25.5l20-14.5M1-27l20-14.5M11-24.7l20-14.5M19.5-18.7l20-14.5M25-10l20-14.5M27 0l20-14.5M25 10l20-14.5M20 18l20-14.5"
+            fill="none" stroke="#090f1a" stroke-width="3.5"/>
+      <circle r="27" fill="#0b101c" stroke="#45566c" stroke-width="2"/>
+      <circle r="19" fill="url(#metal)"/>
+      <circle r="15" fill="#19273b"/>
+      <circle r="11" fill="currentColor"/>
+      <circle r="5" fill="#192438" stroke="#b3c5d8" stroke-width="1.5"/>
+    </g>
+    <g id="wheel-pair">
+      <use xlink:href="#wheel"/>
+      <use xlink:href="#wheel" x="84" y="28"/>
     </g>
     <!-- Both rovers share the chassis, camera, tread and headlight geometry. -->
     <g id="rover" stroke-linejoin="round">
-      <use xlink:href="#wheel" x="56" y="26"/>
-      <path d="m-90-12 118-34 60 26v43L-31 60-90 30Z" fill="#1c2a3d" stroke="#060d18" stroke-width="3"/>
-      <path d="m-30 20 118-40v43L-30 60Z" fill="#101a27"/>
-      <path d="m-92-19 121-37 63 29v23L-31 36-92 6Z" fill="currentColor" stroke="#0c1323" stroke-width="2"/>
-      <path d="m-92-19 121-37 63 29L-31 12Z" fill="url(#metal)" stroke="#a2b4c9" stroke-width="1.5"/>
-      <path d="M-92-19-31 12v24L-92 6Z" opacity=".32"/>
-      <path d="m-31 12 123-39v11L-31 24Z" fill="#213147"/>
-      <path d="m-78-20 99-30 54 23L-28 5Z" fill="#202c3c" stroke="#526982"/>
-      <path d="m-67-19 45 21m-34-24 45 20m-34-24L0-5m-34-24L11-9" fill="none" stroke="#50627a" stroke-width="4"/>
-      <path d="M-76-20v-54m41 72v-54" fill="none" stroke="#849bb7" stroke-width="4"/>
-      <path d="M-76-69v-8m41 26v-8" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
-      <path d="M-10-20V-42L27-54l29 13v22L20-6Z" fill="#111d2b"/>
-      <path d="M-16-65 25-78 58-62v31L17-17-16-34Z" fill="currentColor" stroke="#0d1624" stroke-width="2"/>
-      <path d="M-16-65 25-78 58-62 17-49Z" fill="#fff" opacity=".38"/>
-      <path d="M-16-65 17-49v32L-16-34Z" opacity=".38"/>
-      <path d="M22-46 54-56v22L22-23Z" fill="#0b172a"/>
-      <ellipse cx="39" cy="-40" rx="10" ry="12" fill="url(#lens)" stroke="#b6cee1" stroke-width="1.5"/>
-      <path d="m-81-1 35 17m-35-10 35 17" stroke="#111927" stroke-width="3"/>
-      <path d="m42 3 12-4v8l-12 4Zm32-10 12-4v8L74 1Z" fill="#ecffff"/>
-      <path d="m43 19 43-14" stroke="#455b73" stroke-width="5"/>
-      <use xlink:href="#wheel" x="-76" y="21"/>
-      <use xlink:href="#wheel" x="-4" y="47"/>
+      <path d="M-94 49-14 9 86 42 6 82Z" fill="#030911" opacity=".8"/>
+      <ellipse cx="-82" cy="48" rx="22" ry="6" fill="#02060d"/>
+      <ellipse cx="2" cy="76" rx="22" ry="6" fill="#02060d"/>
+      <use xlink:href="#wheel-pair" x="-10" y="-16"/>
+      <path d="M-92-24 28 16 92-16V20L28 52-92 12Z" fill="#19293e" stroke="#070f1c" stroke-width="3"/>
+      <path d="M28 16 92-16V20L28 52Z" fill="#0d192a"/>
+      <path d="M-92-24 28 16 92-16V-5L28 27-92-13Z" fill="currentColor"/>
+      <path d="M-92-24-28-56 92-16 28 16Z" fill="url(#metal)" stroke="#abc2d7" stroke-width="1.6"/>
+      <path d="M-76-25-28-49 74-15 26 9Z" fill="#1b2b40" stroke="#50667f"/>
+      <path d="M-64-25l39-19M-53-21l39-19M-42-17l39-19M-31-13l39-19" stroke="#566c84" stroke-width="4"/>
+      <path d="M-75-24v-43M-37-43v-42" stroke="#849bb7" stroke-width="4"/>
+      <path d="M-75-65v-8M-37-83v-8" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+      <path d="M-8-17v-18l30 10 26-13v18L22-7Z" fill="#0d1523" stroke="#435570"/>
+      <path d="M-17-58 21-77 60-64v32L22-13-17-26Z" fill="currentColor" stroke="#0d1624" stroke-width="2"/>
+      <path d="M-17-58 21-77 60-64 22-45Z" fill="#fff" opacity=".38"/>
+      <path d="M-17-58 22-45v32L-17-26Z" opacity=".32"/>
+      <path d="M26-43 56-58v23L26-20Z" fill="#0b172a"/>
+      <ellipse cx="41" cy="-39" rx="9" ry="12" transform="rotate(22 41 -39)" fill="url(#lens)" stroke="#b6cee1" stroke-width="1.5"/>
+      <path d="M-37 18l24 8M-37 24l24 8" stroke="#080f1c" stroke-width="3"/>
+      <path d="M35 14l12-6v8l-12 6ZM73-5l12-6v8L73 3Z" fill="#ecffff"/>
+      <path d="M36 37 84 13" stroke="#455b73" stroke-width="5"/>
+      <use xlink:href="#wheel-pair" x="-90" y="24"/>
     </g>
     <g id="station" stroke-linejoin="round">
       <path d="M-60 48 53 48 70 61v7H-76v-7Z" fill="url(#metal)" stroke="#070e1a" stroke-width="2"/>
@@ -114,7 +119,7 @@
     <use xlink:href="#forward" transform="translate(105 50) scale(.5 1)"/>
     <text x="330" y="60">Photo fragments</text>
     <use xlink:href="#return" transform="translate(570 50) scale(.5 1)"/>
-    <text x="819" y="60">Confirmation (ACK)</text>
+    <text x="798" y="60">Delivery receipt</text>
   </g>
   <path d="M50 96H1030" stroke="#354860" stroke-width="1.5"/>
   <use xlink:href="#link" x="271"/>
