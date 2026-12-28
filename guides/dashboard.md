@@ -117,3 +117,13 @@ The next four screenshots follow a single **Inspection 02** run. The starting co
 1. Press **Play** or **Space**, then pause around **01:08**. Drag the timeline or click the radio chart to seek. The marks indicate when Scout took each photo.
 2. Compare **Base captures** with **Confirmed**. At 68.4 seconds the base has photos A and B. Scout has only received the ACK for A.
 3. Switch to **Telemetry**. The **Rover positions** heading gives the exact sample time. Return to Mission control to adjust the playhead if needed.
+
+## Inspect telemetry
+
+![Telemetry at 68.4 seconds. Scout holds, Relay supports, both active hops have clear paths and the direct reference crosses one wall.](dashboard/telemetry.png)
+
+Read **Rover positions** for the current coordinates. The **Recorded start** column under **Policy decisions** stays fixed as you seek. In this example Scout chooses `hold` and Relay chooses `support`.
+
+In **Simulated radio**, read the **Route** column first. The two **Active** hops measure −54.1 and −56.6 dBm, both above the −72 dBm threshold. The **Reference** path straight to base crosses a wall and measures −99.1 dBm. The relay gives the photo a usable route around that wall.
+
+Use **Export CSV** to examine the time series outside the dashboard.
