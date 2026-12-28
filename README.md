@@ -2,6 +2,8 @@
 
 **Relay on Me trains two rovers to inspect a building when walls interrupt the radio link.** Scout photographs the indicator lights on three panels. Relay moves to keep a path open to the base. The team must deliver three distinct photos intact and get all three confirmations back to Scout within **180 simulated seconds**. A collision ends the mission.
 
+For the full video: https://youtu.be/9bp1pSFE7LI
+
 [![Scout photographs three panels in Warehouse U and Relay forwards the images to base. In a separate local trial, moving Relay gets all three confirmations while parking it gets only one. Open the interactive tour.](guides/relay-on-me.gif)](https://arkadian378.github.io/Relay-on-Me/#tour)
 
 **[▶ Watch the tour](https://arkadian378.github.io/Relay-on-Me/#tour)** &nbsp; · &nbsp; **[Interactive 3D demo](https://arkadian378.github.io/Relay-on-Me/)** &nbsp; · &nbsp; **[Research results](guides/experiments.md)**
