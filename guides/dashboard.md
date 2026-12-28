@@ -127,3 +127,11 @@ Read **Rover positions** for the current coordinates. The **Recorded start** col
 In **Simulated radio**, read the **Route** column first. The two **Active** hops measure −54.1 and −56.6 dBm, both above the −72 dBm threshold. The **Reference** path straight to base crosses a wall and measures −99.1 dBm. The relay gives the photo a usable route around that wall.
 
 Use **Export CSV** to examine the time series outside the dashboard.
+
+### Check what each rover knows
+
+![Peer messages at the same sample. The latest message from Relay is 0.1 seconds old and the message from Scout is 0.7 seconds old.](dashboard/peers.png)
+
+Scroll to **Peer messages**. The upper table shows the last message available to each receiver at the playhead. **Age** starts at receipt. Both messages are fresh under the 1.5 s limit here. A fresh message can describe an earlier pose.
+
+The lower table covers the whole mission. Each rover had fresh data for 99.4% of samples. That percentage measures message freshness. **Coverage** measures how often the required radio links met the signal threshold.
