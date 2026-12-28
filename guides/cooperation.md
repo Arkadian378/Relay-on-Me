@@ -44,6 +44,8 @@ Disabling discretionary support while retaining other movement options cost 29 s
 
 ### Where outcomes changed
 
+Open the [synchronized Warehouse replay](https://arkadian378.github.io/Relay-on-Me/#comparison) for the first radio repetition with training seed 7. Select **B** to compare the two links at 142 seconds, then play through the deadline. The replay shows one of the 300 paired comparisons.
+
 * **Warehouse 600002** accounted for 15 of the 27 gains over parking. Each mobile policy returned three ACKs in 179.2, 178.2 and 178.7 s in the three repetitions. All 15 parked and all 15 restricted runs received only one ACK. The smallest margin to the deadline was 0.8 s.
 * **Office 603003** accounted for the other 12 gains. Initialization 42 timed out in all three repetitions after taking the third photo. The base never received it. All 15 parked missions timed out.
 * **Labyrinth 601000** accounted for both losses. Initializations 7 and 789 failed to deliver C on the second radio repetition. Both completed that case with the Relay parked. For initialization 789, B was confirmed at 176.7 s, leaving just 3.3 s for the remaining transfer.
