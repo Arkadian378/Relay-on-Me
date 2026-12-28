@@ -97,3 +97,13 @@ Choose **Drive rovers** to start a separate local simulation from the initial po
 Hold **W/A/S/D** or the arrow keys to drive and turn. Use **Space** or **Stop** to brake. A collision freezes the simulation. The reset button beside **Stop** resets both rovers. **Back to setup** exits manual mode.
 
 Use this mode to inspect sight lines and radio levels. It shares one simulation across tabs on the same server and saves no photo mission.
+
+## Find a recording
+
+Open [Runs](http://127.0.0.1:8765/#runs) and select **Refresh**. Search by seed or date. Set **Outcome** to **Timeout** to investigate failures, or clear the filters and enter `demo` to find the Inspection 02 examples shown here.
+
+![Run archive filtered by demo. The expanded Inspection 02 group contains five recordings, their radio settings, coverage, receipt counts and replay buttons.](dashboard/runs.png)
+
+Expand a layout, check **Settings & ID**, then choose **Replay** on the row you want. Two runs can share a seed and have different wall positions. The archive groups them by actual layout. Radio changes stay in the same group.
+
+For the next example, choose **State** with the recorded start **after Relay**. The [State shortcut](http://127.0.0.1:8765/#demo) opens the latest matching local recording. The [Vision shortcut](http://127.0.0.1:8765/#vision4) opens its counterpart. Both require the [recorded-start files](demo.md#additional-files).
