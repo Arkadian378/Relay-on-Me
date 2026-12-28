@@ -2,7 +2,15 @@
 
 [Project overview](../README.md) · [All guides](README.md) · [Watch the public replay](https://arkadian378.github.io/Relay-on-Me/#tour)
 
-**Did the photo reach the base?** The map shows where the rovers are. The **Confirmed** counter tells you how many photos Scout knows the base received. This walkthrough follows a mission from choosing a floor plan to checking the receipt for a single photo.
+**Did the photo reach the base?** The map shows where the rovers are. The **Confirmed** counter shows how many receipts have reached Scout. [Jump to the moment](#replay-a-delivery) when the base has two photos but Scout has only one receipt.
+
+| Explore | Jump to |
+| --- | --- |
+| Set up a run | [Start](#start-the-dashboard) · [Mission control](#read-mission-control) · [Library](#choose-a-floor-plan) |
+| Build an environment | [3D generator](#generate-a-map-in-3d) · [2D tools](#edit-walls-in-2d) · [Radio coverage](#compare-radio-coverage) |
+| Inspect a mission | [Run or drive](#run-a-mission-or-drive-manually) · [Archive](#find-a-recording) · [Replay](#replay-a-delivery) · [Telemetry](#inspect-telemetry) |
+| Compare results | [Benchmarks](#compare-strategies-in-benchmarks) · [Training](#monitor-training) · [Checkpoints](#read-a-checkpoint) · [Matched missions](#compare-matched-missions) |
+| Work with Cyberwave | [Editor controls](#connect-to-cyberwave) · [Positions](#read-position-feedback) · [Cloud replay](#review-a-cloud-mission) · [Troubleshooting](#troubleshooting) |
 
 ## Start the dashboard
 
