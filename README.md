@@ -24,13 +24,13 @@ The controller rules out unavailable actions before the policy chooses. For exam
 
 ### Where Relay moves
 
-A position close to Scout may leave Relay behind a wall relative to the base. For each panel, the [planner](relay_on_me/inspection02/state3.py) searches reachable sites $G$ and chooses the one with the strongest **weaker link**.
+Moving closer to Scout can put a wall between Relay and the base. For each panel, the [planner](relay_on_me/inspection02/state3.py) scores every reachable site in $G$ by the **weaker of its two links**. It picks the site with the highest score.
 
 $$
 x^*=\arg\max_{x\in G}\min\bigl(P(x,\text{panel}),\,P(x,\text{base})\bigr)
 $$
 
-Here $P$ is the predicted received power in dBm, based on distance and the walls crossed. A site with links of −67 and −66 dBm beats one with −55 and −81 dBm. The model chooses when to request support. The planner supplies the destination.
+Here $P$ is the predicted received power in dBm, based on distance and the walls crossed. A site with links of −67 and −66 dBm beats one with −55 and −81 dBm. The model chooses when to request support. Relay uses Scout’s latest reported confirmation count to identify the first panel still needing support.
 
 Normally, Relay stays clear of Scout’s route. If that leaves a later panel uncovered, the [corridor planner](relay_on_me/inspection02/corridor.py) can prepare a shared route. Relay waits at a staging point and reports that it is ready. Scout releases the corridor only after its remaining path clears the crossing. Relay needs an explicit, fresh grant to proceed.
 
@@ -44,10 +44,10 @@ $$
 q=(p_{SR}p_{RB})^2.
 $$
 
-Even with a 95% chance on each transmission, only about **81% of fragments** get through on the first attempt. A successful attempt takes 0.4 seconds. A failed one costs 0.5 seconds including the retry delay. For $N$ fragments, Scout estimates the time needed as
+Even with a 95% chance on each transmission, only about **81% of fragments** get acknowledged on the first attempt. A successful attempt takes 0.4 seconds. A failed one costs 0.5 seconds including the retry delay. For $N$ fragments, the estimated transfer time in seconds is
 
 $$
-\widehat T=N\left[0.4+0.5\left(\frac{1}{q}-1\right)\right]\ \text{seconds},\quad q>0.
+\widehat T=N\left[0.4+0.5\left(\frac{1}{q}-1\right)\right],\quad q>0.
 $$
 
 For ten fragments, that gives **5.14 seconds** at 95% on both links. If one link drops to 60%, the estimate rises to **14.39 seconds**. That changes Scout’s options. At panels A and B it can choose to wait only if fresh readings predict delivery of its single pending photo within eight seconds and leave enough time to finish the route.

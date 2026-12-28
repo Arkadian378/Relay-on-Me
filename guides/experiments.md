@@ -40,7 +40,7 @@ The same State model ran all three demonstrations with 38 dB of simulated signal
 
 [Cloud run details](cloud-mission.md#three-custom-maps-on-27-december-2026) include wall time, camera placement and shutdown checks.
 
-In the warehouse replay, Scout captured photo B at 55.0 s and photo C at 92.0 s. The base reassembled B at 125.8 s. Scout received the final receipt for B at 126.0 s, **71 seconds after capture**. The first transfer delayed the second because the [photo queue](radio.md#simulate-a-transfer) serves one file at a time. The last receipt for C arrived at 130.4 s.
+In the warehouse replay, Scout captured photo B at 55.0 s and photo C at 92.0 s. The base reassembled B at 125.8 s. Scout got confirmation for B at 126.0 s, **71 seconds after capture**. Photo C spent 34 seconds waiting behind B because the [photo queue](radio.md#simulate-a-transfer) serves one file at a time. The last receipt for C arrived at 130.4 s.
 
 ## Does Relay need to move?
 
@@ -74,8 +74,6 @@ The full model led when we selected models using validation results. At the end 
 The original Vision model sometimes told Scout to wait even when it could move and had no pending photos. [Preventing those waits](vision4.md) raised completions from **220/300 to 284/300** without retraining. We then trained Vision again with the new rule.
 
 On [300 fresh development cases](vision4-comparison.md), the original Vision model finished 219 missions. It finished 285 with the rule applied during operation and 294 after retraining. State finished 292 and received more receipts at the panels than retrained Vision (641 versus 592).
-
-
 
 ## Choose the next check
 

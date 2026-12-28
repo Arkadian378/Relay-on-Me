@@ -69,7 +69,7 @@ The nine histories include 110 validation checkpoints. Within each run, compare 
 
 Across those windows, full-model validation success fell from 174/180 to 160/180, with arrivals down from 25/27 to 14/27. These counts use the original validation streams. Individual curves oscillate. Seed 42 scored 15, 19 and 16 in its later window. The measurements show instability but do not identify an optimizer or reward term as the cause.
 
-For the next experiment, retain validation-based selection, track the request and arrival rates alongside success, and check remaining time at capture C. Keep new radio evaluation separate from checkpoint selection. Testing both wall losses on each development layout would separate geometry from attenuation.
+Track request and arrival rates alongside success, and check how much time remains at capture C. Keep new radio trials separate from checkpoint selection. The [paired wall-loss study](wall-loss.md) repeats each development layout at both loss settings to separate geometry from attenuation.
 
 ## Reproduce locally
 
