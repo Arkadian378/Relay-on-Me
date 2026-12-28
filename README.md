@@ -2,7 +2,7 @@
 
 **Can a second rover get inspection photos back to base when walls block the signal?**
 
-**Scout** photographs the indicator lights on three panels. **Relay** moves to a spot where it can pass the photos to the base and send delivery receipts back to Scout. The team has **180 simulated seconds** to get all three receipts. A human operator reads the lights.
+**Scout** photographs the indicator lights on three panels for a human operator. **Relay** moves into radio range of both Scout and the base. It forwards the photos and carries the confirmations back to Scout. The team has **180 simulated seconds** to confirm all three deliveries.
 
 [Run the demo](#set-up-the-experiment) · [Results](#benchmarks) · [Does moving help?](#does-relay-need-to-move) · [Map editor](#local-dashboard) · [Training](#train-and-evaluate) · [All guides](guides/)
 
@@ -10,7 +10,7 @@
 
 ![Scout sends the photo in fragments through the mobile Relay to the base. Once the base verifies the image, its confirmation travels back through Relay to Scout.](guides/photo-delivery.svg)
 
-In a [Cyberwave warehouse run](guides/cloud-mission.md#three-custom-maps-on-27-december-2026), two walls blocked Scout’s direct link to the base. Scout took photo B at 55 seconds and continued to panel C while B waited in the queue. When the rovers came back into range, Relay forwarded the photo. Scout got the receipt at 126 seconds, **71 seconds after taking the photo**.
+In a [Cyberwave warehouse run](guides/cloud-mission.md#three-custom-maps-on-27-december-2026), two walls blocked Scout’s direct link to the base. Scout photographed panel B at 55 seconds and continued to panel C while the photo waited in the queue. Once the rovers came back into range, Relay forwarded the photo. Scout got confirmation at 126 seconds, **71 seconds after the shot**.
 
 | Question | Result |
 | --- | --- |
@@ -34,7 +34,7 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m relay_on_me.inspection02.demo --portable --arm both
 ```
 
-Open the **`inspection02.html`** file printed on the last line. Select a model, press **Riproduci** (Play) and watch the time between each photo and its delivery receipt. The replay labels a receipt **ACK**. Three receipts mean the team finished the inspection.
+Open **`inspection02.html`** at the path printed on the last line. Select a model and press **Riproduci** (Play). Watch how long each photo takes to reach the base and when Scout gets confirmation. The replay calls that confirmation an **ACK** (acknowledgement).
 
 | Model | What the rover uses to make decisions |
 | --- | --- |
@@ -62,7 +62,7 @@ In each model’s folder next to the replay, compare `scout_B.jpg` with `base_B.
 
 The rovers [train together](guides/training.md) and earn a shared reward for confirmed photos. They earn extra credit when the receipt arrives before Scout leaves the panel. During a mission, each rover chooses its own action once a second using local observations and [recent messages from its partner](relay_on_me/inspection02/peer.py). A separate navigator handles steering.
 
-Scout takes inspection photos in both models. **Only Vision uses camera images to choose actions.** Vision also limits when Scout can wait. If no receipt is pending and Scout can move forward or take a photo, it must do so. The [comparison](guides/vision4-comparison.md) measures both changes together.
+Scout takes inspection photos in both models. **Only Vision uses camera images to choose actions.** Vision also prevents Scout from waiting when it can move forward or take a photo and no receipt is pending. The [scores](guides/vision4-comparison.md) reflect both sensing and waiting rules, so they cannot isolate the effect of the camera.
 
 <details>
 <summary>Decision timing and training details</summary>
@@ -70,7 +70,7 @@ Scout takes inspection photos in both models. **Only Vision uses camera images t
 - The rovers exchange status messages twice a second and ignore messages older than 1.5 seconds. The navigator updates ten times a second.
 - The [State model](guides/state3.md) gives Scout 50 numeric inputs and four possible actions. Relay has 70 inputs and eight actions. [Vision](guides/vision3.md) adds a separate camera encoder for each rover and estimates movement from noisy sensor readings.
 - Multi-Agent Proximal Policy Optimization trains one decision model per rover. A shared critic uses both rovers’ observations, the actions available to each and the three radio link probabilities during training.
-- Each photo packet carries up to 1,150 bytes. The sender retries lost packets. The base verifies a checksum before issuing a receipt.
+- Each packet carries up to 1,150 bytes. The base acknowledges each packet. If the packet or its acknowledgement is lost, Scout retries. The base checks the complete image before acknowledging the last packet.
 
 </details>
 
@@ -78,12 +78,12 @@ Scout takes inspection photos in both models. **Only Vision uses camera images t
 
 ### Unseen maps
 
-We ran **1,200 local missions on 40 unseen maps**. Each model faced the same layouts and radio conditions. We trained each model five times and ran each trained pair of rovers three times per map with different radio conditions. We [fixed the models and test plan](relay_on_me/learning/final_protocol.json) before the first run.
+We ran **1,200 local missions on 40 unseen maps**. State and Vision each had 15 attempts per map, combining five independent training runs with three sets of radio conditions. We [fixed the models and test plan](relay_on_me/learning/final_protocol.json) before the first mission.
 
-| Floor plans | State | Vision | Both finished | Both timed out |
-| --- | ---: | ---: | ---: | ---: |
-| 30 new layouts with familiar shapes | 407/450 (90.4%) | 411/450 (91.3%) | 397 | 29 |
-| 10 larger layouts with new shapes | 110/150 (73.3%) | 109/150 (72.7%) | 98 | 29 |
+| Floor plans | State | Vision |
+| --- | ---: | ---: |
+| 30 layouts with familiar shapes | 407/450 (90.4%) | 411/450 (91.3%) |
+| 10 larger layouts with new shapes | 110/150 (73.3%) | 109/150 (72.7%) |
 
 ![Mission completion by floor plan. Both models finished every rectangle and square, but only 38 of 75 linked-room missions.](guides/mission-success.svg)
 
@@ -93,7 +93,7 @@ We ran **1,200 local missions on 40 unseen maps**. Each model faced the same lay
 
 ### Cyberwave demonstrations
 
-We used one trained State model for all three demonstrations, with 38 dB of simulated signal loss per wall. The table shows mission time. A photo counts as confirmed at the panel if Scout received the receipt before driving away. These demonstrations are separate from the local tests.
+The same State model ran all three demonstrations with 38 dB of simulated signal loss per wall. Times follow the mission clock. The last column counts confirmations that reached Scout before it left the panel. These demonstrations are separate from the local tests.
 
 | Layout | Finish | Confirmed images | Confirmed at the panel |
 | --- | ---: | ---: | ---: |
@@ -111,11 +111,11 @@ We used one trained State model for all three demonstrations, with 38 dB of simu
 
 We replayed the same starting conditions and radio settings with the same trained State models. We changed only what Relay could do. Each row covers 20 layouts, three radio settings per layout and five training runs.
 
-| What Relay could do | Missions finished | Photos confirmed | Confirmed before Scout left the panel |
+| Relay behavior | Missions finished | Photos confirmed | Confirmed at panel |
 | --- | ---: | ---: | ---: |
 | Move and choose where to help | **295/300** | **895/900** | **659** |
 | Stay parked with its radio on | 270/300 | 855/900 | 545 |
-| Move without choosing a support position | 268/300 | 850/900 | 560 |
+| Move, use support only when required | 268/300 | 850/900 | 560 |
 
 The [same study](guides/cooperation.md) also tested six hand-written strategies once each on the 60 map and radio combinations. A strategy that coordinates corridor crossings and reserves time to return finished **all 60**. It remains a strong alternative on these maps.
 
