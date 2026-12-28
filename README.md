@@ -54,23 +54,25 @@ In each model’s folder next to the replay, compare `scout_B.jpg` with `base_B.
 
 ## How the rovers coordinate
 
-1. **Scout captures the evidence.** The controller visits A, B and C in order. It can take a picture while holding within 10 cm of a target. A pending transfer can continue while Scout moves.
-2. **Relay chooses where to help.** The [support action](relay_on_me/inspection02/state3.py) targets a site for the oldest unconfirmed panel or the next stop. When the route overlaps Scout’s path, Relay stages and waits for a fresh release message. The [corridor planner](relay_on_me/inspection02/corridor.py) computes the route and enforces the handoff.
-3. **The link can fail in either direction.** [Radio and transfer code](relay_on_me/radio.py) splits JPEGs into fragments of up to 1,150 bytes. Distance, walls and random losses affect the two forward hops and the return ACKs. Lost fragments are retried. The base checks CRC32 after reassembly. A file can be complete at the base while its ACK is still in flight.
-4. **Each robot acts locally.** [PeerState](relay_on_me/inspection02/peer.py) sends short messages at 2 Hz on a separate lossy channel. Payloads expire after 1.5 s. Each actor chooses a permitted high-level action at 1 Hz. A programmed navigator follows the waypoint at 10 Hz.
+1. **Take a photo.** Scout visits panels A, B and C in order. It stops within 10 cm of each target, takes a photo and can drive on while the transfer continues.
+2. **Find a radio link.** Relay can [choose a spot](relay_on_me/inspection02/state3.py) to help deliver the oldest pending photo or prepare for Scout’s next stop. If both rovers need the [same corridor](relay_on_me/inspection02/corridor.py), Relay waits for Scout to signal that it can enter.
+3. **Get a receipt.** Scout splits each photo into [small packets](relay_on_me/radio.py). Relay forwards them to the base. The base reassembles and checks the file, then sends a receipt back through Relay. A lost receipt can leave Scout waiting even when the base already has the photo.
 
-### What the policies learn
+### What the rovers learn
 
-[Multi-Agent Proximal Policy Optimization (MAPPO)](guides/training.md) trains a separate actor for each rover. A centralized critic estimates both values during training using both observations, action masks and the three link probabilities. At execution each actor uses its own observation and permitted actions. Rewards favor confirmed images, on-site ACKs and finishing before the deadline. Waiting with an undelivered photo costs time.
+The rovers [train together](guides/training.md) and earn a shared reward for confirmed photos. They earn extra credit when the receipt arrives before Scout leaves the panel. During a mission, each rover chooses its own action once a second using local observations and [recent messages from its partner](relay_on_me/inspection02/peer.py). A separate navigator handles steering.
 
-Both policies use landmarks, radio signals, messages from the other rover and mission progress. In both, Scout takes inspection photos. **Vision also uses the camera to choose actions.**
+Scout takes inspection photos in both models. **Only Vision uses camera images to choose actions.** Vision also limits when Scout can wait. If no receipt is pending and Scout can move forward or take a photo, it must do so. The [comparison](guides/vision4-comparison.md) measures both changes together.
 
-| Policy | How each rover tracks its position and heading | How it chooses actions |
-| --- | --- | --- |
-| [State](guides/state3.md) | Reads both directly from the simulator | Scout has 50 numeric inputs and 4 actions. Relay has 70 inputs and 8 actions. |
-| [Vision](guides/vision4.md) | Starts from a known pose and adds [noisy motion estimates](guides/vision3.md) over time | Each rover combines its front camera image with numeric inputs. Scout skips optional waits when it can advance or take a photo and no ACK is pending. |
+<details>
+<summary>Decision timing and training details</summary>
 
-The policies differ in both sensing and when Scout can wait. The scores alone cannot tell us how much the camera helped.
+- The rovers exchange status messages twice a second and ignore messages older than 1.5 seconds. The navigator updates ten times a second.
+- The [State model](guides/state3.md) gives Scout 50 numeric inputs and four possible actions. Relay has 70 inputs and eight actions. [Vision](guides/vision3.md) adds a separate camera encoder for each rover and estimates movement from noisy sensor readings.
+- Multi-Agent Proximal Policy Optimization trains one decision model per rover. A shared critic uses both rovers’ observations, the actions available to each and the three radio link probabilities during training.
+- Each photo packet carries up to 1,150 bytes. The sender retries lost packets. The base verifies a checksum before issuing a receipt.
+
+</details>
 
 ## Benchmarks
 
