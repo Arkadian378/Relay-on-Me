@@ -135,3 +135,17 @@ Use **Export CSV** to examine the time series outside the dashboard.
 Scroll to **Peer messages**. The upper table shows the last message available to each receiver at the playhead. **Age** starts at receipt. Both messages are fresh under the 1.5 s limit here. A fresh message can describe an earlier pose.
 
 The lower table covers the whole mission. Each rover had fresh data for 99.4% of samples. That percentage measures message freshness. **Coverage** measures how often the required radio links met the signal threshold.
+
+### Verify the receipt
+
+![Full mission table for A, B and C. All three acknowledgements arrived on site, with a latency of 5.6 seconds each.](dashboard/receipts.png)
+
+The **Full mission** table includes events after the playhead. Read across row **B**.
+
+| Event | Mission time | Meaning |
+| --- | ---: | --- |
+| Captured | 63.0 s | Scout took the photo. |
+| Received | 68.4 s | The base finished receiving the JPEG. |
+| ACK | 68.6 s | Scout learned that the transfer succeeded. |
+
+The full delay was **68.6 − 63.0 = 5.6 seconds**. The last 0.2 seconds explain the difference between the two counters in the replay. **ACK on site** says whether Scout was still at that panel when the receipt arrived. The third ACK completed this mission at 114.6 s.
