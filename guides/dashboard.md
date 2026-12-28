@@ -39,3 +39,13 @@ Open [Environments → Library](http://127.0.0.1:8765/#maps). Select **Warehouse
 ![The Library shows Warehouse U selected above the five family cards and an empty Favorites list.](dashboard/maps.png)
 
 Choose **Edit layout** for a closer look. The browser remembers the last selection. To repeat an experiment after moving a wall, save the edited layout as a favorite. The map seed alone only reproduces the generated geometry.
+
+## Generate a map in 3D
+
+In the [Editor](http://127.0.0.1:8765/#editor), choose **Warehouse**. Under **Layout**, select **V2 · Planar**, **U-shape** and **Custom**. Enter map seed `7` and choose **Generate layout**. To match the example, use a width of 13.64 m, a depth of 9.6 m and density 3.
+
+![Warehouse U in the 3D editor. The preview and editing tools are on the left. Layout and radio settings are on the right.](dashboard/editor.png)
+
+Follow the white route from Scout to the panels and the blue route from Relay to its deployment site. Toggle **Cutaway** to inspect the walls. **Route** and **Labels** control the overlays. Shift-drag to pan.
+
+The Cyberwave controls above this preview reflect a previously published scene. For an offline exercise leave automatic publishing off. Generating a layout and applying radio settings both work locally.
