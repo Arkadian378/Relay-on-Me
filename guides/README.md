@@ -1,33 +1,35 @@
 # Experiment guide
 
-Start with the [installation and first run](../README.md#set-up-the-experiment). Each guide below describes a distinct experiment or tool. Model selection used the development split. The final test and out-of-distribution (OOD) results come from a separate frozen comparison.
+Start with the [local demo](../README.md#set-up-the-experiment) to compare State and Vision on the same inspection. To see the results first, jump to [unseen maps](../README.md#unseen-maps) or [the moving and parked Relay comparison](../README.md#does-relay-need-to-move).
 
 ## Run an inspection
 
-| Task | Guide |
+| What you want to do | Guide |
 | --- | --- |
-| Build a floor plan, edit radio settings, publish twins | [Environments](environments.md) |
-| Run a three-panel baseline, adjust the camera or drive manually | [Inspection 02](inspection02.md) |
-| Download trained weights and try the portable or recorded-start simulation | [Offline demo](demo.md) |
-| Launch and stop a paid simulation, verify the images and replay a log | [Cyberwave missions](cloud-mission.md) |
-| Check motion and SDK feedback independently | [Playground](playground.md) |
-| Revisit the one-panel prototype | [Inspection 01](inspection01.md) |
+| Download the models, run the portable demo or replay a recorded start | [Offline demo](demo.md) |
+| Edit a floor plan, change radio settings or publish a layout | [Map editor](environments.md) |
+| Compare five strategies, adjust the camera or drive manually | [Three-panel inspection](inspection02.md) |
+| Launch and stop a paid simulation, verify photos or replay a mission | [Cyberwave missions](cloud-mission.md) |
+| Check whether a rover moves and reports its position | [Playground](playground.md) |
+| Trace the project back to its first inspection | [Single-panel prototype](inspection01.md) |
 
 ## Train and evaluate
 
-- [Training](training.md) covers the observation contract, rewards, CPU runs, resuming, validation and paired evaluation. [Windows CUDA](cuda.md) covers the GPU setup and timing.
-- [State](state3.md) explains the wait budget, the Relay support action and how the robots negotiate a shared corridor.
-- [Vision inputs](vision3.md) describes how each rover uses its camera and odometry. [Vision training](vision4.md) explains when Scout can wait and how to train with that rule.
+- [Training](training.md) covers what the rovers observe, how they earn rewards and how to resume and compare runs. See [graphics acceleration on Windows](cuda.md) for setup and timing.
+- [State](state3.md) explains how long Scout can wait, how Relay picks a support position and how the rovers share a corridor.
+- [Vision inputs](vision3.md) describes how each rover uses its camera and estimates movement. [Vision training](vision4.md) explains when Scout can wait and how to train with that rule.
 
 ## Read the evidence
 
+We used development maps to choose the models. We then tested the selected models on new layouts and unfamiliar floor plan shapes.
+
 | Question | Experiment |
 | --- | --- |
-| What happens on unseen maps? | [Final test and OOD evaluation](final-evaluation.md) |
-| What changes if Relay stays parked or loses the option to provide support? | [Fixed-weight interventions](cooperation.md) |
-| What if we retrain without crossing or support? | [Stability and ablations](stability.md) |
-| Does higher attenuation change the outcome? | [Paired wall losses](wall-loss.md) |
-| Why did the earlier vision policy time out? | [State and Vision comparison](vision-comparison.md) and [delivery traces](vision-delivery.md) |
-| Did the Scout fix survive retraining? | [Four-way development comparison](vision4-comparison.md) |
-| Can we stop training earlier? | [Checkpoint selection](early-selection.md) |
-| How sensitive are results to the optimizer schedule? | [Schedules](schedules.md) and [three-seed replication](lr-replication.md) |
+| How often did the team finish on unseen maps? | [Final results by floor plan](final-evaluation.md) |
+| What if Relay stays parked or cannot choose a support position? | [Same models, different movement options](cooperation.md) |
+| Can retraining make up for losing those options? | [Model selection and training stability](stability.md) |
+| What if walls block more of the signal? | [Signal loss through walls](wall-loss.md) |
+| Why did the original Vision model time out? | [State and Vision comparison](vision-comparison.md) and [photo delivery logs](vision-delivery.md) |
+| Did the new waiting rule still help after retraining? | [Four-way comparison](vision4-comparison.md) |
+| Can we stop training earlier? | [Early model selection](early-selection.md) |
+| Does lowering the learning rate help? | [Training schedules](schedules.md) and [three independent runs](lr-replication.md) |
