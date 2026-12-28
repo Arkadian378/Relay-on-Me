@@ -159,3 +159,13 @@ Go to **Environments → Benchmarks**. For a small local comparison choose **Cur
 The controls at the top describe the next batch. **Strategy results** shows the current or most recent batch. The saved example above has 25 missions. Both Return and Reactive completed five of five, but only Reactive averaged three confirmations at the panels. The two strategies use different departure rules.
 
 Use **View in Runs** to check individual failures. **Export CSV** saves the results. For hand-edited geometry, select **Current map** or **All favorites**. See [batch scopes and limits](environments.md#compare-strategies).
+
+## Monitor training
+
+Start an experiment from [the training instructions](training.md#train-and-resume). The [Training tab](http://127.0.0.1:8765/#training) reads local logs. You can open or close it while the trainer runs.
+
+![Vision v4 training monitor for seed 789. Four charts show mean reward, training success, losses for the two actors and loss for the shared critic.](dashboard/training.png)
+
+1. Select the experiment at the top. Here `vision4-500k-789` reached 500,406 environment steps over 3,612 episodes.
+2. Drag the step slider to inspect an earlier update. The top charts track reward and training success. The lower charts track optimization of the two rover policies and their shared critic.
+3. Use **Refresh** to reload the log and **Metrics CSV** to export it. The displayed 100% success describes the latest training window. Check validation results before choosing weights.
