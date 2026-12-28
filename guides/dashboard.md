@@ -1,0 +1,33 @@
+# Local dashboard guide
+
+[Project overview](../README.md) · [All guides](README.md) · [Watch the public replay](https://arkadian378.github.io/Relay-on-Me/#tour)
+
+**Did the photo reach the base?** The map shows where the rovers are. The **Confirmed** counter tells you how many photos Scout knows the base received. This walkthrough follows a mission from choosing a floor plan to checking the receipt for a single photo.
+
+## Start the dashboard
+
+Follow the [Python setup](../README.md#set-up-the-experiment) through installation of the local dependencies. From the repository root, with the virtual environment active, run
+
+```sh
+python -m relay_on_me.dashboard
+```
+
+Open [Mission control](http://127.0.0.1:8765/). Keep the terminal open while you work. Press **Ctrl+C** there to stop the server. Links to `127.0.0.1` throughout this guide open your own server.
+
+| What you can try | What you need |
+| --- | --- |
+| Choose a map, edit walls and compare radio coverage | Local dependencies only |
+| Drive, run a local mission or start a benchmark | A [compatible scene export](inspection02.md#reproduce-the-experiment) |
+| Inspect a replay or training chart | The corresponding local recordings or logs |
+| Watch the three recorded Cyberwave missions in a browser | [Public viewer](https://arkadian378.github.io/Relay-on-Me/), no setup |
+
+These screenshots use a workspace with saved experiments. An empty archive is normal on a fresh install. The [portable demo](demo.md#portable-demo) creates a standalone HTML replay outside the dashboard archive.
+
+## Read Mission control
+
+![Mission control before launch. The red Scout and blue Relay start near the base in Warehouse U. The three capture slots are empty.](dashboard/mission.png)
+
+1. **Check the header.** Here the map seed and radio seed are both 7. Each wall costs 38 dB in the simulated radio model.
+2. **Find the route.** Scout visits A, B and C. Relay can move to keep a radio path open to the base. Drag to orbit, scroll to zoom or select **2D** for a floor plan.
+3. **Read the right column.** At the start, all three panels are pending. A thumbnail means the base has an image. The counter advances when the acknowledgement (ACK) gets back to Scout.
+4. **Watch the signal chart.** A relayed transfer needs both links. A strong Scout → Relay signal alone cannot tell you whether the image reached the base.
