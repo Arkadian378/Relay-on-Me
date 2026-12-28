@@ -4,7 +4,7 @@
 
 **Scout** photographs the indicator lights on three panels. **Relay** moves to a spot where it can pass the photos to the base and send delivery receipts back to Scout. The team has **180 simulated seconds** to get all three receipts. A human operator reads the lights.
 
-[Run the demo](#set-up-the-experiment) · [Results](#benchmarks) · [Does moving help?](#ablations) · [Map editor](#local-dashboard) · [Training](#train-and-evaluate) · [All guides](guides/)
+[Run the demo](#set-up-the-experiment) · [Results](#benchmarks) · [Does moving help?](#does-relay-need-to-move) · [Map editor](#local-dashboard) · [Training](#train-and-evaluate) · [All guides](guides/)
 
 ## How it works
 
@@ -16,7 +16,7 @@ In a [Cyberwave warehouse run](guides/cloud-mission.md#three-custom-maps-on-27-d
 | --- | --- |
 | [Did the photos arrive intact?](#cyberwave-demonstrations) | All **9 photos** from three Cyberwave runs matched the originals byte for byte. |
 | [How often did the team finish on new maps?](#unseen-maps) | On familiar floor plan types, Vision finished **411/450** missions and State **407/450**. |
-| [Did it help to move Relay?](#ablations) | In development trials, the team finished **295/300** missions with Relay moving and **270/300** with it parked. |
+| [Did it help to move Relay?](#does-relay-need-to-move) | In development trials, the team finished **295/300** missions with Relay moving and **270/300** with it parked. |
 
 Cyberwave simulates the Beast rovers, their movement and their cameras. Local experiments use MuJoCo with simplified wheel contacts. **Both use simulated radio.** Physical Wi-Fi range and performance on real robots remain untested.
 
@@ -103,39 +103,45 @@ We used one trained State model for all three demonstrations, with 38 dB of simu
 
 [Cloud run details](guides/cloud-mission.md#three-custom-maps-on-27-december-2026) include wall time, camera placement and shutdown checks.
 
-## Ablations
+<a name="ablations"></a>
 
-### Does the trained Relay need to move?
+## Does Relay need to move?
 
-We kept the Scout weights and initial conditions fixed, reset the simulation and changed what Relay could do. Each condition used 20 development layouts × 3 radio draws × 5 training seeds. An on-site ACK means the receipt returned while Scout was still at that panel.
+**Moving Relay helped on two of the 20 development maps.** The team completed 27 missions that failed with Relay parked, but lost two on a third map. Results matched on the other 17 maps. Overall, movement added **25 completions in 300 trials**.
 
-| State at execution | Missions completed | Photos confirmed | On-site ACKs |
+We replayed the same starting conditions and radio settings with the same trained State models. We changed only what Relay could do. Each row covers 20 layouts, three radio settings per layout and five training runs.
+
+| What Relay could do | Missions finished | Photos confirmed | Confirmed before Scout left the panel |
 | --- | ---: | ---: | ---: |
-| Mobile Relay | **295/300** | **895/900** | **659** |
-| Parked at launch, radio active | 270/300 | 855/900 | 545 |
-| Mobile, optional support disabled | 268/300 | 850/900 | 560 |
+| Move and choose where to help | **295/300** | **895/900** | **659** |
+| Stay parked with its radio on | 270/300 | 855/900 | 545 |
+| Move without choosing a support position | 268/300 | 850/900 | 560 |
 
-Movement recovered 27 missions and lost two relative to parking, a net **+8.33 percentage points**. All gains came from Warehouse 600002 and Office 603003. Both losses came from Labyrinth 601000. On the other 17 layouts the outcomes matched.
+The [same study](guides/cooperation.md) also tested six hand-written strategies once each on the 60 map and radio combinations. A strategy that coordinates corridor crossings and reserves time to return finished **all 60**. It remains a strong alternative on these maps.
 
-The [same study](guides/cooperation.md) ran each scripted reference once on the 60 underlying cases. Scripted recovery completed **60/60**, Return 56, Fixed 42, Deploy 39, Reactive 35 and Direct 30. The results support moving Relay on specific maps. Scripted recovery remains a strong baseline.
+<details>
+<summary>What happens if we retrain without corridor coordination or support positions?</summary>
 
-### Can retraining compensate?
+We trained each variant from scratch three times. One kept the option to choose a support position but removed the coordinated crossing. Another removed both. Each cell below counts completed missions out of 180. The two rightmost columns come from a separate experiment that varied signal loss through walls.
 
-We trained each variant from scratch with three initializations. Removing crossing keeps reserved support destinations. Removing support also removes the associated crossing plan. Each column below has 180 missions per variant. The attenuation experiment used its own paired draws.
-
-| State variant | Validation-selected | Final checkpoint | 12 dB per wall | 38 dB per wall |
+| State model | Selected during training | End of training | 12 dB per wall | 38 dB per wall |
 | --- | ---: | ---: | ---: | ---: |
-| Full | **174** | 156 | **176** | **168** |
-| No crossing | 167 | 160 | 168 | 150 |
-| No support | 164 | 160 | 163 | 153 |
+| Full model | **174** | 156 | **176** | **168** |
+| No coordinated crossing | 167 | 160 | 168 | 150 |
+| No support positions | 164 | 160 | 163 | 153 |
 
-The full model led at validation selection. Both ablations finished four more missions than the full model at the last checkpoint. The conclusion depends on **when weights are selected**. See [retraining and stability](guides/stability.md) and [paired wall losses](guides/wall-loss.md).
+The full model led when we selected models using validation results. At the end of training, both simpler models finished four more missions than the full model. See [training stability](guides/stability.md) and [signal loss through walls](guides/wall-loss.md).
 
-### Why change the Vision policy?
+</details>
 
-The original Vision policy sometimes told Scout to wait even when it could move and had no pending photos. [Overriding those waits](guides/vision4.md) raised completions from **220/300 to 284/300** with the same weights. We then retrained Vision with the new rule.
+<details>
+<summary>Why does Vision limit when Scout can wait?</summary>
 
-On [300 fresh development cases](guides/vision4-comparison.md), the original Vision policy completed 219 missions, the same policy with the override completed 285, and retrained Vision completed 294. State completed 292 and received more confirmations at the panels than retrained Vision (641 versus 592).
+The original Vision model sometimes told Scout to wait even when it could move and had no pending photos. [Preventing those waits](guides/vision4.md) raised completions from **220/300 to 284/300** without retraining. We then trained Vision again with the new rule.
+
+On [300 fresh development cases](guides/vision4-comparison.md), the original Vision model finished 219 missions. It finished 285 with the rule applied during operation and 294 after retraining. State finished 292 and received more receipts at the panels than retrained Vision (641 versus 592).
+
+</details>
 
 ## Map editor and Cyberwave
 
