@@ -1,6 +1,8 @@
-# Dashboard environments
+# Build maps and compare radio coverage
 
-Start the [dashboard](../README.md#local-dashboard) to preview and edit maps offline. Driving and running local missions require an Inspection 02 or Playground export. Publishing creates a separate Cyberwave environment. The original archive and Inspection 02 stay unchanged.
+[Guide index](README.md) · [Edit a map](#pick-or-build-a-map) · [Run a mission](#run-one-mission) · [Compare strategies](#compare-strategies) · [Publish](#publish-a-layout-to-cyberwave)
+
+Start the [dashboard](../README.md#local-dashboard) to preview and edit maps offline. Driving requires an [Inspection 02 export](inspection02.md) or a [Playground export](playground.md). Publishing creates a separate Cyberwave environment and preserves the local archive.
 
 ## Pick or build a map
 
@@ -15,6 +17,15 @@ Use **Apply radio** to update the signal model. The coverage overlay shows nomin
 The V2 radio card counts sampled Relay positions where both hops meet the threshold for each panel. The dBm value is the best weaker-hop power across samples. Zero means no sampled position met the threshold. Another route, a later transmission while driving or a different radio configuration may still allow delivery.
 
 In Warehouse · Seed 7, the number is the map generator input. The radio seed drives the random sequence for shadowing and transmission attempts. To compare radio conditions, keep the same map and vary the radio seed. Save a favorite to reproduce hand edits, dimensions and radio settings. A seed alone cannot reproduce hand edits.
+
+### Test the effect of a wall
+
+1. Save a custom layout as a favorite. Record the starting positions, radio seed and wall loss.
+2. Select the direct coverage overlay. Find a panel where a wall interrupts the line to the base.
+3. Switch to fixed relay coverage. Check the weaker of the two links at that panel. The fixed site is chosen across all panels. A mobile rover can use a different site for each one.
+4. Keep the geometry fixed and change only wall loss. Compare the count of viable sites again, then run a mission if you have the scene export.
+
+A clear overlay predicts where the signal should be usable. The [radio model](radio.md) also simulates changing signal strength, dropped fragments and return receipts. To measure delivery, check the event times in the replay.
 
 ## Publish a layout to Cyberwave
 

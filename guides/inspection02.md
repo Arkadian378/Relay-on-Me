@@ -1,14 +1,31 @@
-﻿# Inspection 02
+# Run a three-panel inspection with scripted controllers
 
-The Scout visits three warehouse aisles in sequence. A mission succeeds when all three different JPEGs arrive intact and all three final ACKs return to the Scout within 180 simulated seconds. We compare elapsed time, delay from capture to ACK, coverage and distance travelled. Each trial starts from a fresh MuJoCo state.
+[Guide index](README.md) · [Choose a strategy](#strategies-and-assumptions) · [Compare waiting rules](#controlling-for-the-scouts-waiting-time)
+
+Use this workflow to measure the effect of a fixed relay, a moving relay or a direct link on the same warehouse. These reference controllers use programmed rules. The [trained models](demo.md) use a different decision loop.
+
+Scout visits three aisles in sequence. It must take three distinct photos, deliver each file intact and receive all three acknowledgements (ACKs) within 180 simulated seconds. Each trial starts from a fresh MuJoCo state.
 
 ## Reproduce the experiment
 
-Follow the Python 3.12 and Cyberwave setup in the [README](../README.md). From the repository root, install the local dependencies, then export the existing **Relay on Me - Inspection 02** scene. The export needs a Cyberwave key and network access. In a workspace without this scene, use `--build` once in place of `--export` to create the scene and both twins. These commands leave the Playground and Inspection 01 intact.
+Start with the [Python 3.12 environment](../README.md#set-up-the-experiment) and working OpenGL. For export, create a local `.env` from [the example](../.env.example) in the repository root or set `CYBERWAVE_API_KEY` in your environment. Use a key scoped to one workspace and keep it private.
+
+Install the dependencies from the repository root.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-local.txt
-.\.venv\Scripts\python.exe -m relay_on_me.inspection02.sync --export
+```
+
+**Choose one scene command.** Both need network access. The export goes to `.dist/inspection02.zip`. Preserve any original archive before exporting again. The [published experiments](final-evaluation.md#reproduce-the-frozen-comparison) require the original file and check its contents.
+
+| Workspace | PowerShell command |
+| --- | --- |
+| New scene. Create the warehouse and both rovers once. | `.\.venv\Scripts\python.exe -m relay_on_me.inspection02.sync --build` |
+| Existing **Relay on Me - Inspection 02**. Replace the local export. | `.\.venv\Scripts\python.exe -m relay_on_me.inspection02.sync --export` |
+
+Run the five controllers offline at two wall losses. Keep the scene and random seed fixed.
+
+```powershell
 .\.venv\Scripts\python.exe -m relay_on_me.inspection02.mission --seed 7
 .\.venv\Scripts\python.exe -m relay_on_me.inspection02.mission --seed 7 --wall-db 12
 .\.venv\Scripts\python.exe -m unittest -v tests.test_inspection02

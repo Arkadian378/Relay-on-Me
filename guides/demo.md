@@ -1,4 +1,12 @@
-# Inspection 02 with trained policies
+# Run the trained rovers and inspect their decisions
+
+[Guide index](README.md) · [Portable demo](#portable-demo) · [Recorded start](#replay-a-recorded-start) · [3D viewer](#view-the-decisions-in-3d)
+
+| What you have | What to run | What you can learn |
+| --- | --- | --- |
+| A fresh checkout | Portable demo | How the two policies move and deliver photos in a simplified scene |
+| The original scene and a recorded starting position | Recorded start | How changing the start affects a destination |
+| A completed cloud recording | [Cloud replay](cloud-mission.md#review-a-local-recording) | What the simulated Beast rovers did in that run |
 
 ## Portable demo
 
@@ -22,6 +30,13 @@ For manual installation, place each asset at the exact destination above and run
 Open the standalone replay at the printed path under `.dist/portable/`. Select either policy and press **Riproduci**. Each run also contains a summary, a 10 Hz trace and the camera and base JPEGs. Use `--wall-db 12` to try lower attenuation. The default is 38 dB.
 
 The [portable rig](../relay_on_me/inspection02/portable.py) builds two carts, cameras and the warehouse from MuJoCo primitives. Both rovers start at nominal coordinates. Different dynamics and image sizes can change trajectories and ACK times. These runs stay outside the recorded-start dashboard archive and the benchmark. The demo does not contact Cyberwave.
+
+### Follow a single photo
+
+1. Open `inspection02.html` and choose State or Vision. Play until the first photo appears. This marks capture.
+2. Compare the times in `summary.json` under `events.A`. The base records `received` when the file is complete. Scout records `confirmed` when the last receipt returns. The replay calls that receipt an ACK.
+3. Subtract `capture` from `confirmed` for end-to-end delay. Compare `scout_A.jpg` with `base_A.jpg`. A missing base file means the transfer never finished.
+4. To investigate a delay, follow [the fragment counters](radio.md#read-a-transfer-in-the-replay) in `trace.jsonl`. Compare both models before changing the wall loss.
 
 ## Replay a recorded start
 

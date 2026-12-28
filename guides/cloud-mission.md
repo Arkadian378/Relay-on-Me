@@ -1,8 +1,20 @@
-# Autonomous inspections in Cyberwave
+# Run and review a Cyberwave inspection
+
+[Guide index](README.md) · [Review a recording](#review-a-local-recording) · [Check offline](#check-the-controller-offline) · [Run from the editor](#run-from-the-editor)
+
+Cyberwave supplies simulated movement, position and heading updates, and camera images. The local process selects actions, sends steering commands and simulates [radio delivery](radio.md). Compare requested motion with the next reported position to see whether a command moved a rover.
+
+| Task | Required material | Starts a billable simulation? |
+| --- | --- | --- |
+| Review a recording | Saved mission folder and dashboard | No |
+| Publish a layout | Workspace, access key and project | No |
+| Run a mission | Verified layout, original archive, trained State model, training dependencies and access key | **Yes, after confirmation** |
+
+The [public models](demo.md#portable-demo) come without the original scene. The controller checks that archive and the State weights against the [evaluation protocol](../relay_on_me/learning/final_protocol.json). A new export can have a different checksum. Use the portable demo if the original archive is unavailable.
 
 ## Run from the editor
 
-1. Prepare the frozen State v3 checkpoint and archive from the [offline demo](demo.md). Set the Cyberwave key for one workspace. Start `python -m relay_on_me.dashboard`.
+1. Check the [required local files](demo.md#additional-files) for the original archive and State model. The recorded starting position is only for offline replay. Set `CYBERWAVE_API_KEY` for one workspace. Start `python -m relay_on_me.dashboard`.
 2. Select a custom V2 layout in the [editor](http://127.0.0.1:8765/#editor) and [publish it](environments.md#publish-a-layout-to-cyberwave). Publication and passive monitoring leave cloud physics off.
 3. With authorization for one paid simulation, select **Run AI mission · Paid** and check the map in the confirmation. The server verifies the project, tagged scene, twin starts, geometry and camera mounts. It moves stock lenses to the corrected position before starting MuJoCo. The 300 s server limit and shutdown checks also apply here.
 4. Follow the trajectory, link readings, JPEGs and acknowledgements in the mission tab. Use **Stop mission** for early shutdown. Closing a tab leaves the local controller running. Check the final instance status before starting another run.
