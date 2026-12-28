@@ -6,10 +6,12 @@
 
 ## Start the dashboard
 
-Follow the [Python setup](../README.md#set-up-the-experiment) through installation of the local dependencies. From the repository root, with the virtual environment active, run
+From the [cloned repository](../README.md#set-up-the-experiment), open PowerShell in the project root. With Python 3.12 installed, these commands set up the map editor and start the dashboard. If you already ran the portable demo, use just the last line.
 
-```sh
-python -m relay_on_me.dashboard
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-local.txt
+.\.venv\Scripts\python.exe -m relay_on_me.dashboard
 ```
 
 Open [Mission control](http://127.0.0.1:8765/). Keep the terminal open while you work. Press **Ctrl+C** there to stop the server. Links to `127.0.0.1` throughout this guide open your own server.
