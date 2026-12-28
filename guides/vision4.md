@@ -1,6 +1,16 @@
-# Vision v4 and the cost of optional Scout holds
+# When should Scout keep moving?
 
-25 December 2026 · Local MuJoCo simulation with synthetic radio
+[Guide index](README.md) · [Vision inputs](vision3.md) · [Training rule](#what-changes-during-learning) · [Comparison after retraining](vision4-comparison.md)
+
+A rover that pauses after taking a photo may be waiting for confirmation. A rover that pauses before taking any photo can spend the same time without helping delivery. The current Vision controller distinguishes these cases before sampling its action.
+
+| Situation | What happens to the wait action |
+| --- | --- |
+| No receipt pending and Scout can advance or take the photo | Remove the optional wait |
+| A photo is pending | Apply the [transfer and route budget](radio.md#decide-whether-to-wait) |
+| The controller requires a stop | Keep the stop available |
+
+The [first comparison](vision-comparison.md) suggested unnecessary pauses explained many timeouts. We tested the rule first by replacing individual decisions with the weights held fixed, then by [retraining under the rule](#what-changes-during-learning). The two tests answer different questions. One measures the immediate effect of changing a decision. The other lets both rovers adapt.
 
 ## Replication with frozen Vision v3 weights
 

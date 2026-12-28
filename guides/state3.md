@@ -1,8 +1,19 @@
-# State v3
+# How Scout and Relay choose their next moves
 
-The [24 December stability analysis](stability.md) compares validation-selected and final weights for three initializations of the full, no-crossing and no-support models over 1,020 fresh radio missions.
+[Guide index](README.md) · [Waiting](#scout) · [Corridor access](#relay-and-handoff) · [Reward](#reward) · [Training commands](#mappo-training-and-ablations)
 
-State v3 runs on the V2 map generator in local MuJoCo. All measurements here use approximate wheel contacts, synthetic links and simulated poses. The 22 December experiments used development layouts only. The best **scripted** controller completed 60 of 60 cases and obtained 148 confirmations at the panels. The [23 December evaluation](cooperation.md) covers five trained initializations, two Relay interventions and the earlier policies on fresh radio streams.
+The State model makes two decisions in parallel. Scout chooses whether to keep inspecting, wait for a receipt or retreat. Relay chooses where to help based on the known layout and the last useful report from Scout. The [navigator](../relay_on_me/inspection02/navigation.py) then steers each rover between waypoints.
+
+| Decision | Learned choice | Programmed constraint |
+| --- | --- | --- |
+| Inspect | Advance or capture | Follow the panel order and check distance and stopping state |
+| Wait | Hold for a pending receipt when allowed | Estimate transfer time and reserve enough time to finish |
+| Reposition | Choose a destination or request support | Rank reachable sites and protect Scout’s route |
+| Cross a shared corridor | Request support and reach staging | Stay at staging until a fresh grant arrives |
+
+Follow a decision from [observation and mask](../relay_on_me/inspection02/policy.py) to [coordination rules](../relay_on_me/inspection02/state3.py) to [control](../relay_on_me/inspection02/multiagent.py). For the underlying equations see [delivery time and link quality](radio.md) and [training rewards](training.md#reward-and-credit-assignment).
+
+The published State interface uses `--mode state --state-version 3`. The earlier interface appears below for compatibility. The [movement study](cooperation.md) holds trained weights fixed. The [retraining study](stability.md) lets policies adapt when an option disappears.
 
 ## Local decisions
 
@@ -19,13 +30,13 @@ The [actors](../relay_on_me/learning/networks.py) retain their separate 256 × 2
 
 The [wait estimator](../relay_on_me/inspection02/wait_budget.py) uses the local image length, outstanding ACKs, the age of the last shutter, the last fresh peer reception and the Relay's reported base beacon. It uses the static map and radio parameters. A missing beacon or a stale packet closes the voluntary wait at A and B. The seven added features encode signal availability, estimated fragment success, expected service time, remaining slack, backlog, shutter age and wait feasibility.
 
-A fragment needs two forward and two reverse transmissions. Assuming independent attempts at the current signal level, the model uses `q = (p_sr × p_rb)²` and estimates `0.4 + 0.5 × (1/q − 1)` seconds per fragment. A fragment contains at most 1,150 bytes. Retries, correlated shadowing and motion can invalidate this approximation. The estimate never inspects the simulator's transfer progress.
+A fragment needs two forward and two reverse transmissions. The [worked example](radio.md#decide-whether-to-wait) shows how link quality changes the wait decision. Assuming independent attempts at the current signal level, the model uses `q = (p_sr × p_rb)²` and estimates `0.4 + 0.5 × (1/q − 1)` seconds per fragment. A fragment contains at most 1,150 bytes. Retries, correlated shadowing and motion can invalidate this approximation. The estimate never inspects the simulator's transfer progress.
 
 The first decision after A or B can choose to wait only with one pending image, predicted full service within eight seconds and enough slack to finish. The shutter second counts toward the eight seconds. Holding commits until ACK or expiry. C retains the original bounded wait option. Remaining drive time uses path lengths, turns, waypoint overhead and a 15% development margin because the original travel estimate was optimistic. The Scout reserves eight seconds for the final ACK. When the reserved grid cannot cover C, it also budgets the drive to the first homebound waypoint with nominal coverage through the preferred C site and one extra service window. If none exists, it skips optional early waits.
 
 ### Relay and handoff
 
-The new [support action](../relay_on_me/inspection02/state3.py) targets the best reserved site for the oldest unconfirmed panel or the next inspection. The Relay keeps only the highest ACK count received in a fresh Scout message. The extra twelve features are that count, three panel flags, three nominal link margins from the current position, a target displacement and three flags for plan availability, staging and permission.
+The [support action](../relay_on_me/inspection02/state3.py) targets the best reserved site for the oldest unconfirmed panel or the next inspection. The Relay keeps only the highest ACK count received in a fresh Scout message. The extra twelve features are that count, three panel flags, three nominal link margins from the current position, a target displacement and three flags for plan availability, staging and permission.
 
 When B or C lacks a viable reserved site, the [planner](../relay_on_me/inspection02/corridor.py) searches the connected grid for a common B/C site. It ranks candidates by weakest nominal hop and requires the route from the A staging site to clear the B-to-C route by at least 0.90 m in the plan. No map identifier or fixed crossing time enters this rule.
 
