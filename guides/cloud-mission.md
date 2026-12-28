@@ -22,6 +22,8 @@ The [public models](demo.md#portable-demo) come without the original scene. The 
 
 ## Three custom maps on 27 December 2026
 
+Watch [Labyrinth](https://arkadian378.github.io/Relay-on-Me/#labyrinth), [Industrial L](https://arkadian378.github.io/Relay-on-Me/#industrial) or [Warehouse U](https://arkadian378.github.io/Relay-on-Me/#warehouse) in the public viewer. The links in the table below open the same recordings on a local dashboard with the original mission folders installed.
+
 All three used map seed 7, radio seed 7, 38 dB wall loss and the same frozen State v3 policy. These are demonstration runs on custom maps. The final held-out comparison is unchanged.
 
 | Map and local replay | Mission clock | Wall time | Confirmed | ACKs at panel |
