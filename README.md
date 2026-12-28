@@ -148,14 +148,18 @@ Start with the [two-update training example](guides/training.md#train-and-resume
 
 ## Tests and source
 
-Install the [training dependencies](requirements-training.txt) for the Python tests. The dashboard tests require Node.js 20.15 or later. You can run the dashboard itself without Node.js.
+[![Tests](https://github.com/Arkadian378/Relay-on-Me/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Arkadian378/Relay-on-Me/actions/workflows/tests.yml)
+
+GitHub Actions runs the Python and JavaScript suites on pull requests and pushes to `main`. The Python job uses a virtual display and CPU rendering. Tests that require a private scene export or a CUDA device skip when those resources are unavailable.
+
+To run the tests locally, install the [training dependencies](requirements-training.txt) and Node.js 20.15 or later. The dashboard itself runs without Node.js.
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests
 npm test
 ```
 
-Some integration tests skip when local files or hardware are unavailable. The tests do not require a paid simulation.
+The tests do not require a paid simulation.
 
 | Where to look | What you’ll find |
 | --- | --- |
