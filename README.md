@@ -78,22 +78,22 @@ Scout takes inspection photos in both models. **Only Vision uses camera images t
 
 ### Unseen maps
 
-We froze [ten checkpoints and the evaluation protocol](relay_on_me/learning/final_protocol.json) before testing. Each policy ran on 30 new layouts from familiar families and 10 out-of-distribution (OOD) layouts. Each layout had three radio draws and five training seeds. That gives **1,200 local MuJoCo missions on 40 distinct maps**. The two policies faced matched cases.
+We ran **1,200 local missions on 40 unseen maps**. Each model faced the same layouts and radio conditions. We trained each model five times and ran each trained pair of rovers three times per map with different radio conditions. We [fixed the models and test plan](relay_on_me/learning/final_protocol.json) before the first run.
 
-| Split | State | Vision | Both succeeded | Both failed |
+| Floor plans | State | Vision | Both finished | Both timed out |
 | --- | ---: | ---: | ---: | ---: |
-| Test | 407/450 (90.4%) | 411/450 (91.3%) | 397 | 29 |
-| OOD | 110/150 (73.3%) | 109/150 (72.7%) | 98 | 29 |
+| 30 new layouts with familiar shapes | 407/450 (90.4%) | 411/450 (91.3%) | 397 | 29 |
+| 10 larger layouts with new shapes | 110/150 (73.3%) | 109/150 (72.7%) | 98 | 29 |
 
-![Mission completion by floor plan. Both policies finished every rectangle and square, but only 38 of 75 linked-room missions.](guides/mission-success.svg)
+![Mission completion by floor plan. Both models finished every rectangle and square, but only 38 of 75 linked-room missions.](guides/mission-success.svg)
 
-**The most common failure was an incomplete transfer.** In 156 of 163 timeouts, Scout had already taken all three photos and the base was still missing data. Five missions missed a capture and two ran out of time waiting for the last ACK. The simulator recorded zero collisions.
+**Linked rooms were the hardest.** Both models finished only 38 of 75 missions there. On one warehouse layout, neither model finished any of its 15 attempts. Vision finished four more missions on familiar shapes. State finished one more on the new shapes.
 
-Both policies completed just **38/75** linked-room missions. Neither completed a single run on Warehouse 800001. The four-mission gap on test reversed by one mission on OOD. See the [full breakdown by layout, seed and failure stage](guides/final-evaluation.md).
+**Most failures happened after the last photo.** In 156 of 163 timeouts, Scout had taken all three photos but the base was still missing data. Five missions missed a photo and two ran out of time waiting for the last receipt. The simulator recorded zero collisions. See the [breakdown by layout and failure stage](guides/final-evaluation.md).
 
 ### Cyberwave demonstrations
 
-The frozen State policy from training seed 7 ran on three custom layouts with 38 dB of simulated loss per wall. The numbers below use the mission clock. These demonstrations are separate from the test set.
+We used one trained State model for all three demonstrations, with 38 dB of simulated signal loss per wall. The table shows mission time. A photo counts as confirmed at the panel if Scout received the receipt before driving away. These demonstrations are separate from the local tests.
 
 | Layout | Finish | Confirmed images | Confirmed at the panel |
 | --- | ---: | ---: | ---: |

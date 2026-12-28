@@ -10,11 +10,11 @@
   </style>
   <rect width="1040" height="610" rx="14" fill="#101c29"/>
   <text x="34" y="52" style="font-size:28px;font-weight:650">Mission success by floor plan</text>
-  <text x="36" y="94" class="label">TEST</text>
+  <text x="36" y="94" class="label">FAMILIAR SHAPES</text>
   <text x="303" y="94">State</text>
   <text x="671" y="94">Vision</text>
   <path d="M35 111H1005 M35 445H1005" stroke="#394e62"/>
-  <text x="36" y="433" class="label">OUT OF DISTRIBUTION</text>
+  <text x="36" y="433" class="label">NEW SHAPES</text>
   <g transform="translate(0 140)">
     <path class="plan" transform="translate(37 -20) scale(.86)" d="M2 9H44V37H2Z"/>
     <text x="101" y="7">Rectangle</text>
@@ -65,7 +65,7 @@
     <rect x="672" y="-7" width="149.80" height="14" rx="3" fill="#9fbcff"/>
     <text class="value" x="988" y="7">63/90</text>
   </g>
-  <g transform="translate(0 505)">
+  <g transform="translate(0 477)">
     <path class="plan" transform="translate(37 -20) scale(.86)" d="M2 12H16V5H36V19H44V41H19V33H2Z"/>
     <text x="101" y="7">Irregular</text>
     <rect x="304" y="-7" width="214" height="14" rx="3" class="track"/>
@@ -75,7 +75,7 @@
     <rect x="672" y="-7" width="202.59" height="14" rx="3" fill="#9fbcff"/>
     <text class="value" x="988" y="7">71/75</text>
   </g>
-  <g transform="translate(0 563)">
+  <g transform="translate(0 535)">
     <path class="plan" transform="translate(37 -20) scale(.86)" d="M1 7H13V17H17V7H29V25H33V7H45V39H33V31H29V39H17V23H13V39H1Z"/>
     <text x="101" y="7">Linked rooms</text>
     <rect x="304" y="-7" width="214" height="14" rx="3" class="track"/>
@@ -85,5 +85,6 @@
     <rect x="672" y="-7" width="108.43" height="14" rx="3" fill="#9fbcff"/>
     <text class="value" x="988" y="7">38/75</text>
   </g>
-  <text class="label" x="36" y="587">40 MAPS   /   3 RADIO DRAWS   /   5 TRAINING SEEDS   /   180 SECOND LIMIT</text>
+  <path d="M35 564H1005" stroke="#394e62"/>
+  <text class="label" x="36" y="593">40 MAPS   /   15 MISSIONS PER MODEL ON EACH MAP   /   180 SECONDS PER MISSION</text>
 </svg>
