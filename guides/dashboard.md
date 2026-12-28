@@ -169,3 +169,11 @@ Start an experiment from [the training instructions](training.md#train-and-resum
 1. Select the experiment at the top. Here `vision4-500k-789` reached 500,406 environment steps over 3,612 episodes.
 2. Drag the step slider to inspect an earlier update. The top charts track reward and training success. The lower charts track optimization of the two rover policies and their shared critic.
 3. Use **Refresh** to reload the log and **Metrics CSV** to export it. The displayed 100% success describes the latest training window. Check validation results before choosing weights.
+
+### Read a checkpoint
+
+Scroll down to **Checkpoints**. Each row represents a saved model. Choose **Compare** on a row to change the selection in the dashboard.
+
+![Checkpoint table for Vision v4 seed 789. Updates 602 and 600 both show 95% validation success across 20 runs.](dashboard/checkpoints.png)
+
+Look at the first two rows. Training success changed from 83.3% at update 600 to 100% at update 602, yet both completed 19 of 20 validation missions. Check **Mean ACKs** alongside success to see how far incomplete runs got. Keep final test maps out of [checkpoint selection](training.md#comparing-validation-checkpoints).
