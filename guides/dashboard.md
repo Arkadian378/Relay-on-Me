@@ -221,3 +221,15 @@ Open [Mission replays](http://127.0.0.1:8765/pilot.html) with the original missi
 3. Check the footer. The mission clock ends at **130.4 s**. The footer reports **150.62 s** of wall time and confirms shutdown.
 
 Cyberwave supplied the rover motion and camera JPEGs. The radio links and ACKs were simulated locally. The map reconstructs movement from telemetry. For all three recordings and their timings, see [Cyberwave missions](cloud-mission.md).
+
+## Troubleshooting
+
+| What you see | What to check |
+| --- | --- |
+| The local link will not open | Start the dashboard in the repository root and use the address printed in the terminal. If you changed the port, use that port in the links above. |
+| The editor works but driving is disabled | Check for a compatible [Inspection 02](inspection02.md#reproduce-the-experiment) or [Playground](playground.md) export, then reload the dashboard. |
+| Runs is empty after the portable demo | Open the printed `inspection02.html` directly. Only the [recorded-start workflow](demo.md#replay-a-recorded-start) puts those policy demos in Runs. |
+| Training has no charts | Check for `.dist/training/<experiment>/metrics.jsonl` and select **Refresh**. Downloading model weights alone does not provide training logs. |
+| No cloud recordings appear | The local viewer needs saved mission folders. Open the [public tour](https://arkadian378.github.io/Relay-on-Me/#tour) to review the published missions. |
+
+[Back to the start](#local-dashboard-guide) · [Guide index](README.md)
