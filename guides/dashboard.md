@@ -60,3 +60,16 @@ Select **2D** and choose a tool below the plan.
 2. To move an existing wall, select **Erase**, click the wall, then draw its replacement. Use **Base**, **Scout start**, **Relay start** or a panel letter to place that object with a click.
 3. Check the route after each edit. If placement fails, the last valid layout stays visible. Use **Undo** to step back through accepted edits.
 4. Save a version with **☆ Save** and a descriptive name. To follow the comparison below, return to the original Warehouse U layout first.
+
+## Compare radio coverage
+
+In **Radio model**, set **Wall loss** to 38 dB, **Threshold** to −72 dBm and **Radio seed** to 7. Select **Apply radio**. Use **Coverage** under the map to switch between the two views.
+
+| Direct | Fixed relay |
+| --- | --- |
+| ![Direct coverage. Green surrounds the base, while the left wing containing B and C is below the threshold.](dashboard/direct.png) | ![Fixed relay coverage. The blue rover marks the calibrated site. B and C still lie in the red area.](dashboard/fixed.png) |
+| The map predicts signal strength to the base from each point. | Each point shows the weaker of its two links through the fixed site. |
+
+**Look at B and C.** Both stay below threshold in this example. The **Relay positions above threshold** card checks more than one possible site. At A, 40 of 62 sampled sites meet the threshold on both hops. At B and C, none do. A photo can still reach the base later as Scout drives back into coverage.
+
+Try changing only wall loss to 12 dB and applying the radio settings again. Compare the site counts. The overlay excludes shadowing and packet loss. Use a recorded mission to check actual delivery times in the [radio simulation](radio.md).
