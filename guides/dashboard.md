@@ -107,3 +107,13 @@ Open [Runs](http://127.0.0.1:8765/#runs) and select **Refresh**. Search by seed 
 Expand a layout, check **Settings & ID**, then choose **Replay** on the row you want. Two runs can share a seed and have different wall positions. The archive groups them by actual layout. Radio changes stay in the same group.
 
 For the next example, choose **State** with the recorded start **after Relay**. The [State shortcut](http://127.0.0.1:8765/#demo) opens the latest matching local recording. The [Vision shortcut](http://127.0.0.1:8765/#vision4) opens its counterpart. Both require the [recorded-start files](demo.md#additional-files).
+
+## Replay a delivery
+
+The next four screenshots follow a single **Inspection 02** run. The starting coordinates came from a Cyberwave recording. Local MuJoCo simulated movement and camera frames with initial headings set to zero. The radio model simulated the transfers.
+
+![State replay at 68.4 seconds. Scout is at B, two base thumbnails are visible, and the mission counter still reads one confirmation.](dashboard/replay.png)
+
+1. Press **Play** or **Space**, then pause around **01:08**. Drag the timeline or click the radio chart to seek. The marks indicate when Scout took each photo.
+2. Compare **Base captures** with **Confirmed**. At 68.4 seconds the base has photos A and B. Scout has only received the ACK for A.
+3. Switch to **Telemetry**. The **Rover positions** heading gives the exact sample time. Return to Mission control to adjust the playhead if needed.
