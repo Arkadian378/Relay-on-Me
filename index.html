@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relay on Me · Mission replay</title>
+  <meta name="description" content="Follow two simulated rovers through three Cyberwave inspections. Compare a moving radio relay with a parked one on the same mission clock.">
+  <link rel="icon" href="relay_on_me/dashboard/static/mark.svg">
+  <link rel="stylesheet" href="demo/replay.css">
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="#warehouse"><img alt="" width="34" height="34" src="relay_on_me/dashboard/static/mark.svg">Relay on Me</a>
+  <nav aria-label="Explore">
+    <a id="missions" href="#warehouse">Mission replay</a>
+    <a id="compare" href="#comparison">Compare relays</a>
+  </nav>
+  <a class="repo" href="https://github.com/Arkadian378/Relay-on-Me">GitHub ↗</a>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <div><small id="source">Cyberwave · Simulation replay</small>
+      <h1 id="title">Warehouse U</h1>
+      <p id="subtitle">Scout takes three photos. Relay helps deliver them to base before time runs out.</p>
+    </div>
+    <nav id="sites" aria-label="Choose a mission">
+      <a href="#warehouse">Warehouse U</a><a href="#industrial">Industrial L</a><a href="#labyrinth">Labyrinth</a>
+    </nav>
+  </div>
+  <div id="loading" role="status">Loading mission…</div>
+  <noscript>Enable JavaScript to play the recorded missions.</noscript>
+  <section id="player" aria-label="Mission player" hidden>
+    <div id="views">
+      <div class="view" id="left"></div>
+      <div class="view" id="right" hidden></div>
+      <aside id="delivery">
+        <h2>Inspection photos <output id="score"></output></h2>
+        <div id="photos"></div>
+        <p>Open a photo to inspect the original camera image and jump to its capture or confirmation.</p>
+      </aside>
+    </div>
+    <div id="controls">
+      <button id="restart" title="Return to start" aria-label="Return to start"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M3 3h2v14H3zm14 0L6 10l11 7z"/></svg></button>
+      <button id="play">Play</button>
+      <output id="clock">0.0 s</output>
+      <div class="timeline"><div id="ticks"></div><input id="seek" type="range" min="0" max="1" value="0" step="1" aria-label="Mission time"></div>
+      <span id="duration"></span>
+      <select aria-label="Playback speed" id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4" selected>4×</option><option value="8">8×</option><option value="12">12×</option></select>
+    </div>
+  </section>
+  <section id="story" hidden>
+    <div><small>Moment to watch</small><h2 id="highlight"></h2><p id="explain"></p></div>
+    <button id="jump"></button>
+  </section>
+  <footer>
+    <p id="note"></p>
+    <a href="https://github.com/Arkadian378/Relay-on-Me/blob/main/guides/experiments.md">Research results ↗</a>
+    <a href="https://github.com/Arkadian378/Relay-on-Me#how-it-works">How it works ↗</a>
+  </footer>
+</main>
+<template id="view">
+  <div class="viewTitle"><h2></h2><strong></strong></div>
+  <div class="scene">
+    <canvas aria-label="Recorded rover positions and simulated radio links"></canvas>
+    <div class="camera">
+      <button data-id="orbit" class="active">3D</button><button data-id="top">Top</button>
+    </div>
+    <div class="zoom">
+      <button data-id="plus" aria-label="Zoom in">+</button>
+      <button data-id="minus" aria-label="Zoom out">−</button>
+      <button data-id="home" aria-label="Reset camera" title="Reset camera">↺</button>
+    </div>
+    <span class="scale"><i data-id="scale"></i>1 m</span>
+    <span class="hint">Drag to rotate</span>
+  </div>
+  <div class="signals"></div>
+</template>
+<dialog aria-labelledby="photoTitle">
+  <div class="bar"><h2 id="photoTitle"></h2><button id="close" aria-label="Close photo">×</button></div>
+  <img id="image" alt="">
+  <div class="bar" id="photoTimes"></div>
+</dialog>
+<script type="module" src="demo/app.js"></script>
+</body></html>
