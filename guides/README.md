@@ -20,6 +20,7 @@
 | What you want to do | Guide |
 | --- | --- |
 | Watch recorded missions and compare two teams on one clock | [Web replay](demo.md#explore-the-web-replay) |
+| Tour the dashboard, edit a map and follow a photo from capture to confirmation | [Illustrated dashboard guide](dashboard.md) |
 | Download the models, run the portable demo or replay a recorded start | [Offline demo](demo.md) |
 | Edit a floor plan, change radio settings or publish a layout | [Map editor](environments.md) |
 | Compare five strategies, adjust the camera or drive manually | [Three-panel inspection](inspection02.md) |
