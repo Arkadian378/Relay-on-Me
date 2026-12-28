@@ -1,0 +1,56 @@
+name: Public mission viewer
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'demo/**'
+      - 'relay_on_me/dashboard/static/scene.js'
+      - 'relay_on_me/dashboard/static/mark.svg'
+      - 'tests/public_replay.mjs'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check player and delivery timelines
+        run: |
+          node --experimental-default-type=module --check demo/app.js
+          node --experimental-default-type=module --check relay_on_me/dashboard/static/scene.js
+          node --experimental-default-type=module --test tests/public_replay.mjs
+      - name: Stage only the public replay assets
+        run: |
+          mkdir -p _site/demo/data _site/relay_on_me/dashboard/static
+          cp index.html _site/
+          cp demo/{app.js,mission.js,replay.css} _site/demo/
+          cp demo/data/{warehouse,industrial,labyrinth,comparison}.json _site/demo/data/
+          cp demo/data/{warehouse,industrial,labyrinth}-{A,B,C}.jpg _site/demo/data/
+          cp relay_on_me/dashboard/static/{scene.js,mark.svg} _site/relay_on_me/dashboard/static/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
