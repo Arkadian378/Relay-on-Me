@@ -177,3 +177,11 @@ Scroll down to **Checkpoints**. Each row represents a saved model. Choose **Comp
 ![Checkpoint table for Vision v4 seed 789. Updates 602 and 600 both show 95% validation success across 20 runs.](dashboard/checkpoints.png)
 
 Look at the first two rows. Training success changed from 83.3% at update 600 to 100% at update 602, yet both completed 19 of 20 validation missions. Check **Mean ACKs** alongside success to see how far incomplete runs got. Keep final test maps out of [checkpoint selection](training.md#comparing-validation-checkpoints).
+
+### Compare matched missions
+
+The **Matched missions** panel has its own campaign selector. Select a saved evaluation, then a subset such as a map family or radio repeat. **All missions CSV** exports the entire campaign.
+
+![First three rows of state3-paired-01, showing the same State v3 checkpoint with mobile, parked and restricted Relay behavior.](dashboard/matched.png)
+
+In `state3-paired-01`, the first two rows use the same State v3 checkpoint, seed 7 at update 400. Mobile Relay completed **59/60** missions and parked Relay completed **54/60**. Compare successes before comparing time, since the time column averages only successful missions. These are development results for one checkpoint. See [all five seeds](cooperation.md) and the separate [final evaluation](final-evaluation.md).
