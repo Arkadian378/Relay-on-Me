@@ -1,20 +1,24 @@
 # <img src="relay_on_me/dashboard/static/mark.svg" width="32" alt=""> Relay on Me
 
-**Can a second robot keep an inspection team connected behind warehouse walls?**
+**Can a second rover get inspection photos back to base when walls block the signal?**
 
-In a [Cyberwave warehouse run](guides/cloud-mission.md), Scout photographed panel B at 55 seconds. Two walls blocked the direct path to the base. Scout drove on and photographed C while B was still in the queue. The base reassembled B at 125.8 seconds. Confirmation reached Scout at 126 seconds, **71 seconds after the shot**.
+**Scout** photographs the indicator lights on three panels. **Relay** moves to a spot where it can pass the photos to the base and send delivery receipts back to Scout. The team has **180 simulated seconds** to get all three receipts. A human operator reads the lights.
 
-Relay on Me pairs a camera robot, **Scout**, with a mobile radio relay, **Relay**. An operator needs to see the indicator lights on three panels. The robots have **180 simulated seconds** to photograph the panels, deliver three distinct JPEGs intact and get all three acknowledgements (ACKs) back to Scout. The operator interprets the images.
+[Run the demo](#set-up-the-experiment) · [Results](#benchmarks) · [Does moving help?](#ablations) · [Map editor](#local-dashboard) · [Training](#train-and-evaluate) · [All guides](guides/)
 
-[Run the demo](#set-up-the-experiment) · [Model downloads](https://github.com/Arkadian378/Relay-on-Me/releases/tag/demo-v1) · [How it works](#how-it-works) · [Benchmarks](#benchmarks) · [Ablations](#ablations) · [Training](#train-and-evaluate) · [All guides](guides/)
+## How it works
 
-| Experiment | Result |
+![Scout sends the photo in fragments through the mobile Relay to the base. Once the base verifies the image, its confirmation travels back through Relay to Scout.](guides/photo-delivery.svg)
+
+In a [Cyberwave warehouse run](guides/cloud-mission.md#three-custom-maps-on-27-december-2026), two walls blocked Scout’s direct link to the base. Scout took photo B at 55 seconds and continued to panel C while B waited in the queue. When the rovers came back into range, Relay forwarded the photo. Scout got the receipt at 126 seconds, **71 seconds after taking the photo**.
+
+| Question | Result |
 | --- | --- |
-| [Three Cyberwave demonstrations](guides/cloud-mission.md) | 9/9 files confirmed and byte-identical to the camera originals |
-| [Unseen test maps](guides/final-evaluation.md) | Vision **411/450** · State **407/450** |
-| [Relay movement, fixed weights](guides/cooperation.md) | Mobile **295/300** · parked **270/300** on development cases |
+| [Did the photos arrive intact?](#cyberwave-demonstrations) | All **9 photos** from three Cyberwave runs matched the originals byte for byte. |
+| [How often did the team finish on new maps?](#unseen-maps) | On familiar floor plan types, Vision finished **411/450** missions and State **407/450**. |
+| [Did it help to move Relay?](#ablations) | In development trials, the team finished **295/300** missions with Relay moving and **270/300** with it parked. |
 
-**Simulation scope.** Cyberwave provides the UGV Beast twins, cloud physics, poses and camera images. Local experiments use MuJoCo with approximate wheel contacts. Both use a synthetic radio model. Physical Wi-Fi range and hardware performance remain unmeasured.
+Cyberwave simulates the Beast rovers, their movement and their cameras. Local experiments use MuJoCo with simplified wheel contacts. **Both use simulated radio.** Physical Wi-Fi range and performance on real robots remain untested.
 
 ## Set up the experiment
 
@@ -88,9 +92,7 @@ Open the printed `inspection02.html` to compare Direct, Return, Fixed, Deploy an
 
 Scene archives, telemetry and keys stay local. The cloud runner verifies the original archive and seed 7 State update 400 against the [protocol](relay_on_me/learning/final_protocol.json). A new export or freshly trained policy can have a different hash. The full held-out study used ten checkpoints across five seeds. The public demo includes the two seed 7 checkpoints.
 
-## How it works
-
-![Scout sends the photo in fragments through the mobile Relay to the base. Once the base verifies the image, its confirmation travels back through Relay to Scout.](guides/photo-delivery.svg)
+## How the rovers coordinate
 
 1. **Scout captures the evidence.** The controller visits A, B and C in order. It can take a picture while holding within 10 cm of a target. A pending transfer can continue while Scout moves.
 2. **Relay chooses where to help.** The [support action](relay_on_me/inspection02/state3.py) targets a site for the oldest unconfirmed panel or the next stop. When the route overlaps Scout’s path, Relay stages and waits for a fresh release message. The [corridor planner](relay_on_me/inspection02/corridor.py) computes the route and enforces the handoff.
