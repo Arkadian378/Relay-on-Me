@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Relay on Me · Ispezione 01</title>
+<title>Relay on Me · Inspection 01</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f0f3f5;color:#142c3c;font:15px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:1070px;margin:auto;padding:30px 20px}header,.row,.controls,.head{display:flex;align-items:center;justify-content:space-between;gap:14px}
@@ -22,40 +22,40 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}.legend{display:flex;fle
 input{flex:1;min-width:50px;accent-color:#008979}#play{min-width:94px}#time{min-width:110px;text-align:right}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:10px 15px;border-bottom:1px solid #e4eaed}th:first-child,td:first-child{text-align:left}
 th{color:#536a77;font-size:12px}tr.selected{background:#e1f4ef}tr:last-child td{border-bottom:0}
-@media(max-width:720px){.grid{grid-template-columns:1fr}main{padding:15px 10px}header{flex-wrap:wrap}.screen{min-height:245px}th,td{font-size:12px;padding:8px 5px}.controls{gap:6px;padding:12px 8px}#time{font-size:12px;min-width:90px}button{padding:7px 10px}}
+@media(max-width:720px){.compare{overflow-x:auto}table{min-width:450px}.grid{grid-template-columns:1fr}main{padding:15px 10px}header{flex-wrap:wrap}.screen{min-height:245px}th,td{font-size:12px;padding:8px 5px}.controls{gap:6px;padding:12px 8px}#time{font-size:12px;min-width:90px}button{padding:7px 10px}}
 </style>
 <main>
- <header><div><div class="kicker">Relay on Me &nbsp; / &nbsp; Ispezione 01</div><h1>Oltre la svolta</h1></div>
- <div><b>Replay della simulazione</b><br><small id="source"></small></div></header>
- <nav id="choices" aria-label="Metodo"></nav>
+ <header><div><div class="kicker">Relay on Me &nbsp; / &nbsp; Inspection 01</div><h1>Around the corner</h1></div>
+ <div><b>Simulation replay</b><br><small id="source"></small></div></header>
+ <nav id="choices" aria-label="Strategy"></nav>
  <div class="grid">
-  <section class="card"><div class="head"><h2>Magazzino</h2><small>Vista dall’alto · griglia 1 m</small></div>
-   <svg viewBox="0 0 550 505" role="img" aria-label="Percorso dei robot, base e collegamenti radio" id="map"></svg>
-   <div class="legend"><b style="--ink:#163951">Base</b><b style="--ink:#007c72">Relay</b><b style="--ink:#c26510">Scout</b><b style="--ink:#c34a4c">Link debole</b></div>
+  <section class="card"><div class="head"><h2>Warehouse</h2><small>Top view · 1 m grid</small></div>
+   <svg viewBox="0 0 550 505" role="img" aria-label="Rover paths, base station and radio links" id="map"></svg>
+   <div class="legend"><b style="--ink:#163951">Base</b><b style="--ink:#007c72">Relay</b><b style="--ink:#c26510">Scout</b><b style="--ink:#c34a4c">Weak link</b></div>
   </section>
   <aside>
    <section class="card"><div class="head"><h2 id="status"></h2><small id="clock"></small></div>
-    <div class="stats"><div class="row"><span>Frammenti alla base</span><b id="received"></b></div>
+    <div class="stats"><div class="row"><span>Fragments received at base</span><b id="received"></b></div>
      <div class="track"><div id="fill"></div></div><div id="links"></div>
-     <small>Potenza simulata · tratteggio rosso sotto −72 dBm</small>
+     <small>Simulated signal strength · Dashed red below −72 dBm</small>
     </div>
    </section>
-   <section class="card camera"><div class="head"><h2>Foto alla base</h2><small id="size"></small></div>
-    <div class="screen"><span id="empty">In attesa della foto</span><img hidden id="picture" alt="Pannello di ispezione con tre indicatori"></div>
+   <section class="card camera"><div class="head"><h2>Photo at base</h2><small id="size"></small></div>
+    <div class="screen"><span id="empty">Waiting for photo</span><img hidden id="picture" alt="Inspection panel with three indicator lights"></div>
    </section>
   </aside>
  </div>
- <div class="card controls"><button id="play">Riproduci</button><input id="seek" aria-label="Tempo di missione" type="range" min="0" step="1"><span id="time"></span><b>2×</b></div>
- <section class="card"><div class="head"><h2>Confronto delle prove</h2><small>Limite 65 s</small></div>
- <table><thead><tr><th>Metodo</th><th>Scatto</th><th>Foto ricevuta</th><th>ACK finale</th><th>Moto relay</th></tr></thead><tbody id="results"></tbody></table></section>
- <footer>Tempi simulati dall’avvio. Il relay fisso alla svolta parte già in posizione. La distanza esclude il posizionamento iniziale. La rete usa parametri sintetici e le ruote sono approssimate. Una sola mappa, un solo punto di ispezione.</footer>
+ <div class="card controls"><button id="play">Play</button><input id="seek" aria-label="Mission time" type="range" min="0" step="1"><span id="time"></span><b>2×</b></div>
+ <section class="card"><div class="head"><h2>Compare runs</h2><small>65 s limit</small></div>
+ <div class="compare"><table><thead><tr><th>Strategy</th><th>Captured</th><th>Received</th><th>Final ACK</th><th>Relay distance</th></tr></thead><tbody id="results"></tbody></table></div></section>
+ <footer>Times start when the simulation begins. For the corner strategy, Relay starts at the bend. Its travel distance excludes setup. This single-panel test uses one map, simulated radio and a simplified wheel model.</footer>
 </main>
 <script>
 const data=/*DATA*/null;
 const $=id=>document.getElementById(id);
-const labels={direct:"Diretto",parked:"Fisso alla partenza",corner:"Fisso alla svolta",reactive:"Reattivo"};
+const labels={direct:"Direct",parked:"Parked at start",corner:"Parked at corner",reactive:"Reactive relay"};
 const X=x=>55+(x+1.5)*63,Y=y=>452-(y+1.7)*63,pt=a=>X(a[0])+','+Y(a[1]);
-const seconds=t=>t==null?"—":t.toFixed(1).replace('.',',')+" s";
+const seconds=t=>t==null?"—":t.toFixed(1)+" s";
 let method,run,index,timer;
 const rect=(x,y,w,d,color)=>'<rect x="'+X(x-w/2)+'" y="'+Y(y+d/2)+'" width="'+w*63+'" height="'+d*63+'" rx="2" fill="'+color+'"/>';
 let bg='<defs><pattern id="grid" width="63" height="63" patternUnits="userSpaceOnUse"><path d="M63 0H0V63" fill="none" stroke="#dbe4e9"/></pattern></defs>';
@@ -65,7 +65,7 @@ for(const y of [1.98,3.58]){
  bg+=rect(.83,y,3.765,.85,"#a8bdca");
  for(let i=0;i<6;i++)bg+=rect(-.7+i*.61,y,.54,.67,"#dae3e8");
 }
-bg+=rect(4.25,4.49,.85,.28,"#ee971e")+'<text x="284" y="46" font-size="13" fill="#627887">Pannello A</text>';
+bg+=rect(4.25,4.49,.85,.28,"#ee971e")+'<text x="284" y="46" font-size="13" fill="#627887">Panel A</text>';
 function robot(a,c,letter){
  const arrow=a.length==3?'<path d="M12 -5L22 0L12 5Z" fill="'+c+'" transform="rotate('+(-a[2]*180/Math.PI)+')"/>':'';
  return '<g transform="translate('+pt(a)+')">'+arrow+'<circle r="13" fill="'+c+'" stroke="white" stroke-width="2"/><text y="4.5" text-anchor="middle" fill="white" font-size="12" font-weight="700">'+letter+'</text></g>';
@@ -73,7 +73,7 @@ function robot(a,c,letter){
 function draw(i){
  index=i;const s=run.samples[i],t=s[0],sc=s.slice(1,4),re=s.slice(4,7),e=run.events;
  const direct=method=="direct", atBase=t>=e.received, ok=t>=e.confirmed;
- const links=direct?[[data.base,sc,s[7],"Scout → base"]]:[[sc,re,s[8],"Scout → relay"],[re,data.base,s[9],"Relay → base"]];
+ const links=direct?[[data.base,sc,s[7],"Scout → Base"]]:[[sc,re,s[8],"Scout → Relay"],[re,data.base,s[9],"Relay → Base"]];
  let svg=bg,html="";
  for(const [a,b,p,title] of links){
   const weak=p<run.radio.midpoint_dbm,c=weak?"#c34a4c":"#008779";
@@ -87,17 +87,17 @@ function draw(i){
  }
  $("map").innerHTML=svg+robot(data.base,"#163951","B")+(direct?"":robot(re,"#007c72","R"))+robot(sc,"#c26510","S");
  $("links").innerHTML=html;
- $("status").textContent=ok?"Ricezione confermata":i==run.samples.length-1?"Tempo scaduto":atBase?"ACK in viaggio":t>=e.capture?(s[10]?"Trasferimento in corso":"Foto in attesa"):t>=e.relay_started?"Relay in movimento":"Scout in viaggio";
+ $("status").textContent=ok?"Delivery confirmed":i==run.samples.length-1?"Time limit reached":atBase?"ACK in transit":t>=e.capture?(s[10]?"Transferring photo":"Photo queued"):t>=e.relay_started?"Relay moving":"Scout moving";
  $("clock").textContent=seconds(t);$("received").textContent=s[10]+" / "+run.chunks;
  $("fill").style.width=(100*s[10]/(run.chunks||1))+"%";
  $("picture").hidden=!atBase;$("empty").hidden=atBase;
- $("size").textContent=atBase?run.bytes_at_base.toLocaleString("it-IT")+" byte":"";
+ $("size").textContent=atBase?run.bytes_at_base.toLocaleString("en-US")+" bytes":"";
  $("seek").value=i;$("time").textContent=seconds(t)+" / "+seconds(run.elapsed_s);
 }
-function pause(){clearInterval(timer);timer=null;$("play").textContent="Riproduci"}
+function pause(){clearInterval(timer);timer=null;$("play").textContent="Play"}
 function select(k){
  pause();method=k;run=data.runs[k];$("seek").max=run.samples.length-1;
- $("source").textContent="Cyberwave · MuJoCo locale · seed "+run.seed;
+ $("source").textContent="Cyberwave · Local MuJoCo · seed "+run.seed;
  if(run.image)$("picture").src="data:image/jpeg;base64,"+run.image;else $("picture").removeAttribute("src");
  for(const key in data.runs){$(key).setAttribute("aria-pressed",key===k);$("row"+key).classList.toggle("selected",key===k)}
  draw(run.samples.length-1);
@@ -105,9 +105,9 @@ function select(k){
 for(const [k,name] of Object.entries(labels)){
  const r=data.runs[k];if(!r)continue;
  const b=document.createElement("button");b.id=k;b.textContent=name;b.onclick=()=>select(k);$("choices").append(b);
- $("results").insertAdjacentHTML("beforeend",'<tr id="row'+k+'"><td>'+name+'</td><td>'+seconds(r.events.capture)+'</td><td>'+seconds(r.events.received)+'</td><td>'+(r.success?seconds(r.events.confirmed):"Scaduto")+'</td><td>'+(k==="direct"?"—":r.distance_m.Relay.toFixed(2)+" m")+'</td></tr>');
+ $("results").insertAdjacentHTML("beforeend",'<tr id="row'+k+'"><td>'+name+'</td><td>'+seconds(r.events.capture)+'</td><td>'+seconds(r.events.received)+'</td><td>'+(r.success?seconds(r.events.confirmed):"Timed out")+'</td><td>'+(k==="direct"?"—":r.distance_m.Relay.toFixed(2)+" m")+'</td></tr>');
 }
-$("play").onclick=()=>{if(timer)return pause();if(index>=run.samples.length-1)draw(0);$("play").textContent="Pausa";timer=setInterval(()=>{draw(index+1);if(index>=run.samples.length-1)pause()},500/run.hz)};
+$("play").onclick=()=>{if(timer)return pause();if(index>=run.samples.length-1)draw(0);$("play").textContent="Pause";timer=setInterval(()=>{draw(index+1);if(index>=run.samples.length-1)pause()},500/run.hz)};
 $("seek").oninput=()=>{pause();draw(+$("seek").value)};
 select(data.runs.reactive?"reactive":Object.keys(data.runs)[0]);
 </script>
