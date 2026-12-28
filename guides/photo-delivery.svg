@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1080" height="456" viewBox="0 0 1080 456" role="img" aria-labelledby="title description">
+  <title id="title">How Scout delivers an inspection photo</title>
+  <desc id="description">Solid arrows show photo fragments traveling from Scout through Relay to the base. The base checks the image and sends an acknowledgement back through Relay along the dashed arrows.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#142237"/>
+      <stop offset="1" stop-color="#09111e"/>
+    </linearGradient>
+    <linearGradient id="metal" x2=".2" y2="1">
+      <stop stop-color="#879fbc"/>
+      <stop offset=".42" stop-color="#475e79"/>
+      <stop offset="1" stop-color="#27354b"/>
+    </linearGradient>
+    <linearGradient id="rubber" x2=".6" y2="1">
+      <stop stop-color="#47556a"/>
+      <stop offset=".53" stop-color="#182133"/>
+      <stop offset="1" stop-color="#090e17"/>
+    </linearGradient>
+    <radialGradient id="lens" cx=".35" cy=".28" r=".75">
+      <stop stop-color="#eaffff"/>
+      <stop offset=".3" stop-color="#78d8fe"/>
+      <stop offset=".68" stop-color="#175583"/>
+      <stop offset="1" stop-color="#0b1c34"/>
+    </radialGradient>
+    <pattern id="grid" width="100" height="46" patternUnits="userSpaceOnUse">
+      <path d="M0 23 50 0l50 23-50 23Z" fill="none" stroke="#90b2e3" stroke-opacity=".12"/>
+    </pattern>
+    <linearGradient id="haze" x2="0" y2="1">
+      <stop stop-color="#101c2e"/>
+      <stop offset=".5" stop-color="#0d1929" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0b1422"/>
+    </linearGradient>
+    <g id="pad" fill="currentColor">
+      <ellipse rx="145" ry="51" opacity=".035"/>
+      <ellipse rx="126" ry="42" opacity=".08"/>
+      <ellipse rx="126" ry="42" fill="none" stroke="currentColor" opacity=".45"/>
+      <ellipse rx="102" ry="29" fill="#030911" opacity=".75"/>
+    </g>
+    <g id="wheel" stroke-linejoin="round">
+      <path d="M-5-26 13-34C39-43 50 9 25 18L6 26Z" fill="url(#rubber)" stroke="#070e19" stroke-width="2"/>
+      <path d="m-4-23 18-8m-7 9 18-8M14-15l18-8M18-5l18-8M18 5l18-8M15 15l18-8"
+            fill="none" stroke="#090f1a" stroke-width="4"/>
+      <ellipse rx="21" ry="27" fill="#0b101c" stroke="#45566c" stroke-width="2"/>
+      <ellipse rx="15" ry="20" fill="url(#metal)"/>
+      <ellipse rx="12" ry="16" fill="#19273b"/>
+      <ellipse rx="8.5" ry="11" fill="currentColor"/>
+      <ellipse rx="4" ry="5.5" fill="#192438" stroke="#b3c5d8" stroke-width="1.5"/>
+    </g>
+    <!-- Both rovers share the chassis, camera, tread and headlight geometry. -->
+    <g id="rover" stroke-linejoin="round">
+      <use xlink:href="#wheel" x="56" y="26"/>
+      <path d="m-90-12 118-34 60 26v43L-31 60-90 30Z" fill="#1c2a3d" stroke="#060d18" stroke-width="3"/>
+      <path d="m-30 20 118-40v43L-30 60Z" fill="#101a27"/>
+      <path d="m-92-19 121-37 63 29v23L-31 36-92 6Z" fill="currentColor" stroke="#0c1323" stroke-width="2"/>
+      <path d="m-92-19 121-37 63 29L-31 12Z" fill="url(#metal)" stroke="#a2b4c9" stroke-width="1.5"/>
+      <path d="M-92-19-31 12v24L-92 6Z" opacity=".32"/>
+      <path d="m-31 12 123-39v11L-31 24Z" fill="#213147"/>
+      <path d="m-78-20 99-30 54 23L-28 5Z" fill="#202c3c" stroke="#526982"/>
+      <path d="m-67-19 45 21m-34-24 45 20m-34-24L0-5m-34-24L11-9" fill="none" stroke="#50627a" stroke-width="4"/>
+      <path d="M-76-20v-54m41 72v-54" fill="none" stroke="#849bb7" stroke-width="4"/>
+      <path d="M-76-69v-8m41 26v-8" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+      <path d="M-10-20V-42L27-54l29 13v22L20-6Z" fill="#111d2b"/>
+      <path d="M-16-65 25-78 58-62v31L17-17-16-34Z" fill="currentColor" stroke="#0d1624" stroke-width="2"/>
+      <path d="M-16-65 25-78 58-62 17-49Z" fill="#fff" opacity=".38"/>
+      <path d="M-16-65 17-49v32L-16-34Z" opacity=".38"/>
+      <path d="M22-46 54-56v22L22-23Z" fill="#0b172a"/>
+      <ellipse cx="39" cy="-40" rx="10" ry="12" fill="url(#lens)" stroke="#b6cee1" stroke-width="1.5"/>
+      <path d="m-81-1 35 17m-35-10 35 17" stroke="#111927" stroke-width="3"/>
+      <path d="m42 3 12-4v8l-12 4Zm32-10 12-4v8L74 1Z" fill="#ecffff"/>
+      <path d="m43 19 43-14" stroke="#455b73" stroke-width="5"/>
+      <use xlink:href="#wheel" x="-76" y="21"/>
+      <use xlink:href="#wheel" x="-4" y="47"/>
+    </g>
+    <g id="station" stroke-linejoin="round">
+      <path d="M-60 48 53 48 70 61v7H-76v-7Z" fill="url(#metal)" stroke="#070e1a" stroke-width="2"/>
+      <path d="M-21 17H16L22 54H-28Z" fill="url(#metal)"/>
+      <rect x="-104" y="-81" width="200" height="118" rx="10" fill="#1e3047" stroke="#92abc5" stroke-width="3"/>
+      <rect x="-95" y="-72" width="182" height="94" rx="4" fill="#0a1422"/>
+      <!-- The three indicator lights mirror the inspection panel in Warehouse U. -->
+      <path d="M-94-71H86L36-46H-44Z" fill="#324962"/>
+      <path d="M-94-71-44-46V-7L-94 21ZM86-71 36-46V-7L86 21Z" fill="#24354c"/>
+      <path d="M-94 21-44-7H36L86 21Z" fill="#41556b"/>
+      <rect x="-46" y="-63" width="84" height="76" rx="3" fill="#347ac2" stroke="#6fa9ed" stroke-width="2"/>
+      <rect x="-40" y="-44" width="72" height="38" rx="2" fill="#102037"/>
+      <path d="M-33-33h14v16h-14ZM11-33h14v16H11Z" fill="#57e4ba"/>
+      <rect x="-11" y="-33" width="14" height="16" fill="#ff5366"/>
+      <circle cx="-4" cy="29" r="3" fill="#73f5ce"/>
+      <circle cx="83" cy="23" r="28" fill="#70f1c7" stroke="#101c2d" stroke-width="5"/>
+      <path d="m71 23 8 8 16-17" fill="none" stroke="#103b3b" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <g id="forward" fill="#eef5ff">
+      <path d="M0-2H140V-10L158 0 140 10V2H0Z"/>
+    </g>
+    <g id="return" fill="#70f1c7">
+      <path d="M0 0 18-10V10Z"/>
+      <path d="M17 0H158" stroke="#70f1c7" stroke-width="4" stroke-dasharray="11 8"/>
+    </g>
+    <g id="link" transform="translate(12 0) scale(.84 1)">
+      <use xlink:href="#forward" y="173"/>
+      <use xlink:href="#return" y="229"/>
+    </g>
+    <style>
+      text { font-family: system-ui, sans-serif; text-anchor: middle; fill: #f0f6ff }
+      .legend { font-size: 30px; font-weight: 600 }
+      .name { font-size: 39px; font-weight: 700; fill: currentColor }
+      .action { font-size: 29px; fill: #c6d5e8 }
+    </style>
+  </defs>
+  <rect width="1080" height="456" rx="20" fill="url(#sky)"/>
+  <path d="M0 154H1080V360H0Z" fill="url(#grid)"/>
+  <path d="M0 154H1080V360H0Z" fill="url(#haze)"/>
+  <g class="legend">
+    <use xlink:href="#forward" transform="translate(105 50) scale(.5 1)"/>
+    <text x="330" y="60">Photo fragments</text>
+    <use xlink:href="#return" transform="translate(570 50) scale(.5 1)"/>
+    <text x="819" y="60">Confirmation (ACK)</text>
+  </g>
+  <path d="M50 96H1030" stroke="#354860" stroke-width="1.5"/>
+  <use xlink:href="#link" x="271"/>
+  <use xlink:href="#link" x="651"/>
+  <g transform="translate(160)" color="#ff486b">
+    <use xlink:href="#pad" y="264"/>
+    <use xlink:href="#rover" y="211"/>
+    <text class="name" y="362">Scout</text>
+    <text class="action" y="408">Takes the photo</text>
+  </g>
+  <g transform="translate(540)" color="#65bfff">
+    <use xlink:href="#pad" y="264"/>
+    <use xlink:href="#rover" y="211"/>
+    <text class="name" y="362">Relay</text>
+    <text class="action" y="408">Moves to stay in range</text>
+  </g>
+  <g transform="translate(920)" color="#70f1c7">
+    <use xlink:href="#pad" y="264"/>
+    <use xlink:href="#station" y="211"/>
+    <text class="name" y="362">Base</text>
+    <text class="action" y="408">Checks the photo</text>
+  </g>
+</svg>

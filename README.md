@@ -90,13 +90,7 @@ Scene archives, telemetry and keys stay local. The cloud runner verifies the ori
 
 ## How it works
 
-```mermaid
-flowchart LR
-    S["Scout · camera"] -->|"JPEG fragments"| R["Relay · mobile radio"]
-    R -->|"Forward"| B["Base · verify image"]
-    B -.->|"ACK"| R
-    R -.->|"ACK"| S
-```
+![Scout sends the photo in fragments through the mobile Relay to the base. Once the base verifies the image, its confirmation travels back through Relay to Scout.](guides/photo-delivery.svg)
 
 1. **Scout captures the evidence.** The controller visits A, B and C in order. It can take a picture while holding within 10 cm of a target. A pending transfer can continue while Scout moves.
 2. **Relay chooses where to help.** The [support action](relay_on_me/inspection02/state3.py) targets a site for the oldest unconfirmed panel or the next stop. When the route overlaps Scout’s path, Relay stages and waits for a fresh release message. The [corridor planner](relay_on_me/inspection02/corridor.py) computes the route and enforces the handoff.
