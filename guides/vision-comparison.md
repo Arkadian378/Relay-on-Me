@@ -1,8 +1,12 @@
-# Vision v3 and State v3 on matched radio streams
+# Diagnose early stops in the original Vision policy
 
-25 December 2026 · Local MuJoCo · Development split
+[Experiment guide](experiments.md) · [Sensor inputs](vision3.md) · [Test a rule change](vision4.md) · [Reproduce](#reproduce)
 
-**Keep State v3 as the current reference.** State completed 294/300 missions and Vision completed 214/300. Vision lost 80 matched cases and gained none. The most useful change to test on Vision is the Scout's choice to hold while it has no pending confirmation.
+When a team times out, first check whether Scout reached the last panel. A missing photo and a failed transfer call for different investigations. Count optional pauses only when Scout could legally make progress and had no pending receipt.
+
+This study compares **the original camera policy** (Vision v3) with State on the same development cases. State completed 294/300 and the original Vision policy completed 214/300. All 80 disagreements favored State. The [last-block intervention](#intervention-on-the-last-radio-block) changes Scout’s choice at execution time while keeping both rovers’ weights fixed.
+
+The published Vision policy incorporates a revised waiting rule. See the [comparison after retraining](vision4-comparison.md) for that model and [unseen layouts](final-evaluation.md) for the final test.
 
 ## Protocol
 

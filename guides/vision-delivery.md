@@ -1,8 +1,14 @@
-# Why seven Vision deliveries timed out
+# Locate the broken link in a stalled transfer
 
-25 December 2026 · Simulation diagnostics for the [Vision v3 idle intervention](vision-comparison.md)
+[Experiment guide](experiments.md) · [Read the fragment counters](radio.md#read-a-transfer-in-the-replay) · [Reproduce](#reproduce)
 
-We replayed all seven delivery timeouts from radio block 21 and all eight successful runs on the same three cases. Each comparison holds the map and radio seed fixed across five trained policies. The diagnostic uses the recorded actions. It checks every action mask, the complete photo event history including image hashes, the terminal time, travel distances, outcome and handoff record. All 15 trajectories matched.
+A missing receipt for panel C can originate at panel B. Scout can take another photo while the first file occupies the transfer queue. To identify where delivery stopped, follow the oldest unfinished file.
+
+1. Find the first capture without a confirmation. Check whether the base already has a verified file.
+2. Count attempted and dropped transmissions on each link, including the return path. A hop with no attempts tells you nothing about its reliability.
+3. Compare the time the file spent waiting for earlier photos with the time it spent in active service. Look for a successful run on the same map with the same radio seed.
+
+The example below comes from the [original Vision waiting experiment](vision-comparison.md). We replayed seven delivery timeouts and eight successful runs across three matched cases. All 15 trajectories reproduced the action masks, image hashes, event times, distances, outcomes and corridor records.
 
 ## Findings
 

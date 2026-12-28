@@ -1,8 +1,19 @@
-# Vision v4 and State v3 on 1,200 matched missions
+# Separate the effect of a waiting rule from retraining
 
-25 December 2026 · Local MuJoCo simulation with synthetic radio
+[Experiment guide](experiments.md) · [Waiting rule](vision4.md) · [Protocol](#protocol) · [Reproduce](#reproduce)
 
-**Vision v4 completed 294/300 missions (98.0%) and State v3 completed 292/300 (97.3%).** Vision v4 matched State's success rate to within one percentage point on these development cases. The two extra successes are too few to establish a general advantage. State still completed more Relay crossings and obtained more acknowledgements on site. Both subsequently ran in the [frozen evaluation on unseen maps](final-evaluation.md).
+Use four runs of each development case to separate the choices made by an existing policy from the behavior learned under a new rule. Match layout, radio seed and training initialization across runs.
+
+| Label in the report | What to compare |
+| --- | --- |
+| Vision v3 | Original camera policy, including optional pauses |
+| Vision v3 + override | Same weights with unnecessary pauses replaced during execution |
+| Vision v4 | Camera policy retrained with the wait action removed when progress is required |
+| State v3 | Reference policy with simulator pose and its own waiting rules |
+
+The retrained Vision team completed 294/300 missions and State completed 292/300. State received more confirmations at the panels and reached more shared support sites. The two-mission gap is small and the policies differ in sensing as well as action rules.
+
+These **1,200 development missions** compare four variants on 300 cases. The [final evaluation](final-evaluation.md) also contains 1,200 missions, but compares two models on 600 unseen cases. Keep their denominators separate.
 
 ## Results
 
