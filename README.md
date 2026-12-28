@@ -8,7 +8,7 @@
 
 Try [moving vs. parked Relay](https://arkadian378.github.io/Relay-on-Me/#comparison) in your browser. Jump to **B** on the timeline and watch which team gets the last two photos through. Both runs use the same local simulation and radio seed.
 
-[How it works](#how-it-works) · [Run locally](#set-up-the-experiment) · [Training](#what-the-rovers-learn) · [Benchmarks](#benchmarks) · [Map editor](#local-dashboard) · [Guides](guides/)
+[How it works](#how-it-works) · [Run locally](#set-up-the-experiment) · [Training](#what-the-rovers-learn) · [Benchmarks](#benchmarks) · [Dashboard guide](guides/dashboard.md) · [Guides](guides/)
 
 ## How it works
 
@@ -122,6 +122,10 @@ The main bottleneck was delivery. In **156 of 163 timeouts** on unseen maps, Sco
 
 ### Local dashboard
 
+Open the **[illustrated dashboard guide](guides/dashboard.md)** to build a map, compare radio coverage and follow a photo through the replay. In the example below, the base already has two photos. [Telemetry shows why Scout has only one receipt](guides/dashboard.md#verify-the-receipt).
+
+[![Inspection 02 replay with two photos at the base and one acknowledgement at Scout. Open the dashboard walkthrough.](guides/dashboard/replay.png)](guides/dashboard.md#replay-a-delivery)
+
 If you ran the demo, you already have the dashboard dependencies. To try the map editor alone, create the Python environment above and install [requirements-local.txt](requirements-local.txt). You can edit maps without downloading models or connecting to Cyberwave.
 
 ```powershell
@@ -131,7 +135,7 @@ If you ran the demo, you already have the dashboard dependencies. To try the map
 Open the [map editor](http://127.0.0.1:8765/#editor) and try moving a wall.
 
 1. Choose **Labyrinth** and **Rectangle** in the **Planar** generator. Set the dataset to **Custom**, enter **7** as the map seed and select **Generate layout**.
-2. In **2D**, move a wall between Scout and the base.
+2. In **2D**, select **Wall** and drag to draw a wall between Scout and the base.
 3. Switch to **3D** and compare the direct coverage with the coverage from a fixed relay. See the [editor guide](guides/environments.md) for the controls.
 
 Press **Ctrl+C** in PowerShell to stop the server.
