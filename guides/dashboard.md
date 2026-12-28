@@ -201,3 +201,11 @@ For a recorded mission, open [Mission replays](http://127.0.0.1:8765/pilot.html)
 | **Mission replays** | Opens the viewer for recorded missions. |
 
 The [cloud controller](cloud-mission.md#run-from-the-editor) requires the original frozen scene archive and the trained State model. The public model download alone is insufficient. During a paid run, use **Stop mission** for early shutdown and check the instance status. Closing the browser tab leaves the controller running.
+
+### Read position feedback
+
+Open [Cloud · SDK v0](http://127.0.0.1:8765/#feedback). **Recording** replays a saved Inspection 02 position stream independently of the current editor layout. To inspect an existing live stream, use **Monitor positions** on its verified layout. Choose **Disconnect** when finished.
+
+![Cloud diagnostics with separate Scout and Relay position cards and a chart of time since the last position update.](dashboard/feedback.png)
+
+Press **Play** in the recording. Watch **Arrival age** rise between position messages and fall when a new one arrives. Red bands flag missing or stale positions. The orange threshold is 300 ms here. A **STOP** indication reports a local watchdog decision. This monitor sends no drive commands.
