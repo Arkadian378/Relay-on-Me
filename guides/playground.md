@@ -1,6 +1,17 @@
-# Playground diagnostics
+# Check rover motion and position feedback
 
-The Playground isolates motion and position feedback from the inspection task. Follow [the Python setup](../README.md#set-up-the-experiment) and configure the Cyberwave key before continuing. These checks are optional.
+[Guide index](README.md) · [Motion check](#check-independent-motion) · [Local replay](#repeat-the-experiment-locally)
+
+Use the Playground to isolate movement from navigation, cameras and photo delivery. Start with one rover, verify that its partner stays still, then compare the reported displacement with the requested motion. An empty stream means position is unknown.
+
+| Goal | Start here |
+| --- | --- |
+| Test the local wheel approximation | [Repeat the experiment locally](#repeat-the-experiment-locally) with the exported scene |
+| Verify that each twin responds independently | [Check independent motion](#check-independent-motion) in the dedicated Playground |
+| Check the hosted position stream | Review the [billable cloud check](#optional-cloud-check) before starting |
+| Try an inspection with no account | [Portable demo](demo.md) |
+
+Use the [project Python environment](../README.md#set-up-the-experiment). Creating or exporting a scene requires the Cyberwave key for your workspace.
 
 ## Playground setup
 

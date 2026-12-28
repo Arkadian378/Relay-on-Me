@@ -1,6 +1,12 @@
-# CPU and CUDA training on Windows
+# Choose a training device on Windows
 
-Use two isolated Python 3.12 environments. The original CPU interpreter is `.venv\Scripts\python.exe`. The CUDA interpreter is `.dist\venv-cuda\Scripts\python.exe`. Both environments and all generated measurements remain local. These checks use the existing [offline scene export](../README.md#inspection-02). No cloud session or new scene is needed.
+[Guide index](README.md) · [Install](#create-the-cuda-environment) · [Benchmark](#verify-and-benchmark) · [Train](training.md#train-and-resume)
+
+The [portable demo](demo.md) runs on a CPU. Use this guide if you want to measure whether a graphics processor speeds up training. Collecting episodes runs the simulator, while updating the networks runs PyTorch. A faster update may make little difference when simulation takes most of the time.
+
+Keep your working CPU environment in `.venv`. Install the GPU build separately under `.dist/venv-cuda` so you can switch interpreters without replacing packages. Use Python 3.12 and the same [local scene export](inspection02.md#reproduce-the-experiment) in both environments. These checks do not start cloud physics.
+
+When comparing devices, keep the worker count, training mode, batch size and seed fixed. Compare **joint steps per second** over full updates. Use the collection and optimization timings to locate the bottleneck. The [example measurements](#results-on-22-december-2026) describe one machine and an earlier Vision model.
 
 ## Create the CUDA environment
 
