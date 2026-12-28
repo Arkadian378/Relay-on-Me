@@ -147,55 +147,61 @@ On [300 fresh development cases](guides/vision4-comparison.md), the original Vis
 
 ### Local dashboard
 
-The dashboard also works with just `requirements-local.txt` installed. It can preview maps without model downloads. Start the server separately.
+If you ran the demo, you already have the dashboard dependencies. To try the map editor alone, create the Python environment above and install [requirements-local.txt](requirements-local.txt). You can edit maps without downloading models or connecting to Cyberwave.
 
 ```powershell
 .\.venv\Scripts\python.exe -m relay_on_me.dashboard
 ```
 
-Open the [map editor](http://127.0.0.1:8765/#editor). Select **V2 → Labyrinth → Rectangle**, keep **Custom** and seed **7**, then choose **Generate layout**. In **2D**, move a wall or a starting point. Switch back to **3D** and compare the direct and fixed relay coverage overlays. Stop the loopback server with Ctrl+C.
+Open the [map editor](http://127.0.0.1:8765/#editor) and try moving a wall.
 
-| What you want to do | Additional requirements |
-| --- | --- |
-| Preview layouts, edit walls and save favorites | None |
-| Drive, capture images and run local missions | Scene export and working OpenGL |
-| Train new policies | Scene export and [training dependencies](requirements-training.txt) |
-| Publish an editor layout | Cyberwave API key and a workspace with the Relay on Me project |
-| Recreate the recorded-start demo | Original scene, verified checkpoints and the [recorded starting pose](guides/demo.md#replay-a-recorded-start) |
-| Run a paid cloud mission | Verified scene, API key, training dependencies and original frozen State artifacts |
+1. Choose **Labyrinth** and **Rectangle** in the **Planar** generator. Set the dataset to **Custom**, enter **7** as the map seed and select **Generate layout**.
+2. In **2D**, move a wall between Scout and the base.
+3. Switch to **3D** and compare the direct coverage with the coverage from a fixed relay. See the [editor guide](guides/environments.md) for the controls.
+
+Press **Ctrl+C** in PowerShell to stop the server.
 
 ### Inspection 02
 
-For your first local mission, create a root `.env` file from [.env.example](.env.example) and set `CYBERWAVE_API_KEY` to a key scoped to one workspace. You can also set it in the environment. Keep the key private.
+The portable demo above works without a scene export. To drive the Beast rovers locally or train new models, you need a [Cyberwave scene](guides/inspection02.md) and working OpenGL.
 
-Choose **one** scene command. In a new workspace, the following creates the project, scene geometry and two twins, then downloads and checks the export.
+<details>
+<summary>Create or download the scene and run five reference strategies</summary>
+
+Create a `.env` file in the repository root using [.env.example](.env.example). Set `CYBERWAVE_API_KEY` to a key scoped to one workspace. You can also set it in the environment. Keep the key private.
+
+**Choose one command.** In a new workspace, create the project, build the layout with both rovers and download the scene.
 
 ```powershell
 .\.venv\Scripts\python.exe -m relay_on_me.inspection02.sync --build
 ```
 
-If the workspace already contains **Relay on Me - Inspection 02**, use this instead. It replaces `.dist/inspection02.zip`. Preserve the original separately if you need to replay the frozen study.
+If **Relay on Me - Inspection 02** already exists in your workspace, download it with the command below. **This replaces `.dist/inspection02.zip`.** Save a separate copy of the original first if you need to reproduce the published experiments.
 
 ```powershell
 .\.venv\Scripts\python.exe -m relay_on_me.inspection02.sync --export
 ```
 
-With the archive in place, run the five reference controllers offline.
+Once you have the scene, run the five reference strategies offline.
 
 ```powershell
 .\.venv\Scripts\python.exe -m relay_on_me.inspection02.mission --seed 7
 ```
 
-Open the printed `inspection02.html` to compare Direct, Return, Fixed, Deploy and Reactive. Each run stores its 10 Hz trace, summaries and JPEGs in `.dist/inspection02/`. In the dashboard, **Mission control** runs a single strategy, **Runs** opens recordings and **Telemetry** shows radio levels, transfer counters and CSV export. See [Inspection 02](guides/inspection02.md) for camera checks and manual driving.
+Open the printed `inspection02.html` to compare Direct, Return, Fixed, Deploy and Reactive. Each run saves its movement log, summary and photos under `.dist/inspection02/`. In the dashboard, **Mission control** runs a single strategy, **Runs** opens recordings and **Telemetry** shows radio levels and transfer progress.
+
+</details>
 
 ### Publish a map and run in Cyberwave
 
-1. In the [editor](http://127.0.0.1:8765/#editor), generate a **Custom V2** layout. Choose **Publish to Cyberwave** or enable automatic publication when saving a favorite.
-2. Wait for **Verified**, then select **Open in Cyberwave**. The server checks walls, panels and both starting poses against a fresh export. Publishing leaves cloud physics off.
-3. **Run AI mission · Paid** starts a billable simulation after confirmation. The runner checks camera mounts, follows MQTT pose feedback and requests shutdown at the end. Use **Stop mission** to end early and check that the instance stopped. Closing the tab leaves the controller running.
-4. Open [Mission replays](http://127.0.0.1:8765/pilot.html) on the machine that ran the mission. See [publication](guides/environments.md#publish-a-layout-to-cyberwave) and [cloud controls](guides/cloud-mission.md) for the full procedure.
+You can [publish a custom layout](guides/environments.md#publish-a-layout-to-cyberwave) with a Cyberwave workspace, the Relay on Me project and an access key. Publishing leaves cloud simulation off.
 
-Scene archives, telemetry and keys stay local. The cloud runner verifies the original archive and seed 7 State update 400 against the [protocol](relay_on_me/learning/final_protocol.json). A new export or freshly trained policy can have a different hash. The full held-out study used ten checkpoints across five seeds. The public demo includes the two seed 7 checkpoints.
+**Running a cloud mission costs money.** The current runner also requires the training dependencies, the original scene archive and the published State model. It checks both files against the [recorded checksums](relay_on_me/learning/final_protocol.json). The public download includes the models only. A fresh export may have a different checksum.
+
+1. In the [editor](http://127.0.0.1:8765/#editor), generate a custom planar layout and choose **Publish to Cyberwave**. Wait for **Verified**, then select **Open in Cyberwave**.
+2. To start a paid run, choose **Run AI mission · Paid** and confirm the map. The controller checks camera placement, follows the rovers’ reported positions and requests shutdown at the end.
+3. Use **Stop mission** to finish early. **Closing the tab leaves the controller running.** Verify that the simulation stopped.
+4. Open [Mission replays](http://127.0.0.1:8765/pilot.html) on the machine that ran the mission. See [cloud controls](guides/cloud-mission.md) or [replay a recorded start locally](guides/demo.md#replay-a-recorded-start).
 
 ## Train and evaluate
 
