@@ -165,3 +165,7 @@ Some integration tests skip when local files or hardware are unavailable. The te
 | [Diagnostics](relay_on_me/diagnostics/) | [Playground](guides/playground.md), motion checks and position measurements |
 | [First prototype](relay_on_me/inspection01/) | [Single-panel inspection](guides/inspection01.md) |
 | [Tests](tests/) · [Guides](guides/) | Automated checks, experiments and reproduction instructions |
+
+## License
+
+Relay on Me is released under the [MIT License](LICENSE).
