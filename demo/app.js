@@ -4,6 +4,7 @@ import {at, end, hz, limit, panels, unpack} from './mission.js'
 const $ = id => document.getElementById(id)
 const seconds = t => t.toFixed(1) + ' s'
 const modal = document.querySelector('dialog')
+const chapters = ['labyrinth', 'industrial', 'warehouse', 'comparison']
 const sites = {
   warehouse: ['Warehouse U', 55, 'One photo takes 71 seconds to confirm',
     'Watch panel B. Scout takes the photo at 55 seconds. A weak link delays delivery, and the next photo waits in the queue until B is confirmed.'],
@@ -51,7 +52,7 @@ function makeView(id) {
 }
 
 const primary = makeView('left'), secondary = makeView('right')
-let runs, geometry, tick = 0, last = 0, request = 0, animation, origin
+let runs, geometry, tick = 0, last = 0, request = 0, animation, origin, chapter, transition
 const cards = panels.map(p => {
   const btn = document.createElement('button')
   btn.innerHTML = '<img alt=""><span><b>Panel ' + p + '</b><em></em><span></span></span><i>⤢</i>'
@@ -101,6 +102,7 @@ function render(next) {
 }
 
 function pause() {
+  clearTimeout(transition)
   cancelAnimationFrame(animation)
   animation = null
   $('play').textContent = tick === last ? 'Replay' : 'Play'
@@ -110,7 +112,13 @@ const ticksPerMs = () => Number($('speed').value) * hz / 1000
 function rebase() { origin = performance.now() - tick / ticksPerMs() }
 function advance(now) {
   const next = Math.floor((now - origin) * ticksPerMs())
-  if (next >= last) return seek(last)
+  if (next >= last) {
+    seek(last)
+    if (chapter >= 0 && chapter < chapters.length - 1) {
+      transition = setTimeout(() => load(chapter + 1), 1800)
+    }
+    return
+  }
   if (next > tick) render(next)
   animation = requestAnimationFrame(advance)
 }
@@ -126,16 +134,25 @@ $('speed').onchange = rebase
 $('restart').onclick = () => seek(0)
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
 
-async function load() {
+async function load(part = 0) {
   pause()
   modal.close()
   const id = ++request
-  const key = Object.hasOwn(sites, location.hash.slice(1)) ? location.hash.slice(1) : 'warehouse'
+  const tour = location.hash === '#tour'
+  chapter = tour ? part : -1
+  const selected = tour ? chapters[part] : location.hash.slice(1)
+  const key = Object.hasOwn(sites, selected) ? selected : 'warehouse'
   const compare = key === 'comparison'
   const [name, moment, highlight, explanation] = sites[key]
   $('title').textContent = name
   document.title = name + ' · Relay on Me'
-  $('sites').hidden = compare
+  $('sites').hidden = compare || tour
+  $('tour').hidden = !tour
+  if (tour) {
+    $('chapter').textContent = 'Tour ' + (part + 1) + ' / ' + chapters.length + ' · ' + sites[key][2]
+    $('next').textContent = part === chapters.length - 1 ? 'Restart tour' : 'Next →'
+    $('next').onclick = () => load((part + 1) % chapters.length)
+  }
   $('source').textContent = compare ? 'Local experiment · Warehouse 600002' : 'Cyberwave · Simulation replay'
   $('subtitle').textContent = compare ?
     'Same map, policy and radio seed. In the parked run, Relay stays at launch with its radio on.' :
@@ -143,7 +160,7 @@ async function load() {
 
   if (!compare) $('missions').href = '#' + key
   for (const a of document.querySelectorAll('nav a')) {
-    a.setAttribute('aria-current', a.hash === '#' + key ? 'page' : 'false')
+    a.setAttribute('aria-current', a.hash === (tour ? '#tour' : '#' + key) ? 'page' : 'false')
   }
   $('note').textContent = compare ?
     'Local MuJoCo replay of saved actions · State policy · Synthetic radio at 38 dB per wall. Amber marks links below −72 dBm.' :
@@ -183,11 +200,12 @@ async function load() {
     $('loading').hidden = true
     $('player').hidden = $('story').hidden = false
     for (const view of ['left', 'right']) $(view + 'orbit').click()
-    seek(0)
+    seek(tour && compare ? moment * hz : 0)
+    if (tour && !document.hidden) play()
   } catch (error) {
     if (request === id) $('loading').textContent = 'Could not load this recording. Reload the page to retry.'
     console.error(error)
   }
 }
-window.addEventListener('hashchange', load)
+window.addEventListener('hashchange', () => load())
 load()

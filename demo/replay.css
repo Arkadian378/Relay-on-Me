@@ -27,6 +27,9 @@ p{color:var(--soft)}
 #sites a[aria-current=page],.scene button.active{background:#354256;color:white}
 #sites a:hover,.scene button:hover{color:white;background:#2c3849}
 #player{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#tour{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;background:#16332f;color:#a6f0dc;font-size:14px}
+#next{background:none;border-color:#427369;padding:5px 10px;white-space:nowrap}
+#next:hover{background:#28504b}
 #views{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(315px,1fr)}
 #views.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
 .view{display:flex;flex-direction:column;min-width:0}
@@ -91,7 +94,9 @@ dialog::backdrop{background:#04070bcc}
 #photoTimes button{font-size:13px}
 @media(max-width:980px){
   .intro{align-items:flex-start;flex-direction:column;gap:14px}
-  #views{grid-template-columns:minmax(0,1fr)}
+  #player{display:flex;flex-direction:column}
+  #views:not(.pair){display:contents}
+  #delivery{order:2}
   #right,#delivery{border-left:none;border-top:1px solid var(--line)}
   #photos{display:flex;gap:12px;justify-content:space-between}
   #photos button{flex:1;gap:9px;border:none}
@@ -101,16 +106,27 @@ dialog::backdrop{background:#04070bcc}
   footer p{width:100%;max-width:none}
   .pair .viewTitle{flex-wrap:wrap;gap:4px}
 }
+@media(min-width:981px) and (max-height:840px){
+  header .wrap{height:56px}
+  .intro{margin:16px 0}
+  h1{font-size:32px}
+  .scene{min-height:310px}
+  #photos img{max-width:102px}
+  #photos button{padding:9px 0}
+  #delivery p{padding:6px 20px 12px}
+  #controls{padding:18px}
+}
 @media(max-width:720px){
   header .wrap{height:auto;flex-wrap:wrap;gap:6px;padding-top:10px}
-  header nav{order:3;width:100%;height:42px;justify-content:flex-start}
+  header nav{order:3;width:100%;height:42px;justify-content:space-between;gap:6px}
+  header nav a{font-size:13px}
   .wrap{width:94%}
   .intro{margin:20px 0 16px}
   #sites{width:100%;justify-content:space-around}
   #sites a{padding:6px 4px;font-size:12px;text-align:center;flex:1}
   #views.pair{grid-template-columns:minmax(0,1fr)}
   .scene{min-height:310px}
-  .pair .scene{min-height:235px}
+  .pair .scene{min-height:clamp(190px,26vh,250px)}
   .viewTitle,#delivery h2{padding:9px 12px;gap:6px;flex-wrap:wrap}
   h2{font-size:15px}
   .signals{gap:14px;padding:9px 12px}
