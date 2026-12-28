@@ -209,3 +209,15 @@ Open [Cloud · SDK v0](http://127.0.0.1:8765/#feedback). **Recording** replays a
 ![Cloud diagnostics with separate Scout and Relay position cards and a chart of time since the last position update.](dashboard/feedback.png)
 
 Press **Play** in the recording. Watch **Arrival age** rise between position messages and fall when a new one arrives. Red bands flag missing or stale positions. The orange threshold is 300 ms here. A **STOP** indication reports a local watchdog decision. This monitor sends no drive commands.
+
+### Review a cloud mission
+
+Open [Mission replays](http://127.0.0.1:8765/pilot.html) with the original mission folders installed, or try [Warehouse U in the public viewer](https://arkadian378.github.io/Relay-on-Me/#warehouse) without any local files.
+
+![Warehouse U cloud replay at 130.4 seconds. The map shows both routes, all three camera photos have receipts, and the footer confirms the instance stopped.](dashboard/cloud.png)
+
+1. In the local viewer, select the Warehouse U recording ending in `122105Z`. The top counter shows **3 / 3 ACK** at the end.
+2. Select the **Panel B** photo to jump to capture. Follow the Scout and Relay paths until the receipt at **126.0 s**. Change playback speed to shorten the wait.
+3. Check the footer. The mission clock ends at **130.4 s**. The footer reports **150.62 s** of wall time and confirms shutdown.
+
+Cyberwave supplied the rover motion and camera JPEGs. The radio links and ACKs were simulated locally. The map reconstructs movement from telemetry. For all three recordings and their timings, see [Cyberwave missions](cloud-mission.md).
