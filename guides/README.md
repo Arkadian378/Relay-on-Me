@@ -16,8 +16,8 @@ Start with the [installation and first run](../README.md#set-up-the-experiment).
 ## Train and evaluate
 
 - [Training](training.md) covers the observation contract, rewards, CPU runs, resuming, validation and paired evaluation. [Windows CUDA](cuda.md) covers the GPU setup and timing.
-- [State v3](state3.md) explains the wait budget, the Relay support action and how the robots negotiate a shared corridor.
-- [Vision v3](vision3.md) describes the camera and odometry inputs. [Vision v4](vision4.md) explains which Scout waits were removed and how to train with the revised action mask.
+- [State](state3.md) explains the wait budget, the Relay support action and how the robots negotiate a shared corridor.
+- [Vision inputs](vision3.md) describes how each rover uses its camera and odometry. [Vision training](vision4.md) explains when Scout can wait and how to train with that rule.
 
 ## Read the evidence
 

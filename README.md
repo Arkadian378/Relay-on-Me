@@ -11,7 +11,7 @@ Relay on Me pairs a camera robot, **Scout**, with a mobile radio relay, **Relay*
 | Experiment | Result |
 | --- | --- |
 | [Three Cyberwave demonstrations](guides/cloud-mission.md) | 9/9 files confirmed and byte-identical to the camera originals |
-| [Unseen test maps](guides/final-evaluation.md) | Vision v4 **411/450** · State v3 **407/450** |
+| [Unseen test maps](guides/final-evaluation.md) | Vision **411/450** · State **407/450** |
 | [Relay movement, fixed weights](guides/cooperation.md) | Mobile **295/300** · parked **270/300** on development cases |
 
 **Simulation scope.** Cyberwave provides the UGV Beast twins, cloud physics, poses and camera images. Local experiments use MuJoCo with approximate wheel contacts. Both use a synthetic radio model. Physical Wi-Fi range and hardware performance remain unmeasured.
@@ -30,9 +30,11 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m relay_on_me.inspection02.demo --portable --arm both
 ```
 
-Open the printed **`inspection02.html`** file. Switch between State v3 and Vision v4, scrub the timeline and inspect the photos and ACK times. The portable scene uses simple four-wheel carts at nominal starts. It keeps the inspection layout and radio protocol. Its results are separate from the Cyberwave demonstrations and frozen benchmarks.
+Open **`inspection02.html`** at the path printed by the demo. Switch between **State** and **Vision**, scrub the timeline and compare the photos and ACK times. State uses the position and heading reported by the simulator. Vision uses camera images and estimates position and heading from motion.
 
-The [release](https://github.com/Arkadian378/Relay-on-Me/releases/tag/demo-v1) contains the original seed 7 State v3 and Vision v4 checkpoints (19.34 MB total). The downloader checks SHA-256 against the [frozen protocol](relay_on_me/learning/final_protocol.json), reuses verified files and refuses to overwrite different weights. Run `python -m relay_on_me.models --check` in the active environment for offline verification. See [demo options and file locations](guides/demo.md).
+The portable scene uses simple four-wheel carts at nominal starts. It keeps the inspection layout and radio protocol. Its results are separate from the Cyberwave demonstrations and frozen benchmarks.
+
+The [release](https://github.com/Arkadian378/Relay-on-Me/releases/tag/demo-v1) contains the original seed 7 State and Vision checkpoints (19.34 MB total). The downloader checks SHA-256 against the [frozen protocol](relay_on_me/learning/final_protocol.json), reuses verified files and refuses to overwrite different weights. Run `python -m relay_on_me.models --check` in the active environment for offline verification. See [demo options and file locations](guides/demo.md).
 
 ### Local dashboard
 
@@ -51,7 +53,7 @@ Open the [map editor](http://127.0.0.1:8765/#editor). Select **V2 → Labyrinth 
 | Train new policies | Scene export and [training dependencies](requirements-training.txt) |
 | Publish an editor layout | Cyberwave API key and a workspace with the Relay on Me project |
 | Recreate the recorded-start demo | Original scene, verified checkpoints and the [recorded starting pose](guides/demo.md#replay-a-recorded-start) |
-| Run a paid cloud mission | Verified scene, API key, training dependencies and original frozen State v3 artifacts |
+| Run a paid cloud mission | Verified scene, API key, training dependencies and original frozen State artifacts |
 
 ### Inspection 02
 
@@ -84,7 +86,7 @@ Open the printed `inspection02.html` to compare Direct, Return, Fixed, Deploy an
 3. **Run AI mission · Paid** starts a billable simulation after confirmation. The runner checks camera mounts, follows MQTT pose feedback and requests shutdown at the end. Use **Stop mission** to end early and check that the instance stopped. Closing the tab leaves the controller running.
 4. Open [Mission replays](http://127.0.0.1:8765/pilot.html) on the machine that ran the mission. See [publication](guides/environments.md#publish-a-layout-to-cyberwave) and [cloud controls](guides/cloud-mission.md) for the full procedure.
 
-Scene archives, telemetry and keys stay local. The cloud runner verifies the original archive and seed 7 State v3 update 400 against the [protocol](relay_on_me/learning/final_protocol.json). A new export or freshly trained policy can have a different hash. The full held-out study used ten checkpoints across five seeds. The public demo includes the two seed 7 checkpoints.
+Scene archives, telemetry and keys stay local. The cloud runner verifies the original archive and seed 7 State update 400 against the [protocol](relay_on_me/learning/final_protocol.json). A new export or freshly trained policy can have a different hash. The full held-out study used ten checkpoints across five seeds. The public demo includes the two seed 7 checkpoints.
 
 ## How it works
 
@@ -105,12 +107,14 @@ flowchart LR
 
 [Multi-Agent Proximal Policy Optimization (MAPPO)](guides/training.md) trains a separate actor for each rover. A centralized critic estimates both values during training using both observations, action masks and the three link probabilities. At execution each actor uses its own observation and permitted actions. Rewards favor confirmed images, on-site ACKs and finishing before the deadline. Waiting with an undelivered photo costs time.
 
-| Policy | Actor inputs | Decision interface |
-| --- | --- | --- |
-| [State v3](guides/state3.md) | Simulator pose, landmarks, local signals, peer messages and mission progress | Scout has 50 features and 4 actions. Relay has 70 features and 8 actions |
-| [Vision v4](guides/vision4.md) | Per-robot RGB encoder, noisy odometry and the [numeric features](guides/vision3.md) | Same roles. The Scout mask removes optional holds when it can progress and no ACK is pending |
+Both policies use landmarks, radio signals, messages from the other rover and mission progress. In both, Scout takes inspection photos. **Vision also uses the camera to choose actions.**
 
-The versions differ in both sensing and action masks. Their score difference alone cannot isolate the effect of adding a camera.
+| Policy | How each rover tracks its position and heading | How it chooses actions |
+| --- | --- | --- |
+| [State](guides/state3.md) | Reads both directly from the simulator | Scout has 50 numeric inputs and 4 actions. Relay has 70 inputs and 8 actions. |
+| [Vision](guides/vision4.md) | Starts from a known pose and adds [noisy motion estimates](guides/vision3.md) over time | Each rover combines its front camera image with numeric inputs. Scout skips optional waits when it can advance or take a photo and no ACK is pending. |
+
+The policies differ in both sensing and when Scout can wait. The scores alone cannot tell us how much the camera helped.
 
 ## Benchmarks
 
@@ -118,7 +122,7 @@ The versions differ in both sensing and action masks. Their score difference alo
 
 We froze [ten checkpoints and the evaluation protocol](relay_on_me/learning/final_protocol.json) before testing. Each policy ran on 30 new layouts from familiar families and 10 out-of-distribution (OOD) layouts. Each layout had three radio draws and five training seeds. That gives **1,200 local MuJoCo missions on 40 distinct maps**. The two policies faced matched cases.
 
-| Split | State v3 | Vision v4 | Both succeeded | Both failed |
+| Split | State | Vision | Both succeeded | Both failed |
 | --- | ---: | ---: | ---: | ---: |
 | Test | 407/450 (90.4%) | 411/450 (91.3%) | 397 | 29 |
 | OOD | 110/150 (73.3%) | 109/150 (72.7%) | 98 | 29 |
@@ -131,7 +135,7 @@ Both policies completed just **38/75** linked-room missions. Neither completed a
 
 ### Cyberwave demonstrations
 
-The frozen State v3 actor from training seed 7 ran on three custom layouts with 38 dB of simulated loss per wall. The numbers below use the mission clock. These demonstrations are separate from the test set.
+The frozen State policy from training seed 7 ran on three custom layouts with 38 dB of simulated loss per wall. The numbers below use the mission clock. These demonstrations are separate from the test set.
 
 | Layout | Finish | Confirmed images | Confirmed at the panel |
 | --- | ---: | ---: | ---: |
@@ -147,7 +151,7 @@ The frozen State v3 actor from training seed 7 ran on three custom layouts with 
 
 We kept the Scout weights and initial conditions fixed, reset the simulation and changed what Relay could do. Each condition used 20 development layouts × 3 radio draws × 5 training seeds. An on-site ACK means the receipt returned while Scout was still at that panel.
 
-| State v3 at execution | Missions completed | Photos confirmed | On-site ACKs |
+| State at execution | Missions completed | Photos confirmed | On-site ACKs |
 | --- | ---: | ---: | ---: |
 | Mobile Relay | **295/300** | **895/900** | **659** |
 | Parked at launch, radio active | 270/300 | 855/900 | 545 |
@@ -161,7 +165,7 @@ The [same study](guides/cooperation.md) ran each scripted reference once on the 
 
 We trained each variant from scratch with three initializations. Removing crossing keeps reserved support destinations. Removing support also removes the associated crossing plan. Each column below has 180 missions per variant. The attenuation experiment used its own paired draws.
 
-| State v3 variant | Validation-selected | Final checkpoint | 12 dB per wall | 38 dB per wall |
+| State variant | Validation-selected | Final checkpoint | 12 dB per wall | 38 dB per wall |
 | --- | ---: | ---: | ---: | ---: |
 | Full | **174** | 156 | **176** | **168** |
 | No crossing | 167 | 160 | 168 | 150 |
@@ -171,7 +175,9 @@ The full model led at validation selection. Both ablations finished four more mi
 
 ### Why change the Vision policy?
 
-In a [fixed-weight intervention](guides/vision4.md), removing unnecessary Scout waits raised Vision v3 from **220/300 to 284/300**. We then trained Vision v4 with the revised action mask. On [another 300 development cases](guides/vision4-comparison.md) the original v3 finished 219, v3 with the override 285, retrained v4 294 and State v3 292. State v3 still returned more receipts at the panels than Vision v4 (641 versus 592).
+The original Vision policy sometimes told Scout to wait even when it could move and had no pending photos. [Overriding those waits](guides/vision4.md) raised completions from **220/300 to 284/300** with the same weights. We then retrained Vision with the new rule.
+
+On [300 fresh development cases](guides/vision4-comparison.md), the original Vision policy completed 219 missions, the same policy with the override completed 285, and retrained Vision completed 294. State completed 292 and received more confirmations at the panels than retrained Vision (641 versus 592).
 
 ## Train and evaluate
 
@@ -187,7 +193,7 @@ $py = ".\.venv\Scripts\python.exe"
 
 This small check runs 22 evaluation missions across two cases. Open [Training → Matched missions](http://127.0.0.1:8765/#training) or inspect `.dist/evaluations/readme-eval/missions.csv`. The two updates exercise the pipeline. The published policies used a 500,000-step training target.
 
-- [Train or resume](guides/training.md#train-and-resume) · [State v3 campaigns](guides/state3.md) · [Vision v4](guides/vision4.md) · [Windows CUDA](guides/cuda.md)
+- [Train or resume](guides/training.md#train-and-resume) · [State campaigns](guides/state3.md) · [Vision](guides/vision4.md) · [Windows CUDA](guides/cuda.md)
 - [Reproduce the cooperation study](guides/cooperation.md#reproduce-the-comparison) · [Frozen evaluation requirements](guides/final-evaluation.md#reproduce-the-frozen-comparison)
 
 Use train and eval for development. Keep the final test and OOD cases out of model selection.
