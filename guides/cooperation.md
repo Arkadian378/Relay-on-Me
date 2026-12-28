@@ -1,6 +1,18 @@
-# Evaluating cooperation in State v3
+# Does moving Relay help?
 
-The experiment measures the effect of letting a trained Relay move and, separately, letting it select the support action. Each Relay intervention keeps the Scout weights, geometry, wall loss, radio seed, initial poses and mission deadline fixed. It runs each mission from reset. The Scout can respond to changes in the Relay and radio feedback. Subsequent trajectories can diverge.
+[Experiment guide](experiments.md) · [Reproduce the comparison](#reproduce-the-comparison) · [Interpret the controls](#read-the-interventions)
+
+A mobile relay changes what Scout hears. To isolate the effect of movement, reset both rovers and run the same trained team under three conditions. Keep the map, starting positions, radio seed, wall loss and deadline fixed. Let Scout respond to the observations it actually receives.
+
+| Condition | What changes | What stays available |
+| --- | --- | --- |
+| Mobile | The learned Relay selects legal actions | Movement, support sites and corridor handoff |
+| Parked | Force Relay to hold at launch | Radio forwarding and status messages |
+| Restricted | Remove voluntary requests for support | Other moves and any mandatory handoff action |
+
+Compare mission outcomes in pairs. Ask which layouts account for the difference and how often Scout received a receipt before leaving the panel. Among runs where both teams succeeded, compare elapsed time. The [retraining study](stability.md) asks a different question about how teams learn to compensate.
+
+In the State development runs, movement helped on two layouts and hurt on one. The other 17 had identical completion outcomes. The detailed tables use the recorded experiment identifiers for reproducibility.
 
 ## Results on 23 December 2026
 

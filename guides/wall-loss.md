@@ -1,8 +1,12 @@
-# Wall loss on matched layouts
+# How walls change delivery
 
-24 December 2026 · Local MuJoCo · Synthetic radio · Development split
+[Experiment guide](experiments.md) · [Signal equation](radio.md#estimate-the-signal-on-one-link) · [Reproduce](#reproduce)
 
-The full State v3 policy finished **176/180** missions at 12 dB per wall and **168/180** at 38 dB. Nine losses came from one warehouse. One labyrinth mission improved. The [earlier stability comparison](stability.md) assigned each map just one attenuation, so its high-loss subset missed this warehouse failure.
+A higher loss per wall can weaken a radio link or change which support sites the planner considers viable. To measure that combined effect, replay each map twice. Keep the walls, starting poses, model and random seed fixed. Change only the penalty per wall.
+
+An increase from 12 to 38 dB removes another 26 dB on a link crossing one wall. A clear link has no such penalty. Inspect the first unfinished photo and the time left at the last panel before drawing conclusions from average coverage.
+
+The full State model finished **176/180** missions at 12 dB per wall and **168/180** at 38 dB. Nine losses came from one warehouse, while one labyrinth mission improved. The [earlier comparison](stability.md) assigned each map just one loss setting and missed that warehouse failure.
 
 ## Design
 

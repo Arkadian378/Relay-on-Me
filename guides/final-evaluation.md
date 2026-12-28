@@ -1,8 +1,15 @@
-# Frozen evaluation on unseen maps
+# Evaluate a trained team on unseen maps
 
-25 December 2026 · Local MuJoCo · Vision v4 and State v3
+[Experiment guide](experiments.md) · [Failure stages](#failure-stage-and-radio-performance) · [Protocol](#protocol-fixed-before-execution) · [Reproduction](#reproduce-the-frozen-comparison)
 
-**Both policies completed about 91% of missions on new test maps and 73% on out-of-distribution (OOD) maps.** The difference between policies was four missions on test and one on OOD. The clearest limitation was shared. Both completed only 38/75 missions in linked rooms. Neither policy consistently outperformed the other across splits.
+Use two sets of unseen layouts to distinguish a new arrangement of familiar shapes from a change in building geometry. Fix the model files, evaluation rules and radio assignments before running either set. Score a mission only when Scout receives all three confirmations within the deadline without a collision.
+
+- **Test** uses 30 new layouts with familiar shapes. Each model gets 450 missions.
+- **Unfamiliar geometry** uses 10 larger sites with irregular boundaries or linked rooms. The reports call this out-of-distribution (OOD). Each model gets 150 missions.
+
+Each case pairs one layout, one radio assignment and one training initialization. The first two score columns give each model's total. The next four divide the same cases by who succeeded. The table retains the stored model identifiers so each result can be traced to the [published protocol](../relay_on_me/learning/final_protocol.json).
+
+Both models finished roughly 91% of missions on familiar shapes and 73% on unfamiliar ones. Vision finished four more missions in the first group. State finished one more in the second. The largest common difficulty was moving between linked rooms.
 
 | Split | Layouts | Vision v4 | State v3 | Vision only | State only | Both succeeded | Both failed |
 |---|---:|---:|---:|---:|---:|---:|---:|
