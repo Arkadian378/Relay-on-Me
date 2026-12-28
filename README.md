@@ -205,39 +205,50 @@ You can [publish a custom layout](guides/environments.md#publish-a-layout-to-cyb
 
 ## Train and evaluate
 
-With the Inspection 02 archive installed, try two CPU updates and compare the resulting policies. Use fresh experiment names on subsequent runs.
+To test the training setup, first download the [Inspection 02 scene](#inspection-02). The example below trains State for two updates on your computer, saves each model and compares them in 22 evaluation missions. Choose new run names each time. The published models used a target of 500,000 training steps per run.
+
+<details>
+<summary>Run a short training experiment in PowerShell</summary>
 
 ```powershell
 $py = ".\.venv\Scripts\python.exe"
+$train = "readme-state"
+$evaluation = "readme-eval"
+$checkpoints = ".dist/training/$train/checkpoints"
+
 & $py -m pip install -r requirements-training.txt
-& $py -m relay_on_me.learning.train --name readme-state --mode state --state-version 3 --workers 2 --updates 2 --save-every 1 --eval-episodes 2 --device cpu
-& $py -m relay_on_me.learning.validation_report .dist/training/readme-state
-& $py -m relay_on_me.learning.evaluate --name readme-eval --workers 2 --count 2 .dist/training/readme-state/checkpoints/update-000001.pt .dist/training/readme-state/checkpoints/update-000002.pt
+& $py -m relay_on_me.learning.train --name $train --mode state --state-version 3 `
+    --workers 2 --updates 2 --save-every 1 --eval-episodes 2 --device cpu
+& $py -m relay_on_me.learning.validation_report ".dist/training/$train"
+& $py -m relay_on_me.learning.evaluate --name $evaluation --workers 2 --count 2 `
+    "$checkpoints/update-000001.pt" "$checkpoints/update-000002.pt"
 ```
 
-This small check runs 22 evaluation missions across two cases. Open [Training → Matched missions](http://127.0.0.1:8765/#training) or inspect `.dist/evaluations/readme-eval/missions.csv`. The two updates exercise the pipeline. The published policies used a 500,000-step training target.
+Open [Training → Matched missions](http://127.0.0.1:8765/#training) in the running dashboard or read `missions.csv` in the experiment’s folder under `.dist/evaluations/`.
 
-- [Train or resume](guides/training.md#train-and-resume) · [State campaigns](guides/state3.md) · [Vision](guides/vision4.md) · [Windows CUDA](guides/cuda.md)
-- [Reproduce the cooperation study](guides/cooperation.md#reproduce-the-comparison) · [Frozen evaluation requirements](guides/final-evaluation.md#reproduce-the-frozen-comparison)
+</details>
 
-Use train and eval for development. Keep the final test and OOD cases out of model selection.
+Use the training and validation maps to develop models. Reserve the unseen test maps and new floor plan shapes for the final comparison.
+
+- [Train or resume](guides/training.md#train-and-resume) · [State](guides/state3.md) · [Vision](guides/vision4.md) · [Graphics acceleration on Windows](guides/cuda.md)
+- [Repeat the movement experiment](guides/cooperation.md#reproduce-the-comparison) · [Reproduce the final evaluation](guides/final-evaluation.md#reproduce-the-frozen-comparison)
 
 ## Tests and source
 
-After installing the training dependencies, run the Python suite. The dashboard tests require Node.js 20.15 or later. The dashboard itself runs without Node.
+Install the [training dependencies](requirements-training.txt) for the Python tests. The dashboard tests require Node.js 20.15 or later. You can run the dashboard itself without Node.js.
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests
 node --experimental-default-type=module --test tests/capture.mjs tests/cooperation_dashboard.mjs tests/publications.mjs
 ```
 
-Some integration tests skip when local artifacts or hardware are unavailable. The tests do not require a paid simulation.
+Some integration tests skip when local files or hardware are unavailable. The tests do not require a paid simulation.
 
-| Directory | Contents |
+| Where to look | What you’ll find |
 | --- | --- |
-| [inspection02](relay_on_me/inspection02/) | Scene generation, motion, communication, camera capture and Cyberwave control |
-| [learning](relay_on_me/learning/) | Actors, critic, MAPPO training, ablation studies and evaluation |
-| [dashboard](relay_on_me/dashboard/) | Local HTTP server, map editor, telemetry and replay |
-| [diagnostics](relay_on_me/diagnostics/) | [Playground](guides/playground.md), motion checks and position probes |
-| [inspection01](relay_on_me/inspection01/) | [Single-panel prototype](guides/inspection01.md) |
-| [tests](tests/) · [guides](guides/) | Automated checks, experiments and reproduction notes |
+| [Inspection and control](relay_on_me/inspection02/) | Scene generation, movement, radio, camera capture and Cyberwave control |
+| [Learning](relay_on_me/learning/) | Model training, evaluation and comparisons |
+| [Dashboard](relay_on_me/dashboard/) | Local server, map editor, telemetry and replay |
+| [Diagnostics](relay_on_me/diagnostics/) | [Playground](guides/playground.md), motion checks and position measurements |
+| [First prototype](relay_on_me/inspection01/) | [Single-panel inspection](guides/inspection01.md) |
+| [Tests](tests/) · [Guides](guides/) | Automated checks, experiments and reproduction instructions |
