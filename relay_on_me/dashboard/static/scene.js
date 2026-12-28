@@ -233,7 +233,7 @@ export function world(canvas,defaultGeo,prefix=''){
     }
     const unit=Math.max(26,s*.78)
     const topOf=role=>p(...row[role].slice(0,2),unit*.6/s)
-    if(links&&!prefix){
+    if(links&&(!prefix||frame.showLinks)){
       const edges=direct?[[topOf('scout'),p(...basePos),'sb',red]]:
         [[topOf('scout'),topOf('relay'),'sr',red],[topOf('relay'),p(...basePos),'rb',blue]]
       for(const [u,v,k,color] of edges){
