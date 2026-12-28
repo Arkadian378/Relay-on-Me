@@ -1,14 +1,18 @@
-# State v3 stability and retrained ablations
+# Does coordination survive retraining?
 
-The [paired wall-loss experiment](wall-loss.md) repeats each layout at 12 and 38 dB and checks the time remaining at panel C.
+[Experiment guide](experiments.md) · [Inspect the training curves](#original-training-curves) · [Reproduce locally](#reproduce-locally)
 
-The [early selection study](early-selection.md) measures the tradeoff between training cost and retained validation performance across 11 runs.
+A policy trained with a support action may rely on that action. Disabling it during a replay measures dependence. Training another team without it tests whether the team can learn another strategy. Use the [fixed-weight comparison](cooperation.md) for the first question and this experiment for the second.
 
-The [schedule experiment](schedules.md) compares learning rate decay and entropy decay from the same State v3 checkpoint on 240 fresh radio missions.
+Compare each variant twice. The validation winner represents the model a user would keep. The last checkpoint compares runs at a similar training budget. If the ranking changes, report both.
 
-24 December 2026 · Local MuJoCo · Development split only
+| Completed missions out of 180 | Validation winner | Last checkpoint |
+| --- | ---: | ---: |
+| Full coordination | 174 | 156 |
+| Without coordinated crossing | 167 | 160 |
+| Without support | 164 | 160 |
 
-**Use the validation-selected weights for the current prototype.** The full policy finished 174 of 180 matched cases at selection and 156 at the end of training. Both ablations finished 160 at the end. Training to 500,000 joint steps gives no consistent advantage over the earlier selection. The largest gain from crossing is specific to one difficult layout.
+The ranking changed with the selection rule. To investigate why, vary [wall loss on the same maps](wall-loss.md), check [when the best model appeared](early-selection.md) or test [a different learning rate](schedules.md). The following results come from development layouts in local MuJoCo.
 
 ## What changed
 

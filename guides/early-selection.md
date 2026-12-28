@@ -1,8 +1,12 @@
-# Early selection on the State v3 training histories
+# How early could training stop?
 
-24 December 2026 · Retrospective validation analysis
+[Experiment guide](experiments.md) · [Selection criteria](training.md#comparing-validation-checkpoints) · [Run the analysis](#reproduce-from-completed-training-folders)
 
-**Keep the validation winner for each run.** With three non-improving checks after warmup, an early stop would have retained the same weights in all five full runs and saved 204,287 of 2,501,204 joint training steps (8.2%). The six retrained ablations show a cost to that shortcut. Keep training budgets equal for comparisons between variants.
+A checkpoint is a saved set of model parameters. Choosing which checkpoint to deploy and deciding when to stop training are separate decisions. The first can use a completed history. An early stopping rule can see only the validation results available up to the current update.
+
+Replay the validation history in order. Record the first point where the stopping rule fires. Compare the best model available then with the best model from the complete run. Report how many joint steps would have been saved and whether any validation winners would have been missed.
+
+In the five full State runs, waiting for three checks without improvement after warmup would have saved 204,287 of 2,501,204 joint steps (8.2%) and retained all five winners. The six [retrained variants](stability.md) show why this is a retrospective estimate. Use equal budgets for controlled comparisons.
 
 ## What the rule sees
 

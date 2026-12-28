@@ -1,8 +1,10 @@
-# A short MAPPO stability experiment
+# Test changes to the learning rate and exploration
 
-24 December 2026 · State v3 · Local CPU training on development data
+[Experiment guide](experiments.md) · [Training curves](stability.md#original-training-curves) · [Replication](lr-replication.md) · [Reproduce](#reproduce)
 
-**The [three-seed replication](lr-replication.md) found that most gains came from this pilot seed.** On the 60 pilot replays, learning rate decay retained 57 successes and all nine Relay arrivals, compared with 42 successes and zero arrivals in the original continuation. The starting checkpoint already scored 56/60. Keep validation-based selection and leave decay optional.
+Start several continuations from the same saved model and optimizer state. Keep one schedule unchanged. In a second run reduce the learning rate, which scales optimizer steps. In a third reduce the entropy bonus, which encourages the policy to explore. Compare each continuation with the starting checkpoint as well as the unchanged run.
+
+The pilot deliberately focused on one training run that had deteriorated. Across 60 development missions the lower learning rate gave 57 successes and nine Relay arrivals, while the unchanged continuation gave 42 successes and no arrivals. The starting model already finished 56 missions. The [replication](lr-replication.md) tests how much of that effect survives a different initialization.
 
 ## What we held fixed
 

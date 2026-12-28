@@ -1,8 +1,10 @@
-# Replicating late learning rate decay in MAPPO-State v3
+# Repeat a learning-rate experiment across starting models
 
-24 December 2026 · Local MuJoCo · Development split
+[Experiment guide](experiments.md) · [Original experiment](schedules.md) · [Matched evaluation](#matched-evaluation-on-new-radio-streams) · [Reproduce](#reproduce)
 
-**Keep validation-based checkpoint selection and leave learning rate decay optional.** On the two additional initializations, decay gained one net mission in 120 and lost five on-site confirmations. The original pilot accounted for 12 of the 13 net gains in the pooled comparison. The benefit varies by initialization.
+The pilot selected a training run after its validation score fell. To check for selection bias, repeat the same intervention on independently initialized runs and report those new comparisons separately. Each comparison uses the same initial checkpoint for the constant and decreasing learning rates.
+
+Count both completed missions and receipts that return while Scout is still at the panel. On the two additional initializations, reducing the learning rate gained one mission in 120 and lost five such receipts. The pilot alone accounted for 12 of the 13 net gains in the pooled comparison. The evidence supports keeping the schedule optional.
 
 ## Experiment
 
