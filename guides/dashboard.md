@@ -185,3 +185,19 @@ The **Matched missions** panel has its own campaign selector. Select a saved eva
 ![First three rows of state3-paired-01, showing the same State v3 checkpoint with mobile, parked and restricted Relay behavior.](dashboard/matched.png)
 
 In `state3-paired-01`, the first two rows use the same State v3 checkpoint, seed 7 at update 400. Mobile Relay completed **59/60** missions and parked Relay completed **54/60**. Compare successes before comparing time, since the time column averages only successful missions. These are development results for one checkpoint. See [all five seeds](cooperation.md) and the separate [final evaluation](final-evaluation.md).
+
+## Connect to Cyberwave
+
+For a recorded mission, open [Mission replays](http://127.0.0.1:8765/pilot.html). To work with a remote scene, follow the [workspace setup and publication steps](environments.md#publish-a-layout-to-cyberwave). The editor below recognizes a previously verified layout.
+
+![Cyberwave card showing a reused layout, Verify again, Monitor positions, Run AI mission · Paid and Mission replays. Automatic publication is off.](dashboard/publish.png)
+
+| Control | Effect |
+| --- | --- |
+| **Publish to Cyberwave** | Creates or reuses a remote environment and verifies the layout. Radio settings stay local. |
+| **Verify again** | Checks the remote scene against the current layout. |
+| **Monitor positions** | Subscribes to position updates from an existing scene. |
+| **Run AI mission · Paid** | Starts a billable simulation after confirmation on a verified custom V2 map. |
+| **Mission replays** | Opens the viewer for recorded missions. |
+
+The [cloud controller](cloud-mission.md#run-from-the-editor) requires the original frozen scene archive and the trained State model. The public model download alone is insufficient. During a paid run, use **Stop mission** for early shutdown and check the instance status. Closing the browser tab leaves the controller running.
