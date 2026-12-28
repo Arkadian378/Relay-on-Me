@@ -49,3 +49,14 @@ In the [Editor](http://127.0.0.1:8765/#editor), choose **Warehouse**. Under **La
 Follow the white route from Scout to the panels and the blue route from Relay to its deployment site. Toggle **Cutaway** to inspect the walls. **Route** and **Labels** control the overlays. Shift-drag to pan.
 
 The Cyberwave controls above this preview reflect a previously published scene. For an offline exercise leave automatic publishing off. Generating a layout and applying radio settings both work locally.
+
+## Edit walls in 2D
+
+Select **2D** and choose a tool below the plan.
+
+![Map editor toolbar with Wall selected, placement tools for both rover starts, the base and three panels, and Undo.](dashboard/tools.png)
+
+1. Choose **Wall** and drag across an open area. Leave room for Scout to approach each panel. Use **Block** to draw a rectangular obstacle.
+2. To move an existing wall, select **Erase**, click the wall, then draw its replacement. Use **Base**, **Scout start**, **Relay start** or a panel letter to place that object with a click.
+3. Check the route after each edit. If placement fails, the last valid layout stays visible. Use **Undo** to step back through accepted edits.
+4. Save a version with **☆ Save** and a descriptive name. To follow the comparison below, return to the original Warehouse U layout first.
