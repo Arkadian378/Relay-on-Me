@@ -8,7 +8,7 @@
 
 ## How it works
 
-![Scout sends the photo in fragments through the mobile Relay to the base. Once the base verifies the image, its confirmation travels back through Relay to Scout.](guides/photo-delivery.svg)
+![A wall blocks the direct link between Scout and the base. Relay moves past the end of the wall to forward the photo to the base and return the receipt to Scout.](guides/photo-delivery.svg)
 
 In a [Cyberwave warehouse run](guides/cloud-mission.md#three-custom-maps-on-27-december-2026), two walls blocked Scout’s direct link to the base. Scout photographed panel B at 55 seconds and continued to panel C while the photo waited in the queue. Once the rovers came back into range, Relay forwarded the photo. Scout got confirmation at 126 seconds, **71 seconds after the shot**.
 
